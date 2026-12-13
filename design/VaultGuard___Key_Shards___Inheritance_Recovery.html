@@ -1,0 +1,550 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaultGuard — Key Shards &amp; Inheritance Recovery</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fc47a16b6bfa0d6f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'border': '#E2E8F0',
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'emerald': '#10B981',
+        'on-emerald': '#0F172A',
+        'emerald-ink': '#006C49',
+        'emerald-container': '#BEFFDB',
+        'on-emerald-container': '#002113',
+        'vault-blue': '#2563EB',
+        'on-vault-blue': '#FFFFFF',
+        'vault-blue-container': '#EEF0FF',
+        'on-vault-blue-container': '#00174B',
+        'amber': '#F59E0B',
+        'on-amber': '#0F172A',
+        'amber-container': '#FFEEDE',
+        'on-amber-container': '#2A1700',
+        'operator-canvas': '#0F172A',
+        'operator-surface': '#1E293B',
+        'operator-surface-subtle': '#334155',
+        'operator-border': '#334155',
+        'operator-on-surface': '#F8FAFC',
+        'operator-on-surface-muted': '#94A3B8',
+        'alert-red': '#EF4444',
+        'on-alert-red': '#0F172A',
+        'alert-red-container': '#450A0A',
+        'on-alert-red-container': '#FECACA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'mono-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-surface font-body antialiased">
+  <div class="min-h-screen flex">
+
+    <!-- Left Sidebar Navigation (Shell Parity) -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-surface border-r border-border min-h-screen justify-between">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-20 px-gutter-lg flex items-center gap-gutter-sm border-b border-border">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L4 5.5V11.5C4 16.85 7.41 21.82 12 23C16.59 21.82 20 16.85 20 11.5V5.5L12 2Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M9.5 12.25L11.25 14L15 10" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </span>
+          <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">VaultGuard</span>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav aria-label="Vault navigation" class="p-gutter-md flex flex-col gap-1">
+          <a href="#overview" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">Vault Overview</span>
+          </a>
+          <a href="#stake" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">savings</span>
+            <span data-design-text-token="label-lg">Stake &amp; Earn</span>
+          </a>
+          <a href="#recovery" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded bg-surface-subtle border border-border text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md text-vault-blue" aria-hidden="true">key</span>
+            <span data-design-text-token="label-lg">Key Shards &amp; Guardians</span>
+          </a>
+          <a href="#timelock" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">schedule</span>
+            <span data-design-text-token="label-lg">Inheritance Timelock</span>
+          </a>
+          <a href="#audits" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg">Activity &amp; Audits</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer Status -->
+      <div class="p-gutter-md border-t border-border">
+        <div class="bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-xs text-vault-blue">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">shield_lock</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Non-custodial MPC</span>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">2-of-3 threshold enforced on-chain</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (Shell Parity) -->
+      <header class="bg-surface border-b border-border h-20 px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-md">
+          <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Key Shards &amp; Guardians</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm sm:gap-gutter-md">
+          <!-- Green Recovery Health Status Badge -->
+          <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-container text-on-emerald-container">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Recovery Health: 3/3 Active</span>
+          </div>
+
+          <!-- Connected Passkey/Wallet Pill -->
+          <div class="inline-flex items-center gap-gutter-sm px-3.5 py-1.5 rounded-full bg-surface-subtle border border-border">
+            <span class="w-2 h-2 rounded-full bg-emerald shrink-0" aria-hidden="true"></span>
+            <span class="material-symbols-outlined text-body-sm text-on-surface-muted" aria-hidden="true">key</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">0x71C...9A4</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace -->
+      <main id="recovery" class="flex-1 p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Page Header + Simulate Action -->
+        <section class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">
+              Wallet Recovery &amp; Inheritance Protection
+            </h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">
+              Configure your 2-of-3 MPC key shards, designated guardian, and inactivity inheritance timelock.
+            </p>
+          </div>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button id="simulate-recovery-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_circle</span>
+            <span data-design-text-token="label-lg">Simulate lost device recovery</span>
+          </button>
+        </section>
+
+        <!-- Threshold Visualizer (Top Card) -->
+        <section aria-label="Threshold visualizer">
+          <article class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+            <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-border">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-9 h-9 rounded bg-vault-blue-container text-on-vault-blue-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-lg">hub</span>
+                </span>
+                <div class="flex flex-col">
+                  <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">2-of-3 Threshold Required to Recover Vault</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Any two verified shards reconstruct signing authority without exposing a raw private key</p>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Quorum healthy</span>
+              </span>
+            </header>
+
+            <!-- 3 Connected Shard Node Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+              <!-- Shard 1: Hardware/Passkey -->
+              <article class="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md h-full">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Shard 1 · Hardware / Passkey</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container">
+                      <span class="material-symbols-outlined text-label-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Active</span>
+                    </span>
+                  </div>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">MacBook TouchID</h3>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Active, last verified 2 mins ago.</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-border flex items-center justify-between">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-A1 · 9F2C</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-emerald-ink">Primary device</span>
+                </div>
+              </article>
+
+              <!-- Shard 2: Encrypted Cloud -->
+              <article class="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md h-full">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Shard 2 · Encrypted Cloud</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container">
+                      <span class="material-symbols-outlined text-label-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Synced</span>
+                    </span>
+                  </div>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Zero-Knowledge iCloud / Google Drive Shard</h3>
+                  <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-B2 · 4E1A</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-border">
+                  <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-3 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">download</span>
+                    <span data-design-text-token="label-md">Download backup file</span>
+                  </button>
+                </div>
+              </article>
+
+              <!-- Shard 3: Social Guardian -->
+              <article class="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md h-full">
+                <div class="flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Shard 3 · Social Guardian</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container">
+                      <span class="material-symbols-outlined text-label-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Verified</span>
+                    </span>
+                  </div>
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Trusted Contact (alex@domain.com)</h3>
+                  <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-C3 · 7D08</p>
+                </div>
+                <div class="pt-gutter-sm border-t border-border">
+                  <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-3 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">person_edit</span>
+                    <span data-design-text-token="label-md">Replace guardian</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <!-- Quorum Rule Strip -->
+            <div class="bg-surface-subtle border border-border rounded px-gutter-md py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-body-md text-vault-blue" aria-hidden="true">rule</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface">
+                  Valid recovery combinations: <span class="font-mono text-mono-sm">Shard 1 + Shard 2</span>, <span class="font-mono text-mono-sm">Shard 1 + Shard 3</span>, or <span class="font-mono text-mono-sm">Shard 2 + Shard 3</span>
+                </span>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald-ink tabular-nums">Single-shard exposure: 0% risk</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Bottom 2-Column Workspace -->
+        <section aria-label="Inheritance timelock and recovery drill" class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-stretch">
+
+          <!-- Bottom Left: Dead-Man's Switch / Inheritance Timelock Card -->
+          <div id="timelock" class="xl:col-span-6 flex">
+            <article class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg w-full">
+              <div class="flex flex-col gap-gutter-md">
+                <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-border">
+                  <div class="flex flex-col gap-0.5">
+                    <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Dead-Man&#39;s Switch &amp; Inheritance Timelock</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Automated non-custodial transfer if no vault activity is signed</p>
+                  </div>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-container text-on-amber-container shrink-0">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">schedule</span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Timelock</span>
+                  </span>
+                </header>
+
+                <!-- Toggle Switch: Inactivity Inheritance Transfer -->
+                <div class="bg-canvas border border-border rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-0.5">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Inactivity Inheritance Transfer</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Transfers staked vault authority after prolonged inactivity</span>
+                  </div>
+                  <button id="inheritance-toggle" type="button" role="switch" aria-checked="true" aria-label="Enable Inactivity Inheritance Transfer" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border border-border bg-emerald transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span id="inheritance-toggle-knob" class="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-surface border border-border transition-transform duration-state-change"></span>
+                  </button>
+                </div>
+
+                <!-- Inactivity Period & Beneficiary Wallet -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="inactivity-period" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Inactivity period</label>
+                    <select id="inactivity-period" class="w-full rounded border border-border bg-surface text-on-surface font-body text-body-sm px-3 py-2.5 focus:border-vault-blue focus:ring-vault-blue">
+                      <option value="6">6 Months</option>
+                      <option value="12" selected>12 Months</option>
+                      <option value="24">24 Months</option>
+                    </select>
+                  </div>
+
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="beneficiary-wallet" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Beneficiary wallet</label>
+                    <input id="beneficiary-wallet" type="text" value="0x94E8C4A1...3B1F" class="w-full rounded border border-border bg-surface text-on-surface font-mono text-mono-sm px-3 py-2.5 tabular-nums focus:border-vault-blue focus:ring-vault-blue">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Countdown Reset Indicator -->
+              <div class="bg-emerald-container border border-border rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-title-lg text-on-emerald-container shrink-0" aria-hidden="true">timer</span>
+                  <div class="flex flex-col">
+                    <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-emerald-container">Last activity detected today — Timer reset</span>
+                    <span id="timelock-countdown-sub" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-emerald-container tabular-nums">365 days remaining until transfer window</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Bottom Right: Interactive Recovery Drill Preview -->
+          <div class="xl:col-span-6 flex">
+            <article class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg w-full">
+              <div class="flex flex-col gap-gutter-md">
+                <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-border">
+                  <div class="flex flex-col gap-0.5">
+                    <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Interactive Recovery Drill</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Restore staked funds on a new phone in under 5 minutes—zero 12-word seed phrase exposed</p>
+                  </div>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-vault-blue-container text-on-vault-blue-container shrink-0">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">&lt; 5 min</span>
+                  </span>
+                </header>
+
+                <!-- Step-by-Step Drill Preview -->
+                <div class="flex flex-col gap-gutter-sm">
+                  <!-- Drill Step 1 -->
+                  <div id="drill-step-1" class="bg-canvas border border-vault-blue rounded-md p-gutter-md flex items-start gap-gutter-sm transition-colors duration-state-change">
+                    <span class="w-7 h-7 rounded-full bg-vault-blue text-on-vault-blue inline-flex items-center justify-center font-mono text-mono-sm shrink-0">1</span>
+                    <div class="flex-1 flex flex-col gap-0.5">
+                      <div class="flex items-center justify-between gap-gutter-sm">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Decrypt Cloud Backup Shard</span>
+                        <span id="drill-badge-1" data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container">Ready</span>
+                      </div>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Authenticate iCloud/Drive on your new phone to unlock SHARD-B2 locally.</span>
+                    </div>
+                  </div>
+
+                  <!-- Drill Step 2 -->
+                  <div id="drill-step-2" class="bg-canvas border border-border rounded-md p-gutter-md flex items-start gap-gutter-sm transition-colors duration-state-change">
+                    <span class="w-7 h-7 rounded-full bg-surface-subtle text-on-surface-muted border border-border inline-flex items-center justify-center font-mono text-mono-sm shrink-0">2</span>
+                    <div class="flex-1 flex flex-col gap-0.5">
+                      <div class="flex items-center justify-between gap-gutter-sm">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Guardian Co-Sign (alex@domain.com)</span>
+                        <span id="drill-badge-2" data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-surface-subtle text-on-surface-muted">Pending</span>
+                      </div>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Guardian approves 2-of-3 quorum signature without seeing your balances.</span>
+                    </div>
+                  </div>
+
+                  <!-- Drill Step 3 -->
+                  <div id="drill-step-3" class="bg-canvas border border-border rounded-md p-gutter-md flex items-start gap-gutter-sm transition-colors duration-state-change">
+                    <span class="w-7 h-7 rounded-full bg-surface-subtle text-on-surface-muted border border-border inline-flex items-center justify-center font-mono text-mono-sm shrink-0">3</span>
+                    <div class="flex-1 flex flex-col gap-0.5">
+                      <div class="flex items-center justify-between gap-gutter-sm">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Rotate Key &amp; Restore Staked Vault</span>
+                        <span id="drill-badge-3" data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-surface-subtle text-on-surface-muted">Pending</span>
+                      </div>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">New phone passkey replaces lost MacBook shard; $48,250.00 keeps earning yield.</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Drill Footer Controls -->
+              <footer class="pt-gutter-sm border-t border-border flex flex-wrap items-center justify-between gap-gutter-md">
+                <span id="drill-status-text" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">Drill stage: Step 1 of 3</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <button id="drill-reset-btn" type="button" class="px-3.5 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle">
+                    <span data-design-text-token="label-md">Reset drill</span>
+                  </button>
+                  <button id="drill-advance-btn" type="button" class="px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90">
+                    <span data-design-text-token="label-lg">Run step 1</span>
+                  </button>
+                </div>
+              </footer>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var toggleBtn = document.getElementById('inheritance-toggle');
+      var toggleKnob = document.getElementById('inheritance-toggle-knob');
+      var periodSelect = document.getElementById('inactivity-period');
+      var countdownSub = document.getElementById('timelock-countdown-sub');
+
+      var inheritanceEnabled = true;
+
+      function updateTimelockText() {
+        var months = parseInt(periodSelect.value, 10);
+        var days = months === 6 ? 180 : months === 24 ? 730 : 365;
+        countdownSub.textContent = inheritanceEnabled
+          ? days + ' days remaining until transfer window'
+          : 'Inheritance transfer paused — enable switch to arm timelock';
+      }
+
+      toggleBtn.addEventListener('click', function () {
+        inheritanceEnabled = !inheritanceEnabled;
+        toggleBtn.setAttribute('aria-checked', String(inheritanceEnabled));
+        if (inheritanceEnabled) {
+          toggleBtn.className = 'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border border-border bg-emerald transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          toggleKnob.className = 'pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-surface border border-border transition-transform duration-state-change';
+        } else {
+          toggleBtn.className = 'relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border border-border bg-surface-subtle transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          toggleKnob.className = 'pointer-events-none inline-block h-5 w-5 translate-x-0.5 translate-y-0.5 rounded-full bg-surface border border-border transition-transform duration-state-change';
+        }
+        updateTimelockText();
+      });
+
+      periodSelect.addEventListener('change', updateTimelockText);
+
+      // Interactive Recovery Drill state
+      var drillStep = 0; // 0 = ready on step 1, 1 = step 1 done, 2 = step 2 done, 3 = all restored
+      var simulateBtn = document.getElementById('simulate-recovery-btn');
+      var advanceBtn = document.getElementById('drill-advance-btn');
+      var resetBtn = document.getElementById('drill-reset-btn');
+      var statusText = document.getElementById('drill-status-text');
+
+      function renderDrill() {
+        for (var i = 1; i <= 3; i++) {
+          var card = document.getElementById('drill-step-' + i);
+          var badge = document.getElementById('drill-badge-' + i);
+          var numCircle = card.querySelector('span:first-child');
+
+          if (i <= drillStep) {
+            card.className = 'bg-canvas border border-emerald rounded-md p-gutter-md flex items-start gap-gutter-sm transition-colors duration-state-change';
+            numCircle.className = 'w-7 h-7 rounded-full bg-emerald text-on-emerald inline-flex items-center justify-center font-mono text-mono-sm shrink-0';
+            badge.className = 'font-label text-label-sm px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container';
+            badge.textContent = 'Verified';
+          } else if (i === drillStep + 1) {
+            card.className = 'bg-canvas border border-vault-blue rounded-md p-gutter-md flex items-start gap-gutter-sm transition-colors duration-state-change';
+            numCircle.className = 'w-7 h-7 rounded-full bg-vault-blue text-on-vault-blue inline-flex items-center justify-center font-mono text-mono-sm shrink-0';
+            badge.className = 'font-label text-label-sm px-2 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container';
+            badge.textContent = 'Ready';
+          } else {
+            card.className = 'bg-canvas border border-border rounded-md p-gutter-md flex items-start gap-gutter-sm transition-colors duration-state-change';
+            numCircle.className = 'w-7 h-7 rounded-full bg-surface-subtle text-on-surface-muted border border-border inline-flex items-center justify-center font-mono text-mono-sm shrink-0';
+            badge.className = 'font-label text-label-sm px-2 py-0.5 rounded-full bg-surface-subtle text-on-surface-muted';
+            badge.textContent = 'Pending';
+          }
+        }
+
+        if (drillStep >= 3) {
+          statusText.textContent = 'Vault restored on new phone (3m 42s · 0 seed words exposed)';
+          advanceBtn.innerHTML = '<span data-design-text-token="label-lg">Vault restored</span>';
+          advanceBtn.disabled = true;
+          advanceBtn.className = 'px-4 py-2 rounded bg-emerald-container text-on-emerald-container font-label text-label-lg cursor-default';
+        } else {
+          statusText.textContent = 'Drill stage: Step ' + (drillStep + 1) + ' of 3';
+          advanceBtn.innerHTML = '<span data-design-text-token="label-lg">Run step ' + (drillStep + 1) + '</span>';
+          advanceBtn.disabled = false;
+          advanceBtn.className = 'px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90';
+        }
+      }
+
+      advanceBtn.addEventListener('click', function () {
+        if (drillStep < 3) {
+          drillStep += 1;
+          renderDrill();
+        }
+      });
+
+      simulateBtn.addEventListener('click', function () {
+        drillStep = drillStep < 3 ? drillStep + 1 : 1;
+        renderDrill();
+        document.getElementById('drill-step-1').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      resetBtn.addEventListener('click', function () {
+        drillStep = 0;
+        renderDrill();
+      });
+
+      renderDrill();
+      updateTimelockText();
+    })();
+  </script>
+
+
+</body></html>

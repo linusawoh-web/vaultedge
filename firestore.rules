@@ -1,0 +1,409 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'linusawoh@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPoolSymbol(symbol) {
+      return symbol in ['ETH', 'SOL', 'USDC'];
+    }
+
+    function isValidWalletAddress(addr) {
+      return addr is string && addr.size() == 42 && addr.matches('^0x[a-fA-F0-9]{40}$');
+    }
+
+    function isValidShardFingerprints(shards) {
+      return shards is map
+        && shards.keys().hasAll(['device', 'cloud', 'guardian'])
+        && shards.keys().hasOnly(['device', 'cloud', 'guardian'])
+        && shards.device is string && shards.device.size() >= 4 && shards.device.size() <= 32
+        && shards.cloud is string && shards.cloud.size() >= 4 && shards.cloud.size() <= 32
+        && shards.guardian is string && shards.guardian.size() >= 4 && shards.guardian.size() <= 32;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserVault(data) {
+      return data.keys().hasAll([
+        'ownerId', 'walletAddress', 'liquidBalance', 'accruedYield', 'yieldClaimed',
+        'shardFingerprints', 'cloudBackupVerified', 'guardianEmail', 'primaryDeviceName',
+        'lastShardCheckAt', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
+        'onboardingCompleted', 'onboardingStep', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'walletAddress', 'liquidBalance', 'accruedYield', 'yieldClaimed',
+        'shardFingerprints', 'cloudBackupVerified', 'guardianEmail', 'primaryDeviceName',
+        'lastShardCheckAt', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
+        'onboardingCompleted', 'onboardingStep', 'connectedExternalWallet',
+        'connectedWalletLabel', 'seedBackupProtected', 'vaultFrozen', 'createdAt', 'updatedAt'
+      ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidWalletAddress(data.walletAddress)
+        && data.liquidBalance is number && data.liquidBalance >= 0 && data.liquidBalance <= 1000000000
+        && data.accruedYield is number && data.accruedYield >= 0 && data.accruedYield <= 100000000
+        && data.yieldClaimed is bool
+        && isValidShardFingerprints(data.shardFingerprints)
+        && data.cloudBackupVerified is bool
+        && data.guardianEmail is string && data.guardianEmail.size() >= 0 && data.guardianEmail.size() <= 200
+        && data.primaryDeviceName is string && data.primaryDeviceName.size() >= 2 && data.primaryDeviceName.size() <= 120
+        && data.lastShardCheckAt is string && data.lastShardCheckAt.size() >= 1 && data.lastShardCheckAt.size() <= 64
+        && data.inheritanceEnabled is bool
+        && data.inactivityMonths in [6, 12, 24]
+        && data.beneficiaryWallet is string && data.beneficiaryWallet.size() >= 0 && data.beneficiaryWallet.size() <= 100
+        && data.onboardingCompleted is bool
+        && data.onboardingStep in [1, 2, 3, 4]
+        && (!('connectedExternalWallet' in data) || (data.connectedExternalWallet is string && (data.connectedExternalWallet.size() == 0 || isValidWalletAddress(data.connectedExternalWallet))))
+        && (!('connectedWalletLabel' in data) || (data.connectedWalletLabel is string && data.connectedWalletLabel.size() <= 64))
+        && (!('seedBackupProtected' in data) || data.seedBackupProtected is bool)
+        && (!('vaultFrozen' in data) || data.vaultFrozen is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaultPosition(data) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'name', 'usdBalance', 'lockupStatus', 'lockupTone', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'name', 'usdBalance', 'lockupStatus', 'lockupTone', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidPoolSymbol(data.symbol)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
+        && data.usdBalance is number && data.usdBalance >= 0 && data.usdBalance <= 1000000000
+        && data.lockupStatus is string && data.lockupStatus.size() >= 2 && data.lockupStatus.size() <= 64
+        && data.lockupTone in ['emerald', 'amber']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['ownerId', 'timestampUtc', 'event', 'signers', 'txHash', 'status', 'tone', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'timestampUtc', 'event', 'signers', 'txHash', 'status', 'tone', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.timestampUtc is string && data.timestampUtc.size() >= 10 && data.timestampUtc.size() <= 32
+        && data.event is string && data.event.size() >= 3 && data.event.size() <= 240
+        && data.signers is string && data.signers.size() >= 2 && data.signers.size() <= 64
+        && data.txHash is string && data.txHash.size() >= 6 && data.txHash.size() <= 64
+        && data.status is string && data.status.size() >= 2 && data.status.size() <= 40
+        && data.tone in ['emerald', 'amber', 'red']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStakingPool(data) {
+      return data.keys().hasAll([
+        'symbol', 'name', 'apy', 'tokenPriceUsd', 'networkFeeLabel',
+        'unbondingDays', 'tvlLabel', 'depositCapLabel', 'unbondingLabel', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'symbol', 'name', 'apy', 'tokenPriceUsd', 'networkFeeLabel',
+        'unbondingDays', 'tvlLabel', 'depositCapLabel', 'unbondingLabel', 'updatedAt'
+      ])
+        && isValidPoolSymbol(data.symbol)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
+        && data.apy is number && data.apy > 0 && data.apy <= 50
+        && data.tokenPriceUsd is number && data.tokenPriceUsd > 0 && data.tokenPriceUsd <= 10000000
+        && data.networkFeeLabel is string && data.networkFeeLabel.size() >= 2 && data.networkFeeLabel.size() <= 64
+        && data.unbondingDays is number && data.unbondingDays >= 0 && data.unbondingDays <= 365
+        && data.tvlLabel is string && data.tvlLabel.size() >= 2 && data.tvlLabel.size() <= 40
+        && data.depositCapLabel is string && data.depositCapLabel.size() >= 2 && data.depositCapLabel.size() <= 40
+        && data.unbondingLabel is string && data.unbondingLabel.size() >= 2 && data.unbondingLabel.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProtocolConfig(data) {
+      return data.keys().hasAll(['protocolPaused', 'updatedAt'])
+        && data.keys().hasOnly(['protocolPaused', 'companyTreasuryAddress', 'treasuryNetworkLabel', 'updatedAt'])
+        && data.protocolPaused is bool
+        && (!('companyTreasuryAddress' in data) || isValidWalletAddress(data.companyTreasuryAddress))
+        && (!('treasuryNetworkLabel' in data) || (data.treasuryNetworkLabel is string && data.treasuryNetworkLabel.size() >= 2 && data.treasuryNetworkLabel.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTreasuryDeposit(data) {
+      return data.keys().hasAll([
+        'ownerId', 'ownerEmail', 'channel', 'sourceAddress', 'treasuryAddress',
+        'assetSymbol', 'usdAmount', 'networkLabel', 'txHash', 'status', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'ownerEmail', 'channel', 'sourceAddress', 'treasuryAddress',
+        'assetSymbol', 'usdAmount', 'networkLabel', 'txHash', 'status', 'createdAt'
+      ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200
+        && data.channel in ['generated-address', 'connected-wallet']
+        && isValidWalletAddress(data.sourceAddress)
+        && isValidWalletAddress(data.treasuryAddress)
+        && data.assetSymbol is string && data.assetSymbol.size() >= 2 && data.assetSymbol.size() <= 16
+        && data.usdAmount is number && data.usdAmount > 0 && data.usdAmount <= 100000000
+        && data.networkLabel is string && data.networkLabel.size() >= 2 && data.networkLabel.size() <= 64
+        && data.txHash is string && data.txHash.size() >= 6 && data.txHash.size() <= 80
+        && data.status is string && data.status.size() >= 2 && data.status.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRecoveryMonitorItem(data) {
+      return data.keys().hasAll(['address', 'riskScore', 'riskTone', 'timelockRemaining', 'reason', 'frozen', 'updatedAt'])
+        && data.keys().hasOnly(['address', 'riskScore', 'riskTone', 'timelockRemaining', 'reason', 'frozen', 'updatedAt'])
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 64
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskTone in ['red', 'emerald', 'amber']
+        && data.timelockRemaining is string && data.timelockRemaining.size() >= 4 && data.timelockRemaining.size() <= 32
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 160
+        && data.frozen is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Private User Vaults + Subcollections
+    match /vaults/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.ownerId is string;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserVault(incoming())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserVault(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (!('walletAddress' in existing()) && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'vaultAddress', 'walletAddress', 'liquidBalance', 'shardFingerprints',
+            'cloudBackupVerified', 'onboardingCompleted', 'onboardingStep',
+            'guardianEmail', 'primaryDeviceName', 'beneficiaryWallet',
+            'accruedYield', 'yieldClaimed', 'updatedAt'
+          ])) ||
+          (
+            ('walletAddress' in existing()) &&
+            incoming().walletAddress == existing().walletAddress &&
+            (
+              isAdmin() ||
+              (isOwner(userId) && (
+                // Action: Deposit / fund / stake / unstake / sandbox balance adjustments
+                incoming().diff(existing()).affectedKeys().hasOnly(['liquidBalance', 'accruedYield', 'yieldClaimed', 'updatedAt']) ||
+                // Action: Shard health check, cloud backup verification, device rotation, or seed shard protection
+                incoming().diff(existing()).affectedKeys().hasOnly(['primaryDeviceName', 'cloudBackupVerified', 'seedBackupProtected', 'lastShardCheckAt', 'updatedAt']) ||
+                // Action: Connect / disconnect external DeFi wallet (Trust Wallet, MetaMask, etc.)
+                incoming().diff(existing()).affectedKeys().hasOnly(['connectedExternalWallet', 'connectedWalletLabel', 'updatedAt']) ||
+                // Action: Emergency vault freeze / unfreeze via AI Voice Guardian
+                incoming().diff(existing()).affectedKeys().hasOnly(['vaultFrozen', 'updatedAt']) ||
+                // Action: Update social guardian
+                incoming().diff(existing()).affectedKeys().hasOnly(['guardianEmail', 'updatedAt']) ||
+                // Action: Update inheritance timelock configuration
+                incoming().diff(existing()).affectedKeys().hasOnly(['inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet', 'updatedAt']) ||
+                // Action: Automated post-signup onboarding progression & sandbox seeding
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'onboardingCompleted', 'onboardingStep', 'primaryDeviceName', 'cloudBackupVerified',
+                  'guardianEmail', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
+                  'liquidBalance', 'accruedYield', 'yieldClaimed', 'updatedAt'
+                ])
+              ))
+            )
+          )
+        );
+      allow delete: if false;
+
+      // 2a. Staked Positions (Master Gate with atomic batch support)
+      match /positions/{symbol} {
+        allow get: if isValidId(userId) && isValidPoolSymbol(symbol) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId)
+          && isValidPoolSymbol(symbol)
+          && isOwner(userId)
+          && isValidVaultPosition(incoming())
+          && incoming().ownerId == userId
+          && incoming().symbol == symbol
+          && incoming().updatedAt == request.time
+          && (exists(/databases/$(database)/documents/vaults/$(userId)) || existsAfter(/databases/$(database)/documents/vaults/$(userId)));
+        allow update: if isValidId(userId)
+          && isValidPoolSymbol(symbol)
+          && isVerifiedUser()
+          && isValidVaultPosition(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().symbol == existing().symbol
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/vaults/$(userId))
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['usdBalance', 'lockupStatus', 'lockupTone', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      // 2b. User Activity Ledger (Master Gate + Append-only)
+      match /activity/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidAuditLog(incoming())
+          && incoming().ownerId == userId
+          && incoming().createdAt == request.time
+          && (exists(/databases/$(database)/documents/vaults/$(userId)) || existsAfter(/databases/$(database)/documents/vaults/$(userId)));
+        allow update, delete: if false;
+      }
+
+      // 2c. Legacy auditLogs subcollection (read-only)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow write: if false;
+      }
+    }
+
+    // 3. Protocol Staking Pools (Readable by signed-in users, Admin-only writes)
+    match /stakingPools/{symbol} {
+      allow get: if isValidPoolSymbol(symbol) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.symbol in ['ETH', 'SOL', 'USDC'];
+      allow create: if isValidPoolSymbol(symbol)
+        && isAdmin()
+        && isValidStakingPool(incoming())
+        && incoming().symbol == symbol
+        && incoming().updatedAt == request.time;
+      allow update: if isValidPoolSymbol(symbol)
+        && isAdmin()
+        && isValidStakingPool(incoming())
+        && incoming().symbol == existing().symbol
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['apy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 4. Global Protocol Circuit Breaker & Company Treasury Config
+    match /protocolConfig/{configId} {
+      allow get: if configId == 'global' && isSignedIn();
+      allow list: if false;
+      allow create: if configId == 'global'
+        && isAdmin()
+        && isValidProtocolConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if configId == 'global'
+        && isAdmin()
+        && isValidProtocolConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'protocolPaused', 'companyTreasuryAddress', 'treasuryNetworkLabel', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 4b. Treasury Deposits Ledger (Generated Personal Address + Connected Wallet Routing)
+    match /treasuryDeposits/{depositId} {
+      allow get: if isValidId(depositId) && (
+        isAdmin() ||
+        (isVerifiedUser() && resource.data.ownerId == request.auth.uid)
+      );
+      allow list: if (isAdmin() && resource.data.ownerId is string) ||
+        (isVerifiedUser() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(depositId)
+        && isVerifiedUser()
+        && isValidTreasuryDeposit(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 5. SecOps Recovery Monitor (Admin-only)
+    match /recoveryMonitor/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin() && resource.data.riskTone in ['red', 'emerald', 'amber'];
+      allow create: if isValidId(requestId)
+        && isAdmin()
+        && isValidRecoveryMonitorItem(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidRecoveryMonitorItem(incoming())
+        && incoming().address == existing().address
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['frozen', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 6. SecOps Protocol Audit Log (Admin-only, Append-only)
+    match /protocolAudits/{auditId} {
+      allow get: if isValidId(auditId) && isAdmin();
+      allow list: if isAdmin() && resource.data.tone in ['emerald', 'amber', 'red'];
+      allow create: if isValidId(auditId)
+        && isAdmin()
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 7. Admin Role Registry (No client writes)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

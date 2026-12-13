@@ -1,0 +1,491 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated VaultGuard user profile and passkey account metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserVault": {
+      "title": "UserVault",
+      "description": "Private non-custodial MPC wallet, liquid & accrued yield balances, cryptographic shard fingerprints, onboarding state, and inheritance timelock settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "walletAddress": {
+          "type": "string",
+          "minLength": 42,
+          "maxLength": 42,
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "liquidBalance": {
+          "type": "number"
+        },
+        "accruedYield": {
+          "type": "number"
+        },
+        "yieldClaimed": {
+          "type": "boolean"
+        },
+        "shardFingerprints": {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 32
+            },
+            "cloud": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 32
+            },
+            "guardian": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 32
+            }
+          }
+        },
+        "cloudBackupVerified": {
+          "type": "boolean"
+        },
+        "guardianEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "primaryDeviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "lastShardCheckAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "inheritanceEnabled": {
+          "type": "boolean"
+        },
+        "inactivityMonths": {
+          "type": "number",
+          "enum": [6, 12, 24]
+        },
+        "beneficiaryWallet": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "onboardingStep": {
+          "type": "number",
+          "enum": [1, 2, 3, 4]
+        },
+        "connectedExternalWallet": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 42
+        },
+        "connectedWalletLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "seedBackupProtected": {
+          "type": "boolean"
+        },
+        "vaultFrozen": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "walletAddress",
+        "liquidBalance",
+        "accruedYield",
+        "yieldClaimed",
+        "shardFingerprints",
+        "cloudBackupVerified",
+        "guardianEmail",
+        "primaryDeviceName",
+        "lastShardCheckAt",
+        "inheritanceEnabled",
+        "inactivityMonths",
+        "beneficiaryWallet",
+        "onboardingCompleted",
+        "onboardingStep",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultPosition": {
+      "title": "VaultPosition",
+      "description": "Staked asset position inside a user's VaultGuard vault.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "enum": ["ETH", "SOL", "USDC"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "usdBalance": {
+          "type": "number"
+        },
+        "lockupStatus": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "lockupTone": {
+          "type": "string",
+          "enum": ["emerald", "amber"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "symbol", "name", "usdBalance", "lockupStatus", "lockupTone", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable user activity or SecOps protocol audit record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestampUtc": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "event": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "signers": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "txHash": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["emerald", "amber", "red"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "timestampUtc", "event", "signers", "txHash", "status", "tone", "createdAt"]
+    },
+    "StakingPool": {
+      "title": "StakingPool",
+      "description": "Protocol-wide staking pool configuration and APY rate.",
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "enum": ["ETH", "SOL", "USDC"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "apy": {
+          "type": "number"
+        },
+        "tokenPriceUsd": {
+          "type": "number"
+        },
+        "networkFeeLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "unbondingDays": {
+          "type": "number"
+        },
+        "tvlLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "depositCapLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "unbondingLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "symbol",
+        "name",
+        "apy",
+        "tokenPriceUsd",
+        "networkFeeLabel",
+        "unbondingDays",
+        "tvlLabel",
+        "depositCapLabel",
+        "unbondingLabel",
+        "updatedAt"
+      ]
+    },
+    "ProtocolConfig": {
+      "title": "ProtocolConfig",
+      "description": "Global VaultGuard protocol circuit breaker and company treasury receiving wallet configuration.",
+      "type": "object",
+      "properties": {
+        "protocolPaused": {
+          "type": "boolean"
+        },
+        "companyTreasuryAddress": {
+          "type": "string",
+          "minLength": 42,
+          "maxLength": 42,
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "treasuryNetworkLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["protocolPaused", "updatedAt"]
+    },
+    "TreasuryDeposit": {
+      "title": "TreasuryDeposit",
+      "description": "Immutable deposit record routed via either a user's personal deposit address or a connected DeFi wallet to the company treasury.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["generated-address", "connected-wallet"]
+        },
+        "sourceAddress": {
+          "type": "string",
+          "minLength": 42,
+          "maxLength": 42,
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "treasuryAddress": {
+          "type": "string",
+          "minLength": 42,
+          "maxLength": 42,
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "assetSymbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "usdAmount": {
+          "type": "number"
+        },
+        "networkLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "txHash": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "channel",
+        "sourceAddress",
+        "treasuryAddress",
+        "assetSymbol",
+        "usdAmount",
+        "networkLabel",
+        "txHash",
+        "status",
+        "createdAt"
+      ]
+    },
+    "RecoveryMonitorItem": {
+      "title": "RecoveryMonitorItem",
+      "description": "Pending recovery request monitored by SecOps operators.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 64
+        },
+        "riskScore": {
+          "type": "number"
+        },
+        "riskTone": {
+          "type": "string",
+          "enum": ["red", "emerald", "amber"]
+        },
+        "timelockRemaining": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "frozen": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["address", "riskScore", "riskTone", "timelockRemaining", "reason", "frozen", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile PII isolated to the authenticated owner and admins."
+    },
+    "/vaults/{userId}": {
+      "schema": { "$ref": "#/entities/UserVault" },
+      "description": "User's personal VaultGuard MPC wallet, liquid balance, shard fingerprints, onboarding progress, guardian settings, connected wallet metadata, and freeze state."
+    },
+    "/vaults/{userId}/positions/{symbol}": {
+      "schema": { "$ref": "#/entities/VaultPosition" },
+      "description": "Staked positions (ETH, SOL, USDC) belonging to a user's vault."
+    },
+    "/vaults/{userId}/activity/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable user-scoped activity ledger for deposits, staking, yield claims, and shard actions."
+    },
+    "/stakingPools/{symbol}": {
+      "schema": { "$ref": "#/entities/StakingPool" },
+      "description": "Protocol-level staking pool APY rates and caps (admin-managed, readable by authenticated users)."
+    },
+    "/protocolConfig/{configId}": {
+      "schema": { "$ref": "#/entities/ProtocolConfig" },
+      "description": "Global circuit breaker and company treasury receiving address (admin-managed, readable by authenticated users)."
+    },
+    "/treasuryDeposits/{depositId}": {
+      "schema": { "$ref": "#/entities/TreasuryDeposit" },
+      "description": "Immutable ledger of user deposits via generated personal addresses and connected DeFi wallets routed to the company treasury."
+    },
+    "/recoveryMonitor/{requestId}": {
+      "schema": { "$ref": "#/entities/RecoveryMonitorItem" },
+      "description": "SecOps queue of pending vault recovery requests and timelock freezes (admin-only)."
+    },
+    "/protocolAudits/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "SecOps immutable protocol-wide audit log (admin-only)."
+    }
+  }
+}

@@ -1,0 +1,654 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaultGuard — Non-Custodial Staking &amp; Recovery Vault</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fc47a16b6bfa0d6f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'border': '#E2E8F0',
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'emerald': '#10B981',
+        'on-emerald': '#0F172A',
+        'emerald-ink': '#006C49',
+        'emerald-container': '#BEFFDB',
+        'on-emerald-container': '#002113',
+        'vault-blue': '#2563EB',
+        'on-vault-blue': '#FFFFFF',
+        'vault-blue-container': '#EEF0FF',
+        'on-vault-blue-container': '#00174B',
+        'amber': '#F59E0B',
+        'on-amber': '#0F172A',
+        'amber-container': '#FFEEDE',
+        'on-amber-container': '#2A1700',
+        'operator-canvas': '#0F172A',
+        'operator-surface': '#1E293B',
+        'operator-surface-subtle': '#334155',
+        'operator-border': '#334155',
+        'operator-on-surface': '#F8FAFC',
+        'operator-on-surface-muted': '#94A3B8',
+        'alert-red': '#EF4444',
+        'on-alert-red': '#0F172A',
+        'alert-red-container': '#450A0A',
+        'on-alert-red-container': '#FECACA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'mono-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-surface border-b border-border sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-page-margin h-20 flex items-center justify-between gap-gutter-lg">
+        <!-- Brand Mark -->
+        <a href="#" class="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue rounded">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary inline-flex items-center justify-center" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L4 5.5V11.5C4 16.85 7.41 21.82 12 23C16.59 21.82 20 16.85 20 11.5V5.5L12 2Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M9.5 12.25L11.25 14L15 10" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </span>
+          <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">VaultGuard</span>
+        </a>
+
+        <!-- Navigation Links -->
+        <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-gutter-xl">
+          <a href="#how-it-works" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">How Recovery Works</a>
+          <a href="#simulator" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Staking Vaults</a>
+          <a href="#how-it-works" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Inheritance &amp; Guardians</a>
+          <a href="#audits" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change">Security Audits</a>
+        </nav>
+
+        <!-- Emerald CTA -->
+        <div class="flex items-center gap-gutter-md">
+          <!-- COMPONENT: button-primary -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue focus-visible:ring-offset-2">
+            <span data-design-text-token="label-lg">Launch vault app</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Hero Section (2 Columns) -->
+      <section id="simulator" class="max-w-7xl mx-auto px-gutter-lg lg:px-page-margin py-12 lg:py-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Left Column: Value Proposition & Actions -->
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg pt-2 lg:pt-6">
+            <div class="inline-flex items-center gap-gutter-sm self-start px-3 py-1.5 rounded-full bg-vault-blue-container text-on-vault-blue-container border border-border">
+              <span class="material-symbols-outlined text-body-sm text-vault-blue" aria-hidden="true">shield_lock</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md">Non-custodial MPC key-sharding vault</span>
+            </div>
+
+            <h1 data-design-text-token="display-lg" class="font-headline text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+              Stake Your Assets Without Single-Key Risk
+            </h1>
+
+            <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-muted max-w-prose text-pretty">
+              Earn native staking yield directly from audited smart vaults while splitting wallet recovery across encrypted MPC shards and trusted guardians—eliminating single points of failure.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-2">
+              <!-- COMPONENT: button-with-icon -->
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" onclick="document.getElementById(&#39;how-it-works&#39;).scrollIntoView({ behavior: &#39;smooth&#39; })" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-3 rounded bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue focus-visible:ring-offset-2">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_circle</span>
+                <span data-design-text-token="label-lg">Explore interactive demo</span>
+              </button>
+
+              <!-- COMPONENT: button-secondary -->
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="document.getElementById(&#39;audits&#39;).scrollIntoView({ behavior: &#39;smooth&#39; })" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-3 rounded bg-surface text-on-surface border border-border font-label text-label-lg transition-colors duration-state-change hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue focus-visible:ring-offset-2">
+                <span data-design-text-token="label-lg">Read security whitepaper</span>
+              </button>
+            </div>
+
+            <!-- Concise Institutional Summary Row -->
+            <div class="grid grid-cols-3 gap-gutter-md pt-6 border-t border-border">
+              <div class="flex flex-col gap-1">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Quorum model</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">2-of-3 MPC</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Custody risk</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-emerald-ink tabular-nums">Zero</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Settlement</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">On-chain</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Interactive Yield & Protection Simulator -->
+          <div class="lg:col-span-6">
+            <!-- COMPONENT: card-action -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-border rounded-md p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
+              <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-border">
+                <div class="flex flex-col gap-1">
+                  <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Yield &amp; Protection Simulator</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Model staking yield and key-shard recovery readiness</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0">
+                  <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified_user</span>
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Audited</span>
+                </span>
+              </header>
+
+              <!-- Asset Selector -->
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Select staking asset</span>
+                <div role="tablist" aria-label="Asset selector" class="grid grid-cols-3 p-1 bg-surface-subtle border border-border rounded gap-1">
+                  <button type="button" role="tab" data-asset="ETH" data-apy="7.8" aria-selected="true" class="asset-tab px-4 py-2 rounded-sm bg-surface text-on-surface border border-border font-label text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span data-design-text-token="label-lg">ETH</span>
+                  </button>
+                  <button type="button" role="tab" data-asset="SOL" data-apy="8.4" aria-selected="false" class="asset-tab px-4 py-2 rounded-sm text-on-surface-muted font-label text-label-lg transition-colors duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span data-design-text-token="label-lg">SOL</span>
+                  </button>
+                  <button type="button" role="tab" data-asset="USDC" data-apy="5.6" aria-selected="false" class="asset-tab px-4 py-2 rounded-sm text-on-surface-muted font-label text-label-lg transition-colors duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span data-design-text-token="label-lg">USDC</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Stake Amount Slider -->
+              <!-- COMPONENT: slider-continuous -->
+              <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Stake amount</span>
+                  <span id="stake-amount-display" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">$125,000</span>
+                </div>
+                <input id="stake-amount-slider" type="range" min="5000" max="500000" value="125000" step="5000" class="w-full accent-emerald cursor-pointer">
+                <div class="flex items-center justify-between text-on-surface-muted">
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">$5,000</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">$500,000</span>
+                </div>
+              </label>
+
+              <!-- Recovery Tier Toggle -->
+              <div class="flex flex-col gap-gutter-sm">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Recovery tier</span>
+                <div role="tablist" aria-label="Recovery tier" class="grid grid-cols-1 sm:grid-cols-2 p-1 bg-surface-subtle border border-border rounded gap-1">
+                  <button type="button" role="tab" data-tier="standard" aria-selected="true" class="tier-tab px-3 py-2.5 rounded-sm bg-surface text-on-surface border border-border font-label text-label-md text-center transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span data-design-text-token="label-md">Standard 2-of-3 Shard</span>
+                  </button>
+                  <button type="button" role="tab" data-tier="inheritance" aria-selected="false" class="tier-tab px-3 py-2.5 rounded-sm text-on-surface-muted font-label text-label-md text-center transition-colors duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                    <span data-design-text-token="label-md">Family Inheritance + Timelock</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Live Output Panel -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div class="bg-surface-subtle border border-border rounded p-gutter-md flex flex-col gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Projected APY</span>
+                  <div class="flex items-baseline justify-between gap-gutter-sm">
+                    <span id="projected-apy-display" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-emerald-ink tabular-nums">7.8%</span>
+                    <span id="annual-yield-display" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">+$9,750/yr</span>
+                  </div>
+                </div>
+
+                <div class="bg-surface-subtle border border-border rounded p-gutter-md flex flex-col gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Recovery Readiness Score</span>
+                  <div class="flex items-baseline justify-between gap-gutter-sm">
+                    <span id="readiness-score-display" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface tabular-nums">100%</span>
+                    <span id="tier-status-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container font-label text-label-sm">
+                      <span data-design-text-token="label-sm">2-of-3 active</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Simulator Footer -->
+              <footer class="pt-gutter-md border-t border-border flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm text-on-surface-muted">
+                  <span class="material-symbols-outlined text-body-md text-vault-blue" aria-hidden="true">key</span>
+                  <span id="shard-summary-text" data-design-text-token="body-sm" class="font-body text-body-sm">Device + Cloud + Guardian quorum</span>
+                </div>
+                <button type="button" class="px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                  <span data-design-text-token="label-lg">Initialize vault</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive 'How Key-Sharding + Staking Works' Diagram -->
+      <section id="how-it-works" class="bg-surface border-y border-border py-12 lg:py-16">
+        <div class="max-w-7xl mx-auto px-gutter-lg lg:px-page-margin flex flex-col gap-gutter-xl">
+          <div class="flex flex-col gap-gutter-sm max-w-2xl">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance">
+              How Key-Sharding + Staking Works
+            </h2>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">
+              Inspect each stage of the non-custodial vault lifecycle—from smart-contract deposit to 2-of-3 threshold recovery.
+            </p>
+          </div>
+
+          <!-- COMPONENT: tabs-with-icon -->
+          <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" class="flex flex-col gap-gutter-lg">
+            <!-- Clickable Step Tabs -->
+            <div role="tablist" aria-label="How Key-Sharding and Staking Works" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+              <button type="button" role="tab" id="tab-step-1" aria-selected="true" aria-controls="panel-step-1" tabindex="0" class="flow-tab flex items-center gap-gutter-md p-gutter-md rounded-md bg-canvas border border-vault-blue text-left transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                <span class="w-10 h-10 rounded bg-vault-blue text-on-vault-blue inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-lg">account_balance_wallet</span>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-vault-blue">Step 1</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Non-Custodial Deposit</span>
+                </div>
+              </button>
+
+              <button type="button" role="tab" id="tab-step-2" aria-selected="false" aria-controls="panel-step-2" tabindex="-1" class="flow-tab flex items-center gap-gutter-md p-gutter-md rounded-md bg-surface border border-border text-left transition-colors duration-state-change hover:border-vault-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                <span class="w-10 h-10 rounded bg-surface-subtle text-on-surface-muted inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-lg">key</span>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Step 2</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface-muted">3-Way Key Split</span>
+                </div>
+              </button>
+
+              <button type="button" role="tab" id="tab-step-3" aria-selected="false" aria-controls="panel-step-3" tabindex="-1" class="flow-tab flex items-center gap-gutter-md p-gutter-md rounded-md bg-surface border border-border text-left transition-colors duration-state-change hover:border-vault-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                <span class="w-10 h-10 rounded bg-surface-subtle text-on-surface-muted inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-lg">verified_user</span>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Step 3</span>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface-muted">Yield &amp; Zero-Loss Recovery</span>
+                </div>
+              </button>
+            </div>
+
+            <!-- Step 1 Panel -->
+            <div role="tabpanel" id="panel-step-1" aria-labelledby="tab-step-1" tabindex="0" class="flow-panel bg-canvas border border-border rounded-md p-gutter-lg lg:p-gutter-xl">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+                <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+                  <span class="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">lock</span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Smart vault isolation</span>
+                  </span>
+                  <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Assets enter audited smart vault</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">
+                    Your principal is routed directly into an isolated, non-custodial validator vault. No pooled omnibus accounts and zero intermediary withdrawal permissions.
+                  </p>
+                </div>
+
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Source wallet</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">0x71C...9A4B</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Hardware or passkey</span>
+                  </div>
+
+                  <div class="bg-surface border border-vault-blue rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Audited vault</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">VG-VAULT-01</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Immutable contract</span>
+                  </div>
+
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-emerald-ink">Active stake</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald-ink tabular-nums">7.8% APY</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Native validator yield</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2 Panel -->
+            <div role="tabpanel" id="panel-step-2" aria-labelledby="tab-step-2" tabindex="0" hidden class="flow-panel bg-canvas border border-border rounded-md p-gutter-lg lg:p-gutter-xl">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+                <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+                  <span class="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-vault-blue-container text-on-vault-blue-container">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">hub</span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">2-of-3 MPC threshold</span>
+                  </span>
+                  <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Device Key + Encrypted Cloud Shard + Trusted Guardian/Timelock</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">
+                    No single shard can sign a transaction or move funds. Losing one device or guardian never compromises your vault or stalls recovery.
+                  </p>
+                </div>
+
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Shard 1</span>
+                      <span class="material-symbols-outlined text-vault-blue text-title-md" aria-hidden="true">smartphone</span>
+                    </div>
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Device Key</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-A1 · 9F2C</span>
+                  </div>
+
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Shard 2</span>
+                      <span class="material-symbols-outlined text-vault-blue text-title-md" aria-hidden="true">cloud_lock</span>
+                    </div>
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Encrypted Cloud Shard</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-B2 · 4E1A</span>
+                  </div>
+
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="label-md" class="font-label text-label-md text-on-amber-container bg-amber-container px-2 py-0.5 rounded-full">Timelock</span>
+                      <span class="material-symbols-outlined text-amber text-title-md" aria-hidden="true">schedule</span>
+                    </div>
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Trusted Guardian</span>
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-C3 · 30D</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3 Panel -->
+            <div role="tabpanel" id="panel-step-3" aria-labelledby="tab-step-3" tabindex="0" hidden class="flow-panel bg-canvas border border-border rounded-md p-gutter-lg lg:p-gutter-xl">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+                <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+                  <span class="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container">
+                    <span class="material-symbols-outlined text-body-sm" aria-hidden="true">autorenew</span>
+                    <span data-design-text-token="label-md" class="font-label text-label-md">Continuous yield</span>
+                  </span>
+                  <h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Daily staking rewards accrue while 2-of-3 verification restores access</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">
+                    If a hardware wallet or phone is lost, any two remaining shards authorize key rotation to a new device without unstaking or interrupting daily yield.
+                  </p>
+                </div>
+
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-emerald-ink">Daily reward accrual</span>
+                    <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-emerald-ink tabular-nums">+0.021% / day</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Auto-compounded on-chain during recovery</span>
+                  </div>
+
+                  <div class="bg-surface border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
+                    <span data-design-text-token="label-md" class="font-label text-label-md text-vault-blue">Quorum restoration</span>
+                    <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface tabular-nums">2 of 3 verified</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Zero-loss key rotation to replacement device</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Trust & Audit Bar -->
+      <section id="audits" class="max-w-7xl mx-auto px-gutter-lg lg:px-page-margin py-12 lg:py-16">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <!-- Card 1: CertiK & Trail of Bits -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-1">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">CertiK &amp; Trail of Bits</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Independent security audits</p>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Passed</span>
+              </span>
+            </header>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+              Full formal verification of staking vaults, MPC threshold signatures, and timelock inheritance modules.
+            </p>
+          </article>
+
+          <!-- Card 2: Zero-Knowledge Encryption Proof -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-1">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Zero-Knowledge Encryption</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Client-side shard proof</p>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-vault-blue-container text-on-vault-blue-container shrink-0">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">encrypted</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">ZK-SNARK</span>
+              </span>
+            </header>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+              Shards are encrypted locally before distribution; VaultGuard servers never observe plaintext key material.
+            </p>
+          </article>
+
+          <!-- Card 3: Total Protected & Staked Value -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-1">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Total Protected &amp; Staked</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Verified on-chain TVL</p>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0">
+                <span class="material-symbols-outlined text-body-sm" aria-hidden="true">trending_up</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md">Live</span>
+              </span>
+            </header>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface tabular-nums">$184.2M</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald-ink tabular-nums">99.98% uptime</span>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Institutional Footer -->
+    <footer class="bg-surface border-t border-border">
+      <div class="max-w-7xl mx-auto px-gutter-lg lg:px-page-margin py-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-md">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+          VaultGuard Protocol · Non-custodial staking and MPC recovery infrastructure.
+        </span>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="#audits" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Audit reports</a>
+          <a href="#how-it-works" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Recovery spec</a>
+          <a href="#simulator" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted hover:text-on-surface">Security whitepaper</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var assetTabs = document.querySelectorAll('.asset-tab');
+      var tierTabs = document.querySelectorAll('.tier-tab');
+      var slider = document.getElementById('stake-amount-slider');
+      var amountDisplay = document.getElementById('stake-amount-display');
+      var apyDisplay = document.getElementById('projected-apy-display');
+      var annualYieldDisplay = document.getElementById('annual-yield-display');
+      var readinessDisplay = document.getElementById('readiness-score-display');
+      var tierBadge = document.getElementById('tier-status-badge');
+      var shardSummary = document.getElementById('shard-summary-text');
+
+      var state = {
+        asset: 'ETH',
+        apy: 7.8,
+        amount: 125000,
+        tier: 'standard'
+      };
+
+      function formatUSD(val) {
+        return '$' + Number(val).toLocaleString('en-US');
+      }
+
+      function renderSimulator() {
+        amountDisplay.textContent = formatUSD(state.amount);
+        apyDisplay.textContent = state.apy.toFixed(1) + '%';
+        var annual = Math.round(state.amount * (state.apy / 100));
+        annualYieldDisplay.textContent = '+' + formatUSD(annual) + '/yr';
+        readinessDisplay.textContent = '100%';
+
+        if (state.tier === 'standard') {
+          tierBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container font-label text-label-sm';
+          tierBadge.innerHTML = '<span data-design-text-token="label-sm">2-of-3 active</span>';
+          shardSummary.textContent = 'Device + Cloud + Guardian quorum';
+        } else {
+          tierBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container font-label text-label-sm';
+          tierBadge.innerHTML = '<span data-design-text-token="label-sm">30-day timelock</span>';
+          shardSummary.textContent = 'Device + Cloud + Heir Timelock (30d)';
+        }
+      }
+
+      assetTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          assetTabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'asset-tab px-4 py-2 rounded-sm text-on-surface-muted font-label text-label-lg transition-colors duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'asset-tab px-4 py-2 rounded-sm bg-surface text-on-surface border border-border font-label text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          state.asset = tab.getAttribute('data-asset');
+          state.apy = parseFloat(tab.getAttribute('data-apy'));
+          renderSimulator();
+        });
+      });
+
+      tierTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tierTabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.className = 'tier-tab px-3 py-2.5 rounded-sm text-on-surface-muted font-label text-label-md text-center transition-colors duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.className = 'tier-tab px-3 py-2.5 rounded-sm bg-surface text-on-surface border border-border font-label text-label-md text-center transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          state.tier = tab.getAttribute('data-tier');
+          renderSimulator();
+        });
+      });
+
+      slider.addEventListener('input', function () {
+        state.amount = parseInt(slider.value, 10);
+        renderSimulator();
+      });
+
+      var flowTabs = document.querySelectorAll('.flow-tab');
+      var flowPanels = document.querySelectorAll('.flow-panel');
+
+      flowTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var targetId = tab.getAttribute('aria-controls');
+
+          flowTabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.setAttribute('tabindex', '-1');
+            t.className = 'flow-tab flex items-center gap-gutter-md p-gutter-md rounded-md bg-surface border border-border text-left transition-colors duration-state-change hover:border-vault-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+            var iconBox = t.querySelector('span:first-child');
+            iconBox.className = 'w-10 h-10 rounded bg-surface-subtle text-on-surface-muted inline-flex items-center justify-center shrink-0';
+            var stepLabel = t.querySelector('div span:first-child');
+            stepLabel.className = 'font-label text-label-sm text-on-surface-muted';
+            var stepTitle = t.querySelector('div span:last-child');
+            stepTitle.className = 'font-title text-title-md text-on-surface-muted';
+          });
+
+          tab.setAttribute('aria-selected', 'true');
+          tab.setAttribute('tabindex', '0');
+          tab.className = 'flow-tab flex items-center gap-gutter-md p-gutter-md rounded-md bg-canvas border border-vault-blue text-left transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue';
+          var activeIconBox = tab.querySelector('span:first-child');
+          activeIconBox.className = 'w-10 h-10 rounded bg-vault-blue text-on-vault-blue inline-flex items-center justify-center shrink-0';
+          var activeStepLabel = tab.querySelector('div span:first-child');
+          activeStepLabel.className = 'font-label text-label-sm text-vault-blue';
+          var activeStepTitle = tab.querySelector('div span:last-child');
+          activeStepTitle.className = 'font-title text-title-md text-on-surface';
+
+          flowPanels.forEach(function (panel) {
+            if (panel.id === targetId) {
+              panel.removeAttribute('hidden');
+            } else {
+              panel.setAttribute('hidden', '');
+            }
+          });
+        });
+      });
+
+      renderSimulator();
+    })();
+  </script>
+
+
+</body></html>

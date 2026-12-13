@@ -1,0 +1,587 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaultGuard — Staking &amp; Recovery Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fc47a16b6bfa0d6f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'border': '#E2E8F0',
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'emerald': '#10B981',
+        'on-emerald': '#0F172A',
+        'emerald-ink': '#006C49',
+        'emerald-container': '#BEFFDB',
+        'on-emerald-container': '#002113',
+        'vault-blue': '#2563EB',
+        'on-vault-blue': '#FFFFFF',
+        'vault-blue-container': '#EEF0FF',
+        'on-vault-blue-container': '#00174B',
+        'amber': '#F59E0B',
+        'on-amber': '#0F172A',
+        'amber-container': '#FFEEDE',
+        'on-amber-container': '#2A1700',
+        'operator-canvas': '#0F172A',
+        'operator-surface': '#1E293B',
+        'operator-surface-subtle': '#334155',
+        'operator-border': '#334155',
+        'operator-on-surface': '#F8FAFC',
+        'operator-on-surface-muted': '#94A3B8',
+        'alert-red': '#EF4444',
+        'on-alert-red': '#0F172A',
+        'alert-red-container': '#450A0A',
+        'on-alert-red-container': '#FECACA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'mono-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-surface font-body antialiased">
+  <div class="min-h-screen flex">
+
+    <!-- Left Sidebar Navigation -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-surface border-r border-border min-h-screen justify-between">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-20 px-gutter-lg flex items-center gap-gutter-sm border-b border-border">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L4 5.5V11.5C4 16.85 7.41 21.82 12 23C16.59 21.82 20 16.85 20 11.5V5.5L12 2Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M9.5 12.25L11.25 14L15 10" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </span>
+          <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">VaultGuard</span>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav aria-label="Vault navigation" class="p-gutter-md flex flex-col gap-1">
+          <a href="#overview" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded bg-surface-subtle border border-border text-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-md text-vault-blue" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">Vault Overview</span>
+          </a>
+          <a href="#quick-stake" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">savings</span>
+            <span data-design-text-token="label-lg">Stake &amp; Earn</span>
+          </a>
+          <a href="#recovery-shield" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">key</span>
+            <span data-design-text-token="label-lg">Key Shards &amp; Guardians</span>
+          </a>
+          <a href="#timelock" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">schedule</span>
+            <span data-design-text-token="label-lg">Inheritance Timelock</span>
+          </a>
+          <a href="#audits" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg">Activity &amp; Audits</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer Status -->
+      <div class="p-gutter-md border-t border-border">
+        <div class="bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-xs text-vault-blue">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">shield_lock</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Non-custodial MPC</span>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">2-of-3 threshold enforced on-chain</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar -->
+      <header class="bg-surface border-b border-border h-20 px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-md">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Vault Overview</h1>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm sm:gap-gutter-md">
+          <!-- Green Recovery Health Status Badge -->
+          <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-container text-on-emerald-container">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Recovery Health: 3/3 Active</span>
+          </div>
+
+          <!-- Connected Passkey/Wallet Pill -->
+          <div class="inline-flex items-center gap-gutter-sm px-3.5 py-1.5 rounded-full bg-surface-subtle border border-border">
+            <span class="w-2 h-2 rounded-full bg-emerald shrink-0" aria-hidden="true"></span>
+            <span class="material-symbols-outlined text-body-sm text-on-surface-muted" aria-hidden="true">key</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">0x71C...9A4</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Dashboard Workspace -->
+      <main id="overview" class="flex-1 p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Top KPI Row (3 Cards) -->
+        <section aria-label="Vault key metrics" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <!-- KPI 1: Total Staked Balance -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted">Total Staked Balance</span>
+              <span class="material-symbols-outlined text-title-lg text-vault-blue" aria-hidden="true">account_balance</span>
+            </header>
+            <div class="flex flex-col gap-1">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface tabular-nums">$48,250.00</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Across 3 active validator vaults</span>
+            </div>
+          </article>
+
+          <!-- KPI 2: Accrued Staking Yield -->
+          <!-- COMPONENT: card-action -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted">Accrued Staking Yield</span>
+              <span class="material-symbols-outlined text-title-lg text-emerald-ink" aria-hidden="true">trending_up</span>
+            </header>
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-1">
+                <span id="accrued-yield-value" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-emerald-ink tabular-nums">$1,840.20</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Ready to claim on-chain</span>
+              </div>
+              <!-- COMPONENT: button-primary -->
+              <button id="claim-yield-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue shrink-0">
+                <span data-design-text-token="label-md">Claim yield</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- KPI 3: Vault Security Score -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-muted">Vault Security Score</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container">
+                <span data-design-text-token="label-md" class="font-label text-label-md">2-of-3</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-1">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-on-surface tabular-nums">98/100</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Protected by 2-of-3 Threshold</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Main Workspace (2 Columns) -->
+        <section aria-label="Staking vaults and recovery status" class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left Column: Active Staked Vaults Table + Quick Stake & Fee Preview -->
+          <div class="xl:col-span-8 flex flex-col gap-gutter-lg min-w-0">
+
+            <!-- Active Staked Vaults Table -->
+            <article class="bg-surface border border-border rounded-md overflow-hidden">
+              <header class="px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Active Staked Vaults</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Non-custodial validator positions bound to your recovery threshold</p>
+                </div>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">3 active</span>
+              </header>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-surface-subtle border-b border-border">
+                      <th scope="col" class="px-gutter-lg py-3 font-label text-label-md text-on-surface-muted">
+                        <span data-design-text-token="label-md">Asset</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-muted">
+                        <span data-design-text-token="label-md">Staked Amount</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-muted">
+                        <span data-design-text-token="label-md">APY</span>
+                      </th>
+                      <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-on-surface-muted">
+                        <span data-design-text-token="label-md">Lock-up Status</span>
+                      </th>
+                      <th scope="col" class="px-gutter-lg py-3 font-label text-label-md text-on-surface-muted text-right">
+                        <span data-design-text-token="label-md">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border">
+                    <!-- Row 1: ETH -->
+                    <tr class="hover:bg-canvas transition-colors duration-state-change">
+                      <td class="px-gutter-lg py-gutter-md">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="w-8 h-8 rounded-full bg-vault-blue-container text-on-vault-blue-container inline-flex items-center justify-center font-mono text-mono-sm shrink-0">ETH</span>
+                          <div class="flex flex-col">
+                            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Ethereum</span>
+                            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">8.15 ETH</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">$24,500.00</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-emerald-ink tabular-nums">7.8%</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container">
+                          <span data-design-text-token="label-md" class="font-label text-label-md">Active · 7d unbonding</span>
+                        </span>
+                      </td>
+                      <td class="px-gutter-lg py-gutter-md text-right">
+                        <div class="inline-flex items-center justify-end gap-gutter-sm">
+                          <button type="button" data-asset-action="ETH" class="stake-more-btn px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md transition-colors duration-state-change hover:opacity-90">
+                            <span data-design-text-token="label-md">Stake more</span>
+                          </button>
+                          <button type="button" class="px-3 py-1.5 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle">
+                            <span data-design-text-token="label-md">Unstake</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+
+                    <!-- Row 2: SOL -->
+                    <tr class="hover:bg-canvas transition-colors duration-state-change">
+                      <td class="px-gutter-lg py-gutter-md">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="w-8 h-8 rounded-full bg-emerald-container text-on-emerald-container inline-flex items-center justify-center font-mono text-mono-sm shrink-0">SOL</span>
+                          <div class="flex flex-col">
+                            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Solana</span>
+                            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">92.60 SOL</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">$15,750.00</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-emerald-ink tabular-nums">8.4%</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container">
+                          <span data-design-text-token="label-md" class="font-label text-label-md">Active · 2d epoch</span>
+                        </span>
+                      </td>
+                      <td class="px-gutter-lg py-gutter-md text-right">
+                        <div class="inline-flex items-center justify-end gap-gutter-sm">
+                          <button type="button" data-asset-action="SOL" class="stake-more-btn px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md transition-colors duration-state-change hover:opacity-90">
+                            <span data-design-text-token="label-md">Stake more</span>
+                          </button>
+                          <button type="button" class="px-3 py-1.5 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle">
+                            <span data-design-text-token="label-md">Unstake</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+
+                    <!-- Row 3: USDC -->
+                    <tr class="hover:bg-canvas transition-colors duration-state-change">
+                      <td class="px-gutter-lg py-gutter-md">
+                        <div class="flex items-center gap-gutter-sm">
+                          <span class="w-8 h-8 rounded-full bg-surface-subtle text-on-surface border border-border inline-flex items-center justify-center font-mono text-mono-sm shrink-0">USD</span>
+                          <div class="flex flex-col">
+                            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">USDC</span>
+                            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">8,000.00 USDC</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">$8,000.00</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-emerald-ink tabular-nums">5.6%</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-md">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-container text-on-amber-container">
+                          <span data-design-text-token="label-md" class="font-label text-label-md">Cooldown · 4d left</span>
+                        </span>
+                      </td>
+                      <td class="px-gutter-lg py-gutter-md text-right">
+                        <div class="inline-flex items-center justify-end gap-gutter-sm">
+                          <button type="button" data-asset-action="USDC" class="stake-more-btn px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md transition-colors duration-state-change hover:opacity-90">
+                            <span data-design-text-token="label-md">Stake more</span>
+                          </button>
+                          <button type="button" class="px-3 py-1.5 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle">
+                            <span data-design-text-token="label-md">Unstake</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <!-- Quick Stake & Fee Preview Card -->
+            <article id="quick-stake" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-border">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Quick Stake &amp; Fee Preview</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Deposit directly into your non-custodial vault with transparent fee settlement</p>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-vault-blue-container text-on-vault-blue-container shrink-0">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">7.8% APY</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-start">
+                <!-- Deposit Input -->
+                <div class="md:col-span-6 flex flex-col gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="quick-stake-asset" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Vault asset</label>
+                    <select id="quick-stake-asset" class="w-full rounded border border-border bg-surface text-on-surface font-body text-body-sm px-3 py-2.5 focus:border-vault-blue focus:ring-vault-blue">
+                      <option value="ETH" selected>ETH — Ethereum Vault (7.8% APY)</option>
+                      <option value="SOL">SOL — Solana Vault (8.4% APY)</option>
+                      <option value="USDC">USDC — Treasury Vault (5.6% APY)</option>
+                    </select>
+                  </div>
+
+                  <div class="flex flex-col gap-gutter-xs">
+                    <label for="quick-stake-amount" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Deposit amount (USD)</label>
+                    <div class="relative flex items-center">
+                      <span class="absolute left-3 font-mono text-mono-md text-on-surface-muted" aria-hidden="true">$</span>
+                      <input id="quick-stake-amount" type="number" min="100" step="100" value="5000" class="w-full rounded border border-border bg-surface text-on-surface font-mono text-mono-md pl-7 pr-3 py-2.5 tabular-nums focus:border-vault-blue focus:ring-vault-blue">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Transparent Receipt Breakdown -->
+                <div class="md:col-span-6 bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">Receipt breakdown</span>
+
+                  <div class="flex items-center justify-between gap-gutter-sm py-1.5 border-b border-border">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Network Fee</span>
+                    <span id="preview-network-fee" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">$1.42 (0.00048 ETH)</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-gutter-sm py-1.5 border-b border-border">
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Unbonding period</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container">
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">7-day Unbonding Cooldown</span>
+                    </span>
+                  </div>
+
+                  <div class="flex items-start gap-gutter-sm pt-1">
+                    <span class="material-symbols-outlined text-body-md text-vault-blue shrink-0 mt-0.5" aria-hidden="true">shield_lock</span>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+                      Staked funds remain locked to your 2-of-3 recovery threshold at all times.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <footer class="pt-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <span id="preview-yield-estimate" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald-ink tabular-nums">Estimated annual yield: +$390.00/yr</span>
+                <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                  <span data-design-text-token="label-lg">Confirm stake</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+
+          <!-- Right Column: Recovery Shield Status Widget -->
+          <div id="recovery-shield" class="xl:col-span-4 flex flex-col gap-gutter-lg">
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-border rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-start justify-between gap-gutter-sm pb-gutter-md border-b border-border">
+                <div class="flex flex-col gap-0.5">
+                  <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Recovery Shield Status</h2>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">2-of-3 MPC shard verification</p>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">3/3 Active</span>
+                </span>
+              </header>
+
+              <!-- 3 Active Key Shards -->
+              <div class="flex flex-col gap-gutter-sm">
+                <!-- Shard 1 -->
+                <div class="bg-canvas border border-border rounded-md p-gutter-md flex items-start justify-between gap-gutter-sm">
+                  <div class="flex items-start gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-emerald-ink shrink-0 mt-0.5" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                    <div class="flex flex-col gap-0.5">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">(1) Primary Passkey Device</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">MacBook Pro · Secure Enclave</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-vault-blue tabular-nums">SHARD-A1 · 9F2C</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Shard 2 -->
+                <div class="bg-canvas border border-border rounded-md p-gutter-md flex items-start justify-between gap-gutter-sm">
+                  <div class="flex items-start gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-emerald-ink shrink-0 mt-0.5" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                    <div class="flex items-start flex-col gap-0.5">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">(2) Encrypted Cloud Backup Shard</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Zero-knowledge encrypted vault</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-vault-blue tabular-nums">SHARD-B2 · 4E1A</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Shard 3 -->
+                <div class="bg-canvas border border-border rounded-md p-gutter-md flex items-start justify-between gap-gutter-sm">
+                  <div class="flex items-start gap-gutter-sm">
+                    <span class="material-symbols-outlined text-title-lg text-emerald-ink shrink-0 mt-0.5" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+                    <div class="flex flex-col gap-0.5">
+                      <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">(3) Designated Recovery Guardian</span>
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Hardware co-signer · Verified</span>
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-vault-blue tabular-nums">SHARD-C3 · 7D08</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <footer class="pt-gutter-sm border-t border-border flex flex-col gap-gutter-sm">
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">
+                  Any 2 of 3 shards can restore vault access or rotate keys without unstaking your assets.
+                </p>
+                <button type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-4 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-lg transition-colors duration-state-change hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue">
+                  <span data-design-text-token="label-lg">Run shard health check</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var assetSelect = document.getElementById('quick-stake-asset');
+      var amountInput = document.getElementById('quick-stake-amount');
+      var feeDisplay = document.getElementById('preview-network-fee');
+      var yieldDisplay = document.getElementById('preview-yield-estimate');
+      var claimBtn = document.getElementById('claim-yield-btn');
+      var accruedValue = document.getElementById('accrued-yield-value');
+      var stakeMoreBtns = document.querySelectorAll('.stake-more-btn');
+
+      var apyMap = {
+        ETH: { apy: 0.078, fee: '$1.42 (0.00048 ETH)' },
+        SOL: { apy: 0.084, fee: '$0.02 (0.00012 SOL)' },
+        USDC: { apy: 0.056, fee: '$0.85 (0.85 USDC)' }
+      };
+
+      function updatePreview() {
+        var asset = assetSelect.value;
+        var amount = parseFloat(amountInput.value) || 0;
+        var meta = apyMap[asset] || apyMap.ETH;
+        var annualYield = amount * meta.apy;
+
+        feeDisplay.textContent = meta.fee;
+        yieldDisplay.textContent = 'Estimated annual yield: +$' + annualYield.toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }) + '/yr';
+      }
+
+      assetSelect.addEventListener('change', updatePreview);
+      amountInput.addEventListener('input', updatePreview);
+
+      stakeMoreBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var targetAsset = btn.getAttribute('data-asset-action');
+          if (targetAsset) {
+            assetSelect.value = targetAsset;
+            updatePreview();
+            document.getElementById('quick-stake').scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      });
+
+      claimBtn.addEventListener('click', function () {
+        accruedValue.textContent = '$0.00';
+        claimBtn.disabled = true;
+        claimBtn.className = 'inline-flex items-center justify-center px-3.5 py-2 rounded bg-surface-subtle text-on-surface-muted border border-border font-label text-label-lg cursor-not-allowed shrink-0';
+        claimBtn.innerHTML = '<span data-design-text-token="label-lg">Yield claimed</span>';
+      });
+
+      updatePreview();
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,552 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaultGuard — Admin &amp; Security Operations Panel</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fc47a16b6bfa0d6f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'border': '#E2E8F0',
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'emerald': '#10B981',
+        'on-emerald': '#0F172A',
+        'emerald-ink': '#006C49',
+        'emerald-container': '#BEFFDB',
+        'on-emerald-container': '#002113',
+        'vault-blue': '#2563EB',
+        'on-vault-blue': '#FFFFFF',
+        'vault-blue-container': '#EEF0FF',
+        'on-vault-blue-container': '#00174B',
+        'amber': '#F59E0B',
+        'on-amber': '#0F172A',
+        'amber-container': '#FFEEDE',
+        'on-amber-container': '#2A1700',
+        'operator-canvas': '#0F172A',
+        'operator-surface': '#1E293B',
+        'operator-surface-subtle': '#334155',
+        'operator-border': '#334155',
+        'operator-on-surface': '#F8FAFC',
+        'operator-on-surface-muted': '#94A3B8',
+        'alert-red': '#EF4444',
+        'on-alert-red': '#0F172A',
+        'alert-red-container': '#450A0A',
+        'on-alert-red-container': '#FECACA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'mono-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-operator-canvas text-operator-on-surface font-body antialiased">
+  <div class="min-h-screen flex">
+
+    <!-- Left Operator Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-operator-surface border-r border-operator-border min-h-screen justify-between">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-20 px-gutter-lg flex items-center gap-gutter-sm border-b border-operator-border">
+          <span class="w-9 h-9 rounded bg-operator-canvas border border-operator-border inline-flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 2L4 5.5V11.5C4 16.85 7.41 21.82 12 23C16.59 21.82 20 16.85 20 11.5V5.5L12 2Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M9.5 12.25L11.25 14L15 10" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </span>
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-operator-on-surface">VaultGuard</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-emerald">SecOps Console</span>
+          </div>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav aria-label="Security operations navigation" class="p-gutter-md flex flex-col gap-1">
+          <a href="#protocol-overview" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded bg-operator-canvas border border-operator-border text-operator-on-surface font-label text-label-md">
+            <span class="material-symbols-outlined text-title-md text-emerald shrink-0" aria-hidden="true">monitoring</span>
+            <span data-design-text-token="label-md">Protocol Overview</span>
+          </a>
+          <a href="#pool-management" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-operator-on-surface-muted hover:bg-operator-surface-subtle hover:text-operator-on-surface font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-md">Staking Vaults &amp; APY</span>
+          </a>
+          <a href="#relayer-nodes" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-operator-on-surface-muted hover:bg-operator-surface-subtle hover:text-operator-on-surface font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">dns</span>
+            <span data-design-text-token="label-md">MPC Relayer &amp; Encryption Nodes</span>
+          </a>
+          <a href="#timelock-monitor" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-operator-on-surface-muted hover:bg-operator-surface-subtle hover:text-operator-on-surface font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">gavel</span>
+            <span data-design-text-token="label-md">Recovery Dispute &amp; Timelock Queue</span>
+          </a>
+          <a href="#audit-log" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-operator-on-surface-muted hover:bg-operator-surface-subtle hover:text-operator-on-surface font-label text-label-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-md">Smart Contract Audits</span>
+          </a>
+          <a href="#circuit-breaker" class="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-on-alert-red-container bg-alert-red-container border border-operator-border font-label text-label-md transition-colors duration-state-change hover:opacity-90 mt-2">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">emergency_home</span>
+            <span data-design-text-token="label-md">Emergency Circuit Breaker</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Zero-Key-Access Guardrail Note -->
+      <div class="p-gutter-md border-t border-operator-border">
+        <div class="bg-operator-canvas border border-operator-border rounded-md p-gutter-md flex flex-col gap-1">
+          <div class="flex items-center gap-gutter-xs text-emerald">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">key_off</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Zero key custody</span>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface-muted">Operators can freeze timelocks only—never access user shards.</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Operator Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Operator Bar -->
+      <header class="bg-operator-surface border-b border-operator-border h-20 px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-md">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-operator-on-surface">Admin &amp; Security Operations</h1>
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-operator-canvas border border-operator-border text-emerald">
+            <span class="w-2 h-2 rounded-full bg-emerald" aria-hidden="true"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Mainnet · Nominal</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm sm:gap-gutter-md">
+          <div class="inline-flex items-center gap-gutter-xs px-3 py-1.5 rounded-full bg-operator-canvas border border-operator-border">
+            <span class="material-symbols-outlined text-body-sm text-operator-on-surface-muted" aria-hidden="true">admin_panel_settings</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">Multisig 3/5 · 0xA8C...11F</span>
+          </div>
+
+          <button id="circuit-breaker-btn" type="button" class="inline-flex items-center gap-gutter-xs px-3.5 py-2 rounded bg-alert-red text-on-alert-red font-label text-label-md transition-colors duration-state-change hover:opacity-90">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">pause_circle</span>
+            <span data-design-text-token="label-md">Pause protocol</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main id="protocol-overview" class="flex-1 p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Top KPI Row (4 Cards) -->
+        <section aria-label="Protocol security KPIs" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
+          <!-- KPI 1 -->
+          <article class="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-operator-on-surface-muted">Total Value Locked &amp; Protected</span>
+              <span class="material-symbols-outlined text-title-md text-emerald" aria-hidden="true">shield</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-operator-on-surface tabular-nums">$184.2M</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald tabular-nums">+2.4% 7d</span>
+            </div>
+          </article>
+
+          <!-- KPI 2 -->
+          <article class="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-operator-on-surface-muted">Active Protected Vaults</span>
+              <span class="material-symbols-outlined text-title-md text-emerald" aria-hidden="true">lock</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-operator-on-surface tabular-nums">19,410</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">2-of-3 MPC</span>
+            </div>
+          </article>
+
+          <!-- KPI 3 -->
+          <article class="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-operator-on-surface-muted">Pending Recovery Requests</span>
+              <span class="material-symbols-outlined text-title-md text-amber" aria-hidden="true">schedule</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-operator-on-surface tabular-nums">14</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container">in 24h Timelock</span>
+            </div>
+          </article>
+
+          <!-- KPI 4 -->
+          <article class="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-operator-on-surface-muted">MPC Relayer Uptime</span>
+              <span class="material-symbols-outlined text-title-md text-emerald" aria-hidden="true">dns</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-emerald tabular-nums">99.99%</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">12/12 nodes</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Middle Row (2 Columns) -->
+        <section aria-label="Pool management and recovery timelock monitor" class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-stretch">
+
+          <!-- Left Column: Staking Pool & Yield Management Table -->
+          <article id="pool-management" class="xl:col-span-6 bg-operator-surface border border-operator-border rounded-md overflow-hidden flex flex-col">
+            <header class="px-gutter-lg py-gutter-md border-b border-operator-border flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-0.5">
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-operator-on-surface">Staking Pool &amp; Yield Management</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface-muted">Update protocol APY rates, deposit caps, and unbonding windows</p>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald tabular-nums">3 pools</span>
+            </header>
+
+            <div class="overflow-x-auto flex-1">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-operator-canvas border-b border-operator-border">
+                    <th scope="col" class="pl-gutter-lg pr-gutter-sm py-3 font-label text-label-md text-operator-on-surface-muted">Pool</th>
+                    <th scope="col" class="px-gutter-sm py-3 font-label text-label-md text-operator-on-surface-muted">APY Rate</th>
+                    <th scope="col" class="px-gutter-sm py-3 font-label text-label-md text-operator-on-surface-muted">Deposit Cap</th>
+                    <th scope="col" class="px-gutter-sm py-3 font-label text-label-md text-operator-on-surface-muted">Unbonding</th>
+                    <th scope="col" class="pl-gutter-sm pr-gutter-lg py-3 font-label text-label-md text-operator-on-surface-muted text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-operator-border">
+                  <!-- ETH Pool -->
+                  <tr>
+                    <td class="pl-gutter-lg pr-gutter-sm py-gutter-md">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-operator-on-surface">ETH Vault</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">$98.4M TVL</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <input type="text" value="7.8%" aria-label="ETH APY rate" class="w-20 rounded border border-operator-border bg-operator-canvas text-emerald font-mono text-mono-sm px-2 py-1 tabular-nums">
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">$150M</span>
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">7 days</span>
+                    </td>
+                    <td class="pl-gutter-sm pr-gutter-lg py-gutter-md text-right">
+                      <button type="button" class="pool-save-btn px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90">
+                        <span data-design-text-token="label-md">Update</span>
+                      </button>
+                    </td>
+                  </tr>
+
+                  <!-- SOL Pool -->
+                  <tr>
+                    <td class="pl-gutter-lg pr-gutter-sm py-gutter-md">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-operator-on-surface">SOL Vault</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">$54.8M TVL</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <input type="text" value="8.4%" aria-label="SOL APY rate" class="w-20 rounded border border-operator-border bg-operator-canvas text-emerald font-mono text-mono-sm px-2 py-1 tabular-nums">
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">$80M</span>
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">2 days</span>
+                    </td>
+                    <td class="pl-gutter-sm pr-gutter-lg py-gutter-md text-right">
+                      <button type="button" class="pool-save-btn px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90">
+                        <span data-design-text-token="label-md">Update</span>
+                      </button>
+                    </td>
+                  </tr>
+
+                  <!-- USDC Pool -->
+                  <tr>
+                    <td class="pl-gutter-lg pr-gutter-sm py-gutter-md">
+                      <div class="flex flex-col">
+                        <span data-design-text-token="title-md" class="font-title text-title-md text-operator-on-surface">USDC Vault</span>
+                        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">$31.0M TVL</span>
+                      </div>
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <input type="text" value="5.6%" aria-label="USDC APY rate" class="w-20 rounded border border-operator-border bg-operator-canvas text-emerald font-mono text-mono-sm px-2 py-1 tabular-nums">
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">$50M</span>
+                    </td>
+                    <td class="px-gutter-sm py-gutter-md">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">1 day</span>
+                    </td>
+                    <td class="pl-gutter-sm pr-gutter-lg py-gutter-md text-right">
+                      <button type="button" class="pool-save-btn px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90">
+                        <span data-design-text-token="label-md">Update</span>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Right Column: Active Recovery & Timelock Monitor -->
+          <article id="timelock-monitor" class="xl:col-span-6 bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-operator-border">
+              <div class="flex flex-col gap-0.5">
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-operator-on-surface">Active Recovery &amp; Timelock Monitor</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface-muted">Admins cannot access user keys—only enforce anti-theft timelock delays</p>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-alert-red-container text-on-alert-red-container shrink-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md">1 High Risk</span>
+              </span>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <!-- Recovery Item 1 (High Risk) -->
+              <div class="bg-operator-canvas border border-alert-red rounded-md p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">0x49B...8E2</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-alert-red-container text-on-alert-red-container">Risk: 84/100</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-md text-operator-on-surface-muted">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Timelock: 18:42:10</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">New IP + Geo mismatch</span>
+                  </div>
+                </div>
+                <button type="button" class="freeze-btn px-3 py-2 rounded bg-alert-red text-on-alert-red font-label text-label-md transition-colors duration-state-change hover:opacity-90 shrink-0">
+                  <span data-design-text-token="label-md">Freeze suspicious recovery</span>
+                </button>
+              </div>
+
+              <!-- Recovery Item 2 (Low Risk) -->
+              <div class="bg-operator-canvas border border-operator-border rounded-md p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">0x71C...9A4</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container">Risk: 12/100</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-md text-operator-on-surface-muted">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Timelock: 23:59:14</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">Guardian co-signed</span>
+                  </div>
+                </div>
+                <button type="button" class="freeze-btn px-3 py-2 rounded bg-operator-surface text-operator-on-surface border border-operator-border font-label text-label-md transition-colors duration-state-change hover:bg-operator-surface-subtle shrink-0">
+                  <span data-design-text-token="label-md">Freeze suspicious recovery</span>
+                </button>
+              </div>
+
+              <!-- Recovery Item 3 (Medium Risk) -->
+              <div class="bg-operator-canvas border border-operator-border rounded-md p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">0x30A...4F9</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container">Risk: 41/100</span>
+                  </div>
+                  <div class="flex items-center gap-gutter-md text-operator-on-surface-muted">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">Timelock: 06:15:33</span>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm">Cloud shard + Guardian</span>
+                  </div>
+                </div>
+                <button type="button" class="freeze-btn px-3 py-2 rounded bg-operator-surface text-operator-on-surface border border-operator-border font-label text-label-md transition-colors duration-state-change hover:bg-operator-surface-subtle shrink-0">
+                  <span data-design-text-token="label-md">Freeze suspicious recovery</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- Bottom Row: Immutable On-Chain Audit Log Table -->
+        <section id="audit-log" aria-label="Immutable on-chain audit log">
+          <article class="bg-operator-surface border border-operator-border rounded-md overflow-hidden">
+            <header class="px-gutter-lg py-gutter-md border-b border-operator-border flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-0.5">
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-operator-on-surface">Immutable On-Chain Audit Log</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface-muted">Smart contract parameter updates, multisig signer approvals, and emergency pause controls</p>
+              </div>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald tabular-nums">Verified on Ethereum L1</span>
+            </header>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-operator-canvas border-b border-operator-border">
+                    <th scope="col" class="pl-gutter-lg pr-gutter-md py-3 font-label text-label-md text-operator-on-surface-muted">Timestamp (UTC)</th>
+                    <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-operator-on-surface-muted">Event &amp; Parameter</th>
+                    <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-operator-on-surface-muted">Multisig Signers</th>
+                    <th scope="col" class="px-gutter-md py-3 font-label text-label-md text-operator-on-surface-muted">Tx Hash</th>
+                    <th scope="col" class="pl-gutter-md pr-gutter-lg py-3 font-label text-label-md text-operator-on-surface-muted text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-log-body" class="divide-y divide-operator-border">
+                  <tr>
+                    <td class="pl-gutter-lg pr-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">2026-12-13 09:12:04</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface">Updated ETH Vault APY cap (7.5% → 7.8%)</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">3/5 Signers</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald tabular-nums">0x8c21...9f04</span>
+                    </td>
+                    <td class="pl-gutter-md pr-gutter-lg py-3.5 text-right">
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-container text-on-emerald-container font-label text-label-md">Confirmed</span>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td class="pl-gutter-lg pr-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">2026-12-13 07:48:19</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface">Extended anti-theft timelock on vault 0x12A...7C1 (+24h)</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">SecOps Auto-Rule</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald tabular-nums">0x4e79...3b12</span>
+                    </td>
+                    <td class="pl-gutter-md pr-gutter-lg py-3.5 text-right">
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-container text-on-amber-container font-label text-label-md">Frozen 24h</span>
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td class="pl-gutter-lg pr-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">2026-12-12 22:05:51</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="body-sm" class="font-body text-body-sm text-operator-on-surface">Emergency circuit breaker dry-run verification (No-op)</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-operator-on-surface tabular-nums">4/5 Signers</span>
+                    </td>
+                    <td class="px-gutter-md py-3.5">
+                      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-emerald tabular-nums">0x1a94...c820</span>
+                    </td>
+                    <td class="pl-gutter-md pr-gutter-lg py-3.5 text-right">
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-container text-on-emerald-container font-label text-label-md">Confirmed</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var freezeBtns = document.querySelectorAll('.freeze-btn');
+      var poolSaveBtns = document.querySelectorAll('.pool-save-btn');
+      var circuitBtn = document.getElementById('circuit-breaker-btn');
+      var paused = false;
+
+      freezeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          btn.className = 'px-3 py-2 rounded bg-alert-red-container text-on-alert-red-container font-label text-label-md cursor-default shrink-0';
+          btn.innerHTML = '<span data-design-text-token="label-md">Timelock frozen (+24h)</span>';
+        });
+      });
+
+      poolSaveBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var original = btn.innerHTML;
+          btn.innerHTML = '<span data-design-text-token="label-md">Saved</span>';
+          setTimeout(function () {
+            btn.innerHTML = original;
+          }, 1500);
+        });
+      });
+
+      circuitBtn.addEventListener('click', function () {
+        paused = !paused;
+        if (paused) {
+          circuitBtn.innerHTML = '<span class="material-symbols-outlined text-body-md" aria-hidden="true">play_arrow</span><span data-design-text-token="label-md">Resume protocol</span>';
+        } else {
+          circuitBtn.innerHTML = '<span class="material-symbols-outlined text-body-md" aria-hidden="true">pause_circle</span><span data-design-text-token="label-md">Pause protocol</span>';
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>

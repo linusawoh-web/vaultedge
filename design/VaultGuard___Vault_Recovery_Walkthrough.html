@@ -1,0 +1,383 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VaultGuard — Vault Recovery Walkthrough</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="fc47a16b6bfa0d6f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#F8FAFC',
+        'surface': '#FFFFFF',
+        'surface-subtle': '#F1F5F9',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'border': '#E2E8F0',
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'emerald': '#10B981',
+        'on-emerald': '#0F172A',
+        'emerald-ink': '#006C49',
+        'emerald-container': '#BEFFDB',
+        'on-emerald-container': '#002113',
+        'vault-blue': '#2563EB',
+        'on-vault-blue': '#FFFFFF',
+        'vault-blue-container': '#EEF0FF',
+        'on-vault-blue-container': '#00174B',
+        'amber': '#F59E0B',
+        'on-amber': '#0F172A',
+        'amber-container': '#FFEEDE',
+        'on-amber-container': '#2A1700',
+        'operator-canvas': '#0F172A',
+        'operator-surface': '#1E293B',
+        'operator-surface-subtle': '#334155',
+        'operator-border': '#334155',
+        'operator-on-surface': '#F8FAFC',
+        'operator-on-surface-muted': '#94A3B8',
+        'alert-red': '#EF4444',
+        'on-alert-red': '#0F172A',
+        'alert-red-container': '#450A0A',
+        'on-alert-red-container': '#FECACA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.025em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.005em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.01em', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.02em', fontWeight: '500' }],
+        'mono-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'mono-md': ['16px', { lineHeight: '24px', letterSpacing: '0em', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0em', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Focused Task Flow Top Bar -->
+    <header class="bg-surface border-b border-border h-20 px-gutter-lg lg:px-page-margin flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-9 h-9 rounded bg-primary text-on-primary inline-flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2L4 5.5V11.5C4 16.85 7.41 21.82 12 23C16.59 21.82 20 16.85 20 11.5V5.5L12 2Z" stroke="#10B981" stroke-width="2" stroke-linejoin="round"></path>
+            <path d="M9.5 12.25L11.25 14L15 10" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </span>
+        <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">VaultGuard</span>
+        <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container ml-2">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">2-of-3 Recovery Wizard</span>
+        </span>
+      </div>
+
+      <a href="#exit" class="inline-flex items-center gap-gutter-xs px-3.5 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle">
+        <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_back</span>
+        <span data-design-text-token="label-md">Back to recovery settings</span>
+      </a>
+    </header>
+
+    <!-- Centered 680px Stepped Wizard Container -->
+    <main class="flex-1 flex items-start justify-center px-gutter-md py-10 lg:py-14">
+      <div class="w-full flex flex-col gap-gutter-lg" style="max-width: 680px;">
+
+        <!-- Wizard Header -->
+        <div class="flex flex-col gap-1 text-center">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">
+            Restore Vault Access
+          </h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">
+            Recovering vault <span class="font-mono text-mono-sm text-on-surface">0x71C...9A4</span> after lost primary device (MacBook TouchID)
+          </p>
+        </div>
+
+        <!-- Stepped Wizard Card -->
+        <article class="bg-surface border border-border rounded-md p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
+
+          <!-- 4-Step Progress Stepper -->
+          <nav aria-label="Recovery progress" class="pb-gutter-lg border-b border-border">
+            <ol class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
+              <!-- Step 1: Verify Identity -->
+              <li>
+                <button type="button" data-step="1" class="stepper-btn w-full flex flex-col items-start gap-1.5 p-2.5 rounded bg-canvas border border-emerald text-left transition-colors duration-state-change">
+                  <div class="flex items-center justify-between w-full">
+                    <span class="w-6 h-6 rounded-full bg-emerald text-on-emerald inline-flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check</span>
+                    </span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-emerald-ink">Done</span>
+                  </div>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">1. Verify Identity</span>
+                </button>
+              </li>
+
+              <!-- Step 2: Approve Cloud Shard -->
+              <li>
+                <button type="button" data-step="2" class="stepper-btn w-full flex flex-col items-start gap-1.5 p-2.5 rounded bg-canvas border border-emerald text-left transition-colors duration-state-change">
+                  <div class="flex items-center justify-between w-full">
+                    <span class="w-6 h-6 rounded-full bg-emerald text-on-emerald inline-flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check</span>
+                    </span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-emerald-ink">Done</span>
+                  </div>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">2. Approve Cloud Shard</span>
+                </button>
+              </li>
+
+              <!-- Step 3: Guardian Co-Sign (Active) -->
+              <li>
+                <button type="button" data-step="3" aria-current="step" class="stepper-btn w-full flex flex-col items-start gap-1.5 p-2.5 rounded bg-vault-blue-container border border-vault-blue text-left transition-colors duration-state-change">
+                  <div class="flex items-center justify-between w-full">
+                    <span class="w-6 h-6 rounded-full bg-vault-blue text-on-vault-blue inline-flex items-center justify-center font-mono text-mono-sm shrink-0">3</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-vault-blue">Active</span>
+                  </div>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-vault-blue-container">3. Guardian Co-Sign</span>
+                </button>
+              </li>
+
+              <!-- Step 4: Bind New Device & Unlock Staked Funds -->
+              <li>
+                <button type="button" data-step="4" class="stepper-btn w-full flex flex-col items-start gap-1.5 p-2.5 rounded bg-surface-subtle border border-border text-left transition-colors duration-state-change">
+                  <div class="flex items-center justify-between w-full">
+                    <span class="w-6 h-6 rounded-full bg-surface text-on-surface-muted border border-border inline-flex items-center justify-center font-mono text-mono-sm shrink-0">4</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Next</span>
+                  </div>
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">4. Bind New Device &amp; Unlock Staked Funds</span>
+                </button>
+              </li>
+            </ol>
+          </nav>
+
+          <!-- Completed Steps Summary (Steps 1 & 2) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <div class="bg-canvas border border-border rounded p-3 flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-emerald-ink shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <div class="flex flex-col">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Step 1 · Identity verified</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-muted">Biometric passkey session</span>
+              </div>
+            </div>
+
+            <div class="bg-canvas border border-border rounded p-3 flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-emerald-ink shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+              <div class="flex flex-col">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Step 2 · Cloud shard approved</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-B2 · 4E1A</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Step Panel: Step 3 (Guardian Co-Sign) -->
+          <section id="step-panel-3" aria-label="Step 3: Guardian Co-Sign" class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Step 3: Guardian Co-Sign</h2>
+                <span id="guardian-status-pill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-container text-on-amber-container shrink-0">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Awaiting approval</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">
+                One additional shard signature is required to meet your 2-of-3 recovery threshold.
+              </p>
+            </div>
+
+            <!-- Guardian Request Card -->
+            <div class="bg-canvas border border-border rounded-md p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-full bg-vault-blue-container text-on-vault-blue-container inline-flex items-center justify-center shrink-0" aria-hidden="true">
+                  <span class="material-symbols-outlined text-title-lg">person_check</span>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Guardian (alex@domain.com)</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-muted tabular-nums">SHARD-C3 · 7D08 · Hardware co-signer</span>
+                </div>
+              </div>
+
+              <!-- Send Push Verification Button (Sentence Case) -->
+              <button id="send-push-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-4 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications_active</span>
+                <span data-design-text-token="label-lg">Send push verification</span>
+              </button>
+            </div>
+
+            <!-- 24-Hour Anti-Phishing Security Delay Timer -->
+            <div class="bg-amber-container border border-border rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-lg text-on-amber-container shrink-0 mt-0.5" aria-hidden="true">schedule</span>
+                <div class="flex flex-col gap-0.5">
+                  <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-amber-container">24-hour anti-phishing security delay</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-amber-container">
+                    Protects your vault against unauthorized recovery attempts by giving your primary passkey time to cancel.
+                  </span>
+                </div>
+              </div>
+              <span id="delay-timer-display" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-amber-container tabular-nums shrink-0">23:59:42</span>
+            </div>
+
+            <!-- Live Preview of $48,250.00 Staked Balance Ready to Be Restored -->
+            <div class="bg-surface-subtle border border-border rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-border">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Staked balance ready to restore</span>
+                <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-emerald-ink tabular-nums">$48,250.00</span>
+              </div>
+              <div class="grid grid-cols-3 gap-gutter-sm">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">ETH Vault</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">$24,500.00</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">SOL Vault</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">$15,750.00</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">USDC Vault</span>
+                  <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface tabular-nums">$8,000.00</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Step 4 Panel (Shown when user advances to Step 4) -->
+          <section id="step-panel-4" aria-label="Step 4: Bind New Device and Unlock Staked Funds" hidden class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Step 4: Bind New Device &amp; Unlock Staked Funds</h2>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">2-of-3 met</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted">
+                Guardian alex@domain.com co-signed your recovery request. Bind your new passkey device to rotate Shard 1 and restore full access to $48,250.00.
+              </p>
+            </div>
+
+            <div class="bg-emerald-container border border-border rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-lg text-on-emerald-container" aria-hidden="true">verified_user</span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-on-emerald-container">All $48,250.00 staked positions preserved</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-emerald-container">Zero unbonding penalty · Zero seed phrase exposed</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-gutter-sm pt-2">
+              <button id="back-to-step-3-btn" type="button" class="px-4 py-2.5 rounded bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle">
+                <span data-design-text-token="label-lg">Back to step 3</span>
+              </button>
+              <button type="button" class="px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90">
+                <span data-design-text-token="label-lg">Bind new device passkey</span>
+              </button>
+            </div>
+          </section>
+
+        </article>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var sendPushBtn = document.getElementById('send-push-btn');
+      var guardianPill = document.getElementById('guardian-status-pill');
+      var stepPanel3 = document.getElementById('step-panel-3');
+      var stepPanel4 = document.getElementById('step-panel-4');
+      var backToStep3Btn = document.getElementById('back-to-step-3-btn');
+      var timerDisplay = document.getElementById('delay-timer-display');
+
+      // Subtle live countdown tick for the 24h anti-phishing delay
+      var secondsLeft = 23 * 3600 + 59 * 60 + 42;
+      setInterval(function () {
+        if (secondsLeft > 0) {
+          secondsLeft -= 1;
+          var h = String(Math.floor(secondsLeft / 3600)).padStart(2, '0');
+          var m = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0');
+          var s = String(secondsLeft % 60).padStart(2, '0');
+          timerDisplay.textContent = h + ':' + m + ':' + s;
+        }
+      }, 1000);
+
+      sendPushBtn.addEventListener('click', function () {
+        guardianPill.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-container text-on-emerald-container shrink-0';
+        guardianPill.innerHTML = '<span data-design-text-token="label-md" class="font-label text-label-md">Push verified</span>';
+        sendPushBtn.innerHTML = '<span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span><span data-design-text-token="label-lg">Proceed to step 4</span>';
+
+        sendPushBtn.onclick = function () {
+          stepPanel3.setAttribute('hidden', '');
+          stepPanel4.removeAttribute('hidden');
+        };
+      });
+
+      backToStep3Btn.addEventListener('click', function () {
+        stepPanel4.setAttribute('hidden', '');
+        stepPanel3.removeAttribute('hidden');
+      });
+    })();
+  </script>
+
+
+</body></html>
