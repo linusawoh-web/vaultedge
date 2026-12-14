@@ -2,7 +2,7 @@ export interface ClientSeedShardBundle {
   wordCount: number;
   deviceVerificationHash: string;
   cloudEncryptedPayload: {
-    protocol: 'VaultGuard Client-Side 2-of-3 Seed Shield';
+    protocol: 'Webthreeledgerbackup Quantum 2-of-3 Seed Shield';
     algorithm: 'PBKDF2-SHA256 + AES-256-GCM + XOR-2of3';
     walletBoundTo: string;
     wordCount: number;
@@ -115,7 +115,7 @@ export async function shardSeedPhraseLocally(params: {
     wordCount: words.length,
     deviceVerificationHash: `SEED-${verificationHash.slice(0, 8)}`,
     cloudEncryptedPayload: {
-      protocol: 'VaultGuard Client-Side 2-of-3 Seed Shield',
+      protocol: 'Webthreeledgerbackup Quantum 2-of-3 Seed Shield',
       algorithm: 'PBKDF2-SHA256 + AES-256-GCM + XOR-2of3',
       walletBoundTo: walletAddress,
       wordCount: words.length,
@@ -125,6 +125,6 @@ export async function shardSeedPhraseLocally(params: {
       verificationHash,
       createdAtUtc: new Date().toISOString(),
     },
-    guardianShareCode: `VG-GRD-${bytesToHex(guardianMask).slice(0, 24).toUpperCase()}`,
+    guardianShareCode: `WTLB-GRD-${bytesToHex(guardianMask).slice(0, 24).toUpperCase()}`,
   };
 }

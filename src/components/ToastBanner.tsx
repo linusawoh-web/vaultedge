@@ -25,7 +25,7 @@ export const ToastBanner: React.FC = () => {
           : 'check_circle';
 
   return (
-    <div className="fixed top-22 left-4 right-4 sm:left-auto sm:right-6 z-50 sm:max-w-sm pointer-events-none">
+    <div className="fixed top-18 sm:top-22 left-4 right-4 sm:left-auto sm:right-6 z-50 sm:max-w-sm pointer-events-none">
       <div
         role="status"
         aria-live="polite"
@@ -43,7 +43,7 @@ export const ToastBanner: React.FC = () => {
         <button
           type="button"
           onClick={dismissToast}
-          className="p-0.5 rounded opacity-75 hover:opacity-100 shrink-0"
+          className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded opacity-75 hover:opacity-100 shrink-0 -mr-1 -my-1"
           aria-label="Dismiss notification"
         >
           <span className="material-symbols-outlined text-body-md">close</span>

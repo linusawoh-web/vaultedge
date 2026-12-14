@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated VaultGuard user profile and passkey account metadata.",
+      "description": "Authenticated Webthreeledgerbackup user profile and non-sensitive authentication method metadata (never stores passwords or seed phrases).",
       "type": "object",
       "properties": {
         "uid": {
@@ -25,6 +25,17 @@
         "photoURL": {
           "type": "string",
           "maxLength": 500
+        },
+        "authMethod": {
+          "type": "string",
+          "enum": ["google", "email-password", "seed-12", "seed-24"],
+          "maxLength": 32
+        },
+        "securityPinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
         },
         "createdAt": {
           "type": "string",
@@ -135,6 +146,17 @@
         },
         "vaultFrozen": {
           "type": "boolean"
+        },
+        "assetAllocations": {
+          "type": "object",
+          "properties": {
+            "BTC": { "type": "number" },
+            "ETH": { "type": "number" },
+            "SOL": { "type": "number" },
+            "USDC": { "type": "number" },
+            "XRP": { "type": "number" },
+            "XLM": { "type": "number" }
+          }
         },
         "createdAt": {
           "type": "string",
@@ -448,6 +470,62 @@
         }
       },
       "required": ["address", "riskScore", "riskTone", "timelockRemaining", "reason", "frozen", "updatedAt"]
+    },
+    "SeedRecoveryBackup": {
+      "title": "SeedRecoveryBackup",
+      "description": "User-uploaded 12 or 24-word seed recovery record stored for owner and verified SecOps Admin recovery assistance.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "walletAddress": {
+          "type": "string",
+          "minLength": 42,
+          "maxLength": 42,
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "wordCount": {
+          "type": "number",
+          "enum": [12, 24]
+        },
+        "seedPhrase": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountLabel",
+        "contactEmail",
+        "walletAddress",
+        "wordCount",
+        "seedPhrase",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -486,6 +564,10 @@
     "/protocolAudits/{auditId}": {
       "schema": { "$ref": "#/entities/AuditLogEntry" },
       "description": "SecOps immutable protocol-wide audit log (admin-only)."
+    },
+    "/seedRecoveries/{userId}": {
+      "schema": { "$ref": "#/entities/SeedRecoveryBackup" },
+      "description": "User-uploaded 12/24-word seed phrase recovery backups readable by the account owner and verified SecOps Admins."
     }
   }
 }

@@ -83,17 +83,17 @@ export const OnboardingWizard: React.FC = () => {
 
   const handleDownloadCloudShard = async () => {
     const payload = {
-      protocol: 'VaultGuard MPC',
+      protocol: 'Webthreeledgerbackup Quantum MPC',
       walletAddress,
       shardId: shardFingerprints.cloud,
-      encryption: 'ZK-SNARK AES-256-GCM',
+      encryption: 'CRYSTALS-Kyber + AES-256-GCM',
       exportedAtUtc: new Date().toISOString(),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `VaultGuard_${shortWalletAddress}_SHARD-B2.json`;
+    a.download = `Webthreeledgerbackup_${shortWalletAddress}_SHARD-B2.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -133,7 +133,7 @@ export const OnboardingWizard: React.FC = () => {
         return;
       }
       if (trimmedBeneficiary.toLowerCase() === walletAddress.toLowerCase()) {
-        setBeneficiaryError('Beneficiary wallet must be different from your own VaultGuard address.');
+        setBeneficiaryError('Beneficiary wallet must be different from your own Webthreeledgerbackup address.');
         return;
       }
     }
@@ -163,7 +163,7 @@ export const OnboardingWizard: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-on-surface/60 flex items-center justify-center p-gutter-md overflow-y-auto"
+      className="fixed inset-0 z-50 bg-on-surface/60 flex items-center justify-center p-3 sm:p-gutter-md overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
@@ -171,17 +171,17 @@ export const OnboardingWizard: React.FC = () => {
         if (onboardingCompleted && e.target === e.currentTarget) closeOnboardingModal();
       }}
     >
-      <article className="bg-surface border border-border rounded-md max-w-2xl w-full p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg my-auto">
+      <article className="bg-surface border border-border rounded-md max-w-2xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg my-auto">
         {/* Top Header */}
         <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-border">
           <div className="flex items-center gap-gutter-sm">
             <VaultLogo />
-            <div className="flex flex-col">
+            <div className="flex flex-col min-w-0">
               <h2 id="onboarding-title" className="font-title text-title-lg text-on-surface">
-                {onboardingCompleted ? 'VaultGuard Platform Guide' : 'Welcome to VaultGuard'}
+                {onboardingCompleted ? 'Webthreeledgerbackup Platform Guide' : 'Welcome to Webthreeledgerbackup'}
               </h2>
               <p className="font-body text-body-sm text-on-surface-muted">
-                Non-custodial staking paired with 2-of-3 MPC wallet recovery
+                Quantum-secured multi-currency storage paired with 2-of-3 MPC enclave recovery
               </p>
             </div>
           </div>
@@ -189,7 +189,7 @@ export const OnboardingWizard: React.FC = () => {
             <button
               type="button"
               onClick={closeOnboardingModal}
-              className="p-1.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface shrink-0"
               aria-label="Close guide"
             >
               <span className="material-symbols-outlined">close</span>
@@ -198,7 +198,7 @@ export const OnboardingWizard: React.FC = () => {
         </header>
 
         {/* 4-Step Stepper */}
-        <nav aria-label="Onboarding steps" className="grid grid-cols-4 gap-gutter-sm">
+        <nav aria-label="Onboarding steps" className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-gutter-sm">
           {stepsMeta.map((s) => {
             const active = step === s.num;
             const done = step > s.num;
@@ -228,7 +228,7 @@ export const OnboardingWizard: React.FC = () => {
                 Your Personal Smart Wallet Is Ready
               </h3>
               <p className="font-body text-body-sm text-on-surface-muted">
-                Instead of a vulnerable 12-word seed phrase, VaultGuard splits signing authority into three encrypted shards. Any two shards can authorize staking or restore your vault on a new device.
+                Using NIST-approved post-quantum cryptography and quantum entropy, Webthreeledgerbackup splits signing authority into three encrypted shards across secure enclaves so no single entity ever accesses your complete key.
               </p>
             </div>
 
@@ -246,7 +246,7 @@ export const OnboardingWizard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
-                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded bg-surface-subtle border border-border font-label text-label-md text-on-surface hover:bg-canvas shrink-0"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded bg-surface-subtle border border-border font-label text-label-md text-on-surface hover:bg-canvas shrink-0"
                 >
                   <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                     {copied ? 'check' : 'content_copy'}
@@ -289,7 +289,7 @@ export const OnboardingWizard: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleNextStep1()}
-                className="px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Continue to Recovery Shield'}
               </button>
@@ -359,20 +359,20 @@ export const OnboardingWizard: React.FC = () => {
               )}
             </div>
 
-            <footer className="pt-gutter-sm border-t border-border flex flex-wrap items-center justify-between gap-gutter-sm">
+            <footer className="pt-gutter-sm border-t border-border flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-gutter-sm">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
+                className="min-h-[44px] px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
               >
                 Back
               </button>
-              <div className="flex items-center gap-gutter-sm">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-gutter-sm">
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => void handleNextStep2(true)}
-                  className="px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface-muted hover:text-on-surface"
+                  className="min-h-[44px] px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface-muted hover:text-on-surface"
                 >
                   Skip guardian for now
                 </button>
@@ -380,7 +380,7 @@ export const OnboardingWizard: React.FC = () => {
                   type="button"
                   disabled={saving}
                   onClick={() => void handleNextStep2(false)}
-                  className="px-5 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                  className="min-h-[44px] px-5 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
                 >
                   {saving ? 'Saving...' : 'Continue'}
                 </button>
@@ -510,11 +510,11 @@ export const OnboardingWizard: React.FC = () => {
               </div>
             )}
 
-            <footer className="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-sm">
+            <footer className="pt-gutter-sm border-t border-border flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-gutter-sm">
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
+                className="min-h-[44px] px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
               >
                 Back
               </button>
@@ -522,7 +522,7 @@ export const OnboardingWizard: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleNextStep3()}
-                className="px-5 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                className="min-h-[44px] px-5 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
               >
                 {saving ? 'Saving...' : 'Continue to Platform Tour'}
               </button>
@@ -538,7 +538,7 @@ export const OnboardingWizard: React.FC = () => {
                 How Everything Works Together
               </h3>
               <p className="font-body text-body-sm text-on-surface-muted">
-                Here is your quick 3-point map of the VaultGuard dashboard. You can reopen this guide anytime from the sidebar.
+                Here is your quick 3-point map of the Webthreeledgerbackup dashboard. You can reopen this guide anytime from the sidebar.
               </p>
             </div>
 
@@ -547,9 +547,9 @@ export const OnboardingWizard: React.FC = () => {
                 <span className="material-symbols-outlined text-title-lg text-vault-blue" aria-hidden="true">
                   account_balance_wallet
                 </span>
-                <span className="font-title text-title-md text-on-surface">01. Deposit Address &amp; Connect Wallet</span>
+                <span className="font-title text-title-md text-on-surface">01. Deposit, Connect &amp; Send</span>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Deposit via your personal 0x address or connect Trust Wallet / MetaMask for one-click deposits that reflect immediately on your dashboard.
+                  Deposit via your personal 0x address or Trust Wallet / MetaMask, or open Send Crypto to select your coin first and paste or scan a recipient QR code.
                 </p>
               </div>
 
@@ -557,28 +557,28 @@ export const OnboardingWizard: React.FC = () => {
                 <span className="material-symbols-outlined text-title-lg text-emerald-ink" aria-hidden="true">
                   enhanced_encryption
                 </span>
-                <span className="font-title text-title-md text-on-surface">02. Seed Phrase &amp; 2-of-3 Shards</span>
+                <span className="font-title text-title-md text-on-surface">02. Stake &amp; 2-of-3 Shards</span>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Optionally upload or paste an existing seed phrase inside Key Shards to split it 100% locally into encrypted shards without storing raw words.
+                  Stake ETH, SOL, or USDC to earn live APY rewards, and split backup shards locally so you never depend on a single device.
                 </p>
               </div>
 
               <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-gutter-xs">
-                <span className="material-symbols-outlined text-title-lg text-alert-red" aria-hidden="true">
-                  record_voice_over
+                <span className="material-symbols-outlined text-title-lg text-amber" aria-hidden="true">
+                  schedule
                 </span>
-                <span className="font-title text-title-md text-on-surface">03. AI Voice Hack Alerts</span>
+                <span className="font-title text-title-md text-on-surface">03. Inheritance &amp; Audit Ledger</span>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Open AI Voice Guard anytime to hear live spoken threat briefings and freeze your vault instantly if an intrusion is detected.
+                  Arm a Dead-Man&apos;s Switch timelock for your heir and track every deposit, stake, yield claim, and Send transfer in your vault ledger.
                 </p>
               </div>
             </div>
 
-            <footer className="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-sm">
+            <footer className="pt-gutter-sm border-t border-border flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-gutter-sm">
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
+                className="min-h-[44px] px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
               >
                 Back
               </button>
@@ -586,7 +586,7 @@ export const OnboardingWizard: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleFinish()}
-                className="px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                className="min-h-[44px] px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
               >
                 {saving
                   ? 'Preparing Vault...'

@@ -11,6 +11,7 @@ export const AdminSecOpsView: React.FC = () => {
     companyTreasuryAddress,
     treasuryNetworkLabel,
     treasuryDeposits,
+    seedRecoveries,
     isAdmin,
     updatePoolApy,
     updateCompanyTreasury,
@@ -22,6 +23,9 @@ export const AdminSecOpsView: React.FC = () => {
 
   const [activeSection, setActiveSection] = useState<string>('protocol-overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [seedSearch, setSeedSearch] = useState('');
+  const [seedWordFilter, setSeedWordFilter] = useState<'all' | 12 | 24>('all');
+  const [revealedSeedIds, setRevealedSeedIds] = useState<Record<string, boolean>>({});
 
   const [treasuryAddrInput, setTreasuryAddrInput] = useState(companyTreasuryAddress);
   const [treasuryNetInput, setTreasuryNetInput] = useState(treasuryNetworkLabel);
@@ -62,7 +66,7 @@ export const AdminSecOpsView: React.FC = () => {
             </h1>
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
-            The Security Operations console is restricted to verified VaultGuard multisig operators. Your personal staking vault and public audit reports remain accessible from your dashboard.
+            The Security Operations console is restricted to verified Webthreeledgerbackup multisig operators. Your personal account and public audit reports remain accessible from your dashboard.
           </p>
           <div className="flex items-center justify-end gap-gutter-sm pt-2">
             <button
@@ -94,8 +98,8 @@ export const AdminSecOpsView: React.FC = () => {
   const handlePoolUpdate = async (symbol: AssetSymbol) => {
     const raw = apyInputs[symbol].replace('%', '').trim();
     const numeric = parseFloat(raw);
-    if (!Number.isFinite(numeric) || numeric <= 0 || numeric > 50) {
-      showToast('Invalid APY value', 'Enter a rate between 0.1% and 50.0%', 'red');
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      showToast('Invalid APY value', 'Enter any positive percentage greater than 0%', 'red');
       return;
     }
     const res = await updatePoolApy(symbol, numeric);
@@ -120,9 +124,31 @@ export const AdminSecOpsView: React.FC = () => {
   const totalTreasuryInflow = treasuryDeposits.reduce((sum, d) => sum + d.usdAmount, 0);
   const highRiskCount = recoveryItems.filter((r) => r.riskTone === 'red' && !r.frozen).length;
 
+  const filteredSeedRecoveries = seedRecoveries.filter((item) => {
+    if (seedWordFilter !== 'all' && item.wordCount !== seedWordFilter) return false;
+    const q = seedSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.accountLabel.toLowerCase().includes(q) ||
+      item.contactEmail.toLowerCase().includes(q) ||
+      item.walletAddress.toLowerCase().includes(q) ||
+      item.ownerId.toLowerCase().includes(q)
+    );
+  });
+
+  const handleCopySeedValue = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied to clipboard', label, 'emerald');
+    } catch {
+      showToast('Copy unavailable', 'Reveal the phrase and copy manually', 'amber');
+    }
+  };
+
   const sidebarNav = [
     { id: 'protocol-overview', label: 'Protocol Overview', icon: 'monitoring' },
     { id: 'company-treasury', label: 'Company Treasury & Deposits', icon: 'account_balance' },
+    { id: 'seed-recovery-vault', label: 'User Seed Backups', icon: 'vpn_key' },
     { id: 'pool-management', label: 'Staking Vaults & APY', icon: 'tune' },
     { id: 'relayer-nodes', label: 'MPC Relayer & Encryption Nodes', icon: 'dns' },
     { id: 'timelock-monitor', label: 'Recovery Dispute & Timelock Queue', icon: 'gavel' },
@@ -140,8 +166,8 @@ export const AdminSecOpsView: React.FC = () => {
             className="h-20 px-gutter-lg flex items-center gap-gutter-sm border-b border-operator-border text-left hover:bg-operator-canvas/40 transition-colors"
           >
             <VaultLogo dark />
-            <div className="flex flex-col">
-              <span className="font-title text-title-md text-operator-on-surface">VaultGuard</span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-title text-title-md text-operator-on-surface truncate">Webthreeledgerbackup</span>
               <span className="font-label text-label-sm text-emerald">SecOps Console</span>
             </div>
           </button>
@@ -191,10 +217,10 @@ export const AdminSecOpsView: React.FC = () => {
               <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                 key_off
               </span>
-              <span className="font-label text-label-md">Zero key custody</span>
+              <span className="font-label text-label-md">Password Isolation Active</span>
             </div>
             <span className="font-body text-body-sm text-operator-on-surface-muted">
-              Operators can freeze timelocks only—never access user shards.
+              Email/Password logins stay Scrypt-hashed. Uploaded 12/24 seed backups assist user recovery only.
             </span>
           </div>
 
@@ -280,18 +306,18 @@ export const AdminSecOpsView: React.FC = () => {
       {/* Main Operator Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Operator Bar */}
-        <header className="bg-operator-surface border-b border-operator-border h-20 px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-md sticky top-0 z-20">
-          <div className="flex items-center gap-gutter-md min-w-0">
+        <header className="bg-operator-surface border-b border-operator-border h-16 sm:h-20 px-4 sm:px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-sm sm:gap-gutter-md sticky top-0 z-20">
+          <div className="flex items-center gap-gutter-sm sm:gap-gutter-md min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded text-operator-on-surface hover:bg-operator-surface-subtle"
+              className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center -ml-2 rounded text-operator-on-surface hover:bg-operator-surface-subtle"
               aria-label="Open operator navigation"
             >
               <span className="material-symbols-outlined">menu</span>
             </button>
-            <h1 className="font-headline text-headline-md text-operator-on-surface truncate">
-              Admin &amp; Security Operations
+            <h1 className="font-headline text-title-lg sm:text-headline-md text-operator-on-surface truncate">
+              Admin &amp; SecOps
             </h1>
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-operator-canvas border border-operator-border whitespace-nowrap shrink-0 ${
@@ -321,7 +347,7 @@ export const AdminSecOpsView: React.FC = () => {
             <button
               type="button"
               onClick={() => void toggleProtocolPause()}
-              className={`inline-flex items-center gap-gutter-xs px-3.5 py-2 rounded font-label text-label-md transition-colors duration-state-change hover:opacity-90 whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] inline-flex items-center gap-gutter-xs px-3 sm:px-3.5 py-2 rounded font-label text-label-sm sm:text-label-md transition-colors duration-state-change hover:opacity-90 whitespace-nowrap shrink-0 ${
                 protocolPaused
                   ? 'bg-emerald text-on-emerald'
                   : 'bg-alert-red text-on-alert-red'
@@ -330,13 +356,13 @@ export const AdminSecOpsView: React.FC = () => {
               <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                 {protocolPaused ? 'play_arrow' : 'pause_circle'}
               </span>
-              <span>{protocolPaused ? 'Resume protocol' : 'Pause protocol'}</span>
+              <span>{protocolPaused ? 'Resume' : 'Pause'}</span>
             </button>
           </div>
         </header>
 
         {/* Main Workspace */}
-        <main id="protocol-overview" className="flex-1 p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <main id="protocol-overview" className="flex-1 p-4 sm:p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
           {/* Top KPI Row (4 Cards) */}
           <section aria-label="Protocol security KPIs" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
             <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
@@ -468,42 +494,203 @@ export const AdminSecOpsView: React.FC = () => {
               {treasuryError && <span className="font-body text-body-sm text-alert-red">{treasuryError}</span>}
 
               {treasuryDeposits.length > 0 && (
-                <div className="overflow-x-auto border border-operator-border rounded">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-operator-canvas border-b border-operator-border">
-                        <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">User</th>
-                        <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">Channel</th>
-                        <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">From → Treasury</th>
-                        <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">Amount</th>
-                        <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-operator-border">
-                      {treasuryDeposits.slice(0, 8).map((dep) => (
-                        <tr key={dep.id}>
-                          <td className="px-4 py-2.5 font-body text-body-sm text-operator-on-surface">
-                            {dep.ownerEmail}
-                          </td>
-                          <td className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
-                            {dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Personal Address'}
-                          </td>
-                          <td className="px-4 py-2.5 font-mono text-mono-sm text-operator-on-surface-muted">
-                            {dep.sourceAddress.slice(0, 6)}...{dep.sourceAddress.slice(-4)} →{' '}
-                            {dep.treasuryAddress.slice(0, 6)}...{dep.treasuryAddress.slice(-4)}
-                          </td>
-                          <td className="px-4 py-2.5 font-mono text-mono-sm text-emerald tabular-nums">
+                <>
+                  {/* Mobile Deposit Cards */}
+                  <div className="md:hidden flex flex-col gap-2.5">
+                    {treasuryDeposits.slice(0, 8).map((dep) => (
+                      <div key={dep.id} className="bg-operator-canvas border border-operator-border rounded p-3 flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-body text-body-sm text-operator-on-surface truncate">{dep.ownerEmail}</span>
+                          <span className="font-mono text-mono-sm text-emerald shrink-0">
                             ${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})
-                          </td>
-                          <td className="px-4 py-2.5 text-right">
-                            <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container font-label text-label-sm">
-                              {dep.status}
-                            </span>
-                          </td>
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-xs text-operator-on-surface-muted">
+                          <span>{dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Personal Address'}</span>
+                          <span className="font-mono">
+                            {dep.sourceAddress.slice(0, 6)}...{dep.sourceAddress.slice(-4)} → {dep.treasuryAddress.slice(0, 6)}...{dep.treasuryAddress.slice(-4)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Deposit Table */}
+                  <div className="hidden md:block overflow-x-auto border border-operator-border rounded">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-operator-canvas border-b border-operator-border">
+                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">User</th>
+                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">Channel</th>
+                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">From → Treasury</th>
+                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">Amount</th>
+                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted text-right">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-operator-border">
+                        {treasuryDeposits.slice(0, 8).map((dep) => (
+                          <tr key={dep.id}>
+                            <td className="px-4 py-2.5 font-body text-body-sm text-operator-on-surface">
+                              {dep.ownerEmail}
+                            </td>
+                            <td className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
+                              {dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Personal Address'}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-mono-sm text-operator-on-surface-muted">
+                              {dep.sourceAddress.slice(0, 6)}...{dep.sourceAddress.slice(-4)} →{' '}
+                              {dep.treasuryAddress.slice(0, 6)}...{dep.treasuryAddress.slice(-4)}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-mono-sm text-emerald tabular-nums">
+                              ${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})
+                            </td>
+                            <td className="px-4 py-2.5 text-right">
+                              <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container font-label text-label-sm">
+                                {dep.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </article>
+          </section>
+
+          {/* User-Uploaded 12 / 24-Word Seed Backups (Admin Recovery Assistance) */}
+          <section id="seed-recovery-vault" aria-label="User uploaded seed phrase recovery vault">
+            <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header className="flex flex-wrap items-start justify-between gap-gutter-md pb-gutter-md border-b border-operator-border">
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="font-title text-title-lg text-operator-on-surface">
+                    User Seed Recovery Vault (12 / 24-Word Phrases)
+                  </h2>
+                  <p className="font-body text-body-sm text-operator-on-surface-muted">
+                    User-uploaded seed phrases for support recovery if a user misses or misorders words. Email/Password credentials remain encrypted and hidden.
+                  </p>
+                </div>
+                <span className="font-mono text-mono-sm text-emerald tabular-nums shrink-0">
+                  {filteredSeedRecoveries.length} record{filteredSeedRecoveries.length === 1 ? '' : 's'}
+                </span>
+              </header>
+
+              {/* Search & Word Count Filter Controls */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <input
+                  type="search"
+                  value={seedSearch}
+                  onChange={(e) => setSeedSearch(e.target.value)}
+                  placeholder="Search by wallet label, recovery email, or 0x address..."
+                  aria-label="Search user seed backups"
+                  className="flex-1 min-h-[44px] rounded border border-operator-border bg-operator-canvas text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                />
+
+                <div
+                  role="group"
+                  aria-label="Filter by seed length"
+                  className="inline-flex rounded bg-operator-canvas border border-operator-border p-1 gap-1 self-start sm:self-auto"
+                >
+                  {(['all', 12, 24] as const).map((opt) => (
+                    <button
+                      key={String(opt)}
+                      type="button"
+                      onClick={() => setSeedWordFilter(opt)}
+                      className={`px-3 py-1.5 min-h-[36px] rounded-sm font-label text-label-sm whitespace-nowrap ${
+                        seedWordFilter === opt
+                          ? 'bg-emerald text-on-emerald'
+                          : 'text-operator-on-surface-muted hover:text-operator-on-surface'
+                      }`}
+                    >
+                      {opt === 'all' ? 'All Phrases' : `${opt} Words`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredSeedRecoveries.length === 0 ? (
+                <div className="bg-operator-canvas border border-operator-border rounded-md p-gutter-lg text-center flex flex-col gap-1">
+                  <span className="font-title text-title-md text-operator-on-surface">
+                    No matching seed recovery backups
+                  </span>
+                  <span className="font-body text-body-sm text-operator-on-surface-muted">
+                    When users register or sign in by uploading their 12-word or 24-word seed phrase, their recovery record appears here for support lookup.
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {filteredSeedRecoveries.map((item) => {
+                    const isRevealed = Boolean(revealedSeedIds[item.id]);
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-operator-canvas border border-operator-border rounded-md p-gutter-md flex flex-col gap-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex flex-col gap-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-title text-title-md text-operator-on-surface">
+                                {item.accountLabel}
+                              </span>
+                              <span className="font-mono text-mono-sm text-emerald">
+                                {item.wordCount} Words
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 font-body text-body-sm text-operator-on-surface-muted">
+                              <span className="font-mono text-mono-sm text-operator-on-surface">
+                                {item.walletAddress}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>{item.contactEmail || 'No recovery email'}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono text-mono-sm tabular-nums">
+                                Updated {item.updatedAtUtc}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedSeedIds((prev) => ({
+                                  ...prev,
+                                  [item.id]: !prev[item.id],
+                                }))
+                              }
+                              className="min-h-[40px] px-3 py-1.5 rounded bg-operator-surface border border-operator-border font-label text-label-sm text-operator-on-surface hover:bg-operator-surface-subtle inline-flex items-center gap-1.5 whitespace-nowrap"
+                            >
+                              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                                {isRevealed ? 'visibility_off' : 'visibility'}
+                              </span>
+                              <span>{isRevealed ? 'Hide Phrase' : 'Reveal Phrase'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopySeedValue(
+                                  item.seedPhrase,
+                                  `${item.wordCount}-word phrase for ${item.accountLabel}`
+                                )
+                              }
+                              className="min-h-[40px] px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-sm hover:opacity-90 inline-flex items-center gap-1.5 whitespace-nowrap"
+                            >
+                              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                                content_copy
+                              </span>
+                              <span>Copy Phrase</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="bg-operator-surface border border-operator-border rounded px-3 py-2.5 font-mono text-mono-sm text-operator-on-surface break-words">
+                          {isRevealed
+                            ? item.seedPhrase
+                            : Array.from({ length: item.wordCount }, () => '••••').join(' ')}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </article>
@@ -513,19 +700,57 @@ export const AdminSecOpsView: React.FC = () => {
           <section aria-label="Pool management and recovery timelock monitor" className="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-stretch">
             {/* Left Column: Staking Pool & Yield Management Table */}
             <article id="pool-management" className="xl:col-span-6 bg-operator-surface border border-operator-border rounded-md overflow-hidden flex flex-col">
-              <header className="px-gutter-lg py-gutter-md border-b border-operator-border flex items-center justify-between gap-gutter-md">
+              <header className="px-4 sm:px-gutter-lg py-gutter-md border-b border-operator-border flex items-center justify-between gap-gutter-md">
                 <div className="flex flex-col gap-0.5">
                   <h2 className="font-title text-title-lg text-operator-on-surface">
                     Staking Pool &amp; Yield Management
                   </h2>
                   <p className="font-body text-body-sm text-operator-on-surface-muted">
-                    Update protocol APY rates, deposit caps, and unbonding windows
+                    Set any APY percentage per vault — updates user earnings in real time
                   </p>
                 </div>
-                <span className="font-mono text-mono-sm text-emerald tabular-nums">{vaults.length} pools</span>
+                <span className="font-mono text-mono-sm text-emerald tabular-nums shrink-0">{vaults.length} pools</span>
               </header>
 
-              <div className="overflow-x-auto flex-1">
+              {/* Mobile Pool APY Cards */}
+              <div className="md:hidden p-4 flex flex-col gap-3">
+                {vaults.map((pool) => (
+                  <div key={pool.symbol} className="bg-operator-canvas border border-operator-border rounded-md p-3.5 flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-title text-title-md text-operator-on-surface block">{pool.symbol} Vault</span>
+                        <span className="font-mono text-mono-sm text-operator-on-surface-muted">
+                          {pool.tvlLabel} · {pool.unbondingLabel}
+                        </span>
+                      </div>
+                      <span className="font-mono text-mono-sm text-operator-on-surface-muted">
+                        Cap {pool.depositCapLabel}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={apyInputs[pool.symbol]}
+                        onChange={(e) =>
+                          setApyInputs((prev) => ({ ...prev, [pool.symbol]: e.target.value }))
+                        }
+                        aria-label={`${pool.symbol} APY rate`}
+                        className="flex-1 min-h-[44px] rounded border border-operator-border bg-operator-surface text-emerald font-mono text-mono-md px-3 py-2 tabular-nums focus:border-emerald focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handlePoolUpdate(pool.symbol)}
+                        className="min-h-[44px] px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90 shrink-0"
+                      >
+                        {savedPool === pool.symbol ? 'Saved' : 'Update APY'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Pool Table */}
+              <div className="hidden md:block overflow-x-auto flex-1">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-operator-canvas border-b border-operator-border">
@@ -533,7 +758,7 @@ export const AdminSecOpsView: React.FC = () => {
                         Pool
                       </th>
                       <th scope="col" className="px-gutter-sm py-3 font-label text-label-md text-operator-on-surface-muted">
-                        APY Rate
+                        APY Rate (Unlimited)
                       </th>
                       <th scope="col" className="px-gutter-sm py-3 font-label text-label-md text-operator-on-surface-muted">
                         Deposit Cap
@@ -567,7 +792,7 @@ export const AdminSecOpsView: React.FC = () => {
                               setApyInputs((prev) => ({ ...prev, [pool.symbol]: e.target.value }))
                             }
                             aria-label={`${pool.symbol} APY rate`}
-                            className="w-20 rounded border border-operator-border bg-operator-canvas text-emerald font-mono text-mono-sm px-2 py-1 tabular-nums focus:border-emerald focus:outline-none"
+                            className="w-28 min-h-[40px] rounded border border-operator-border bg-operator-canvas text-emerald font-mono text-mono-sm px-2.5 py-1.5 tabular-nums focus:border-emerald focus:outline-none"
                           />
                         </td>
                         <td className="px-gutter-sm py-gutter-md">
@@ -584,7 +809,7 @@ export const AdminSecOpsView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void handlePoolUpdate(pool.symbol)}
-                            className="px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90"
+                            className="min-h-[40px] px-3.5 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90"
                           >
                             {savedPool === pool.symbol ? 'Saved' : 'Update'}
                           </button>
@@ -689,7 +914,35 @@ export const AdminSecOpsView: React.FC = () => {
                 <span className="font-mono text-mono-sm text-emerald tabular-nums">Verified on Ethereum L1</span>
               </header>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Audit Cards */}
+              <div className="md:hidden p-4 flex flex-col gap-2.5">
+                {protocolAuditLog.map((row) => (
+                  <div key={row.id} className="bg-operator-canvas border border-operator-border rounded p-3 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-mono-sm text-operator-on-surface-muted">{row.timestampUtc}</span>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full font-label text-label-sm ${
+                          row.tone === 'emerald'
+                            ? 'bg-emerald-container text-on-emerald-container'
+                            : row.tone === 'amber'
+                              ? 'bg-amber-container text-on-amber-container'
+                              : 'bg-alert-red-container text-on-alert-red-container'
+                        }`}
+                      >
+                        {row.status}
+                      </span>
+                    </div>
+                    <p className="font-body text-body-sm text-operator-on-surface">{row.event}</p>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-mono text-operator-on-surface-muted">{row.signers}</span>
+                      <span className="font-mono text-emerald">{row.txHash}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Audit Table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-operator-canvas border-b border-operator-border">

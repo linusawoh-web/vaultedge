@@ -49,7 +49,7 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-on-surface/50 flex items-center justify-center p-gutter-md"
+      className="fixed inset-0 z-50 bg-on-surface/50 flex items-center justify-center p-3 sm:p-gutter-md overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="stake-modal-title"
@@ -59,7 +59,7 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="bg-surface border border-border rounded-md max-w-md w-full p-gutter-lg flex flex-col gap-gutter-md"
+        className="bg-surface border border-border rounded-md max-w-md w-full max-h-[92vh] overflow-y-auto p-4 sm:p-gutter-lg flex flex-col gap-gutter-md my-auto"
       >
         <header className="flex items-start justify-between gap-gutter-md pb-gutter-sm border-b border-border">
           <div>
@@ -76,7 +76,7 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface shrink-0"
             aria-label="Close modal"
           >
             <span className="material-symbols-outlined">close</span>
@@ -84,14 +84,14 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
         </header>
 
         <div className="flex flex-col gap-gutter-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <label htmlFor="modal-amount-usd" className="font-label text-label-lg text-on-surface">
               Amount (USD)
             </label>
             <button
               type="button"
               onClick={() => setAmountUsd(String(maxAvailable))}
-              className="font-mono text-mono-sm text-vault-blue hover:underline"
+              className="min-h-[36px] px-2 font-mono text-mono-sm text-vault-blue hover:underline"
             >
               Max ${maxAvailable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </button>
@@ -108,12 +108,12 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
               value={amountUsd}
               onChange={(e) => setAmountUsd(e.target.value)}
               placeholder="0.00"
-              className="w-full rounded border border-border bg-surface text-on-surface font-mono text-mono-md pl-7 pr-3 py-2.5 tabular-nums focus:border-vault-blue focus:ring-vault-blue"
+              className="w-full rounded border border-border bg-surface text-on-surface font-mono text-mono-md pl-7 pr-3 py-3 tabular-nums focus:border-vault-blue focus:ring-vault-blue"
             />
           </div>
 
           {isInsufficient && (
-            <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="font-body text-body-sm text-alert-red">
                 Exceeds available {mode === 'stake' ? 'liquid wallet balance' : 'staked balance'}.
               </span>
@@ -122,9 +122,9 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
                   type="button"
                   onClick={() => {
                     onClose();
-                    openWalletDrawer();
+                    openWalletDrawer('generated');
                   }}
-                  className="font-label text-label-md text-vault-blue hover:underline shrink-0"
+                  className="min-h-[36px] font-label text-label-md text-vault-blue hover:underline shrink-0"
                 >
                   Deposit funds
                 </button>
@@ -148,18 +148,24 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
           </div>
         </div>
 
-        <footer className="pt-gutter-sm flex items-center justify-end gap-gutter-sm">
+        {mode === 'unstake' && (
+          <p className="font-body text-body-sm text-on-surface-muted bg-vault-blue-container/40 border border-vault-blue/30 rounded px-3 py-2">
+            Unstaked funds move immediately to your liquid wallet so you can <strong>Send</strong> them to any external wallet or re-stake anytime.
+          </p>
+        )}
+
+        <footer className="pt-gutter-sm flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-gutter-sm">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle"
+            className="min-h-[44px] px-4 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isInvalid || submitting}
-            className={`px-4 py-2 rounded font-label text-label-md transition-opacity ${
+            className={`min-h-[44px] px-4 py-2 rounded font-label text-label-md transition-opacity ${
               isInvalid || submitting
                 ? 'bg-surface-subtle text-on-surface-muted cursor-not-allowed'
                 : mode === 'stake'
@@ -171,7 +177,7 @@ export const StakeModal: React.FC<StakeModalProps> = ({ mode, symbol, onClose })
               ? 'Processing...'
               : mode === 'stake'
                 ? 'Confirm stake'
-                : 'Initiate unstake'}
+                : 'Unstake to wallet'}
           </button>
         </footer>
       </form>

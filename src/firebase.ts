@@ -1,5 +1,18 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  EmailAuthProvider,
+  getAuth,
+  GoogleAuthProvider,
+  reauthenticateWithCredential,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updatePassword,
+  updateProfile,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -93,8 +106,64 @@ export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
+export async function registerWithEmailPassword(
+  email: string,
+  password: string,
+  displayName?: string,
+  sendVerification = true
+) {
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  if (displayName && displayName.trim().length > 0) {
+    try {
+      await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 120) });
+    } catch {
+      // non-fatal profile label update
+    }
+  }
+  if (sendVerification) {
+    try {
+      await sendEmailVerification(cred.user);
+    } catch {
+      // non-fatal verification dispatch
+    }
+  }
+  return cred;
+}
+
+export async function loginWithEmailPassword(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function requestPasswordReset(email: string) {
+  return sendPasswordResetEmail(auth, email);
+}
+
+export async function resendVerificationEmail() {
+  if (!auth.currentUser) return;
+  return sendEmailVerification(auth.currentUser);
+}
+
+export async function reloadAuthUser() {
+  if (!auth.currentUser) return null;
+  await auth.currentUser.reload();
+  return auth.currentUser;
+}
+
 export async function signOutUser() {
   return signOut(auth);
+}
+
+export async function updateUserDisplayName(displayName: string) {
+  if (!auth.currentUser) throw new Error('Sign in required');
+  await updateProfile(auth.currentUser, { displayName: displayName.trim().slice(0, 120) });
+}
+
+export async function changeAuthPassword(currentPassword: string, newPassword: string) {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('Sign in required');
+  const credential = EmailAuthProvider.credential(user.email, currentPassword);
+  await reauthenticateWithCredential(user, credential);
+  await updatePassword(user, newPassword);
 }
 
 // Synchronized verbatim bounds from firebase-blueprint.json

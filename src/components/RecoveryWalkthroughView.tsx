@@ -95,15 +95,15 @@ export const RecoveryWalkthroughView: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-on-surface">
       {/* Focused Task Flow Top Bar */}
-      <header className="bg-surface border-b border-border h-20 px-gutter-lg lg:px-page-margin flex items-center justify-between gap-gutter-md">
-        <div className="flex items-center gap-gutter-sm">
+      <header className="bg-surface border-b border-border h-16 sm:h-20 px-4 sm:px-gutter-lg lg:px-page-margin flex items-center justify-between gap-gutter-md">
+        <div className="flex items-center gap-gutter-sm min-w-0">
           <button
             type="button"
             onClick={() => navigate('dashboard')}
-            className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue rounded"
+            className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue rounded min-h-[44px]"
           >
             <VaultLogo />
-            <span className="font-title text-title-lg text-on-surface">VaultGuard</span>
+            <span className="font-title text-title-md sm:text-title-lg text-on-surface truncate">Webthreeledgerbackup</span>
           </button>
           <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-vault-blue-container text-on-vault-blue-container ml-2">
             <span className="font-label text-label-sm">2-of-3 Recovery Wizard</span>
@@ -113,17 +113,18 @@ export const RecoveryWalkthroughView: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('key-shards')}
-          className="inline-flex items-center gap-gutter-xs px-3.5 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle"
+          className="inline-flex items-center gap-gutter-xs px-3 sm:px-3.5 py-2 min-h-[44px] rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle shrink-0"
         >
           <span className="material-symbols-outlined text-body-md" aria-hidden="true">
             arrow_back
           </span>
-          <span>Back to recovery settings</span>
+          <span className="hidden sm:inline">Back to recovery settings</span>
+          <span className="sm:hidden">Back</span>
         </button>
       </header>
 
       {/* Centered 680px Stepped Wizard Container */}
-      <main className="flex-1 flex items-start justify-center px-gutter-md py-10 lg:py-14">
+      <main className="flex-1 flex items-start justify-center px-4 sm:px-gutter-md py-6 sm:py-10 lg:py-14">
         <div className="w-full flex flex-col gap-gutter-lg" style={{ maxWidth: '680px' }}>
           {/* Wizard Header */}
           <div className="flex flex-col gap-1 text-center">
@@ -135,8 +136,17 @@ export const RecoveryWalkthroughView: React.FC = () => {
             </p>
           </div>
 
+          <div className="bg-vault-blue-container/60 border border-vault-blue/40 rounded-md p-3.5 sm:p-gutter-md flex items-start gap-gutter-sm">
+            <span className="material-symbols-outlined text-title-md text-vault-blue shrink-0 mt-0.5" aria-hidden="true">
+              info
+            </span>
+            <p className="font-body text-body-sm text-on-surface">
+              <strong>Practice drill:</strong> Walk through Steps 1 to 4 below to see how your Encrypted Cloud Backup and Trusted Guardian restore your wallet safely if you ever lose your phone or laptop.
+            </p>
+          </div>
+
           {/* Stepped Wizard Card */}
-          <article className="bg-surface border border-border rounded-md p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
+          <article className="bg-surface border border-border rounded-md p-4 sm:p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg">
             {/* 4-Step Progress Stepper */}
             <nav aria-label="Recovery progress" className="pb-gutter-lg border-b border-border">
               <ol className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
@@ -280,13 +290,13 @@ export const RecoveryWalkthroughView: React.FC = () => {
                   </span>
                 </div>
                 <p className="font-body text-body-md text-on-surface-muted">
-                  Confirm your VaultGuard session on this replacement device to initiate a zero-knowledge recovery ceremony without exposing any seed phrase.
+                  Confirm your Webthreeledgerbackup session on this replacement device to initiate a zero-knowledge recovery ceremony without exposing any seed phrase.
                 </p>
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={handleCompleteStep1}
-                    className="px-4 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90"
                   >
                     {step1Done ? 'Continue to step 2' : 'Verify Passkey & Continue'}
                   </button>
@@ -297,7 +307,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
             {/* Step 2 Panel */}
             {currentStep === 2 && (
               <section aria-label="Step 2: Approve Cloud Shard" className="flex flex-col gap-gutter-md">
-                <div className="flex items-center justify-between gap-gutter-sm">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                   <h2 className="font-headline text-headline-md text-on-surface">Step 2: Approve Cloud Shard</h2>
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full ${
@@ -314,18 +324,18 @@ export const RecoveryWalkthroughView: React.FC = () => {
                 <p className="font-body text-body-md text-on-surface-muted">
                   Decrypt your encrypted cloud backup <span className="font-mono text-mono-sm text-on-surface">{shardFingerprints.cloud}</span> locally in browser memory to satisfy the first half of your 2-of-3 quorum.
                 </p>
-                <div className="flex justify-end gap-gutter-sm">
+                <div className="flex flex-col-reverse sm:flex-row justify-end gap-gutter-sm">
                   <button
                     type="button"
                     onClick={() => setCurrentStep(1)}
-                    className="px-4 py-2.5 rounded bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle"
+                    className="min-h-[44px] px-4 py-2.5 rounded bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle"
                   >
                     Back
                   </button>
                   <button
                     type="button"
                     onClick={handleCompleteStep2}
-                    className="px-4 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90"
+                    className="min-h-[44px] px-4 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90"
                   >
                     {step2Done ? 'Continue to step 3' : 'Decrypt Cloud Shard & Continue'}
                   </button>
@@ -439,7 +449,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
                       />
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90 shrink-0"
+                        className="min-h-[44px] px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90 shrink-0"
                       >
                         Verify 6-digit code
                       </button>
@@ -451,7 +461,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
                 )}
 
                 {/* 24-Hour Anti-Phishing Security Delay Timer */}
-                <div className="bg-amber-container border border-border rounded-md p-gutter-md flex items-center justify-between gap-gutter-md">
+                <div className="bg-amber-container border border-border rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
                   <div className="flex items-start gap-gutter-sm">
                     <span className="material-symbols-outlined text-title-lg text-on-amber-container shrink-0 mt-0.5" aria-hidden="true">
                       schedule
@@ -465,7 +475,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                  <span className="font-mono text-mono-md text-on-amber-container tabular-nums shrink-0">
+                  <span className="font-mono text-mono-md text-on-amber-container tabular-nums shrink-0 self-end sm:self-center">
                     {formatTimer(secondsLeft)}
                   </span>
                 </div>
@@ -539,11 +549,11 @@ export const RecoveryWalkthroughView: React.FC = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-gutter-sm pt-2">
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-gutter-sm pt-2">
                   <button
                     type="button"
                     onClick={() => setCurrentStep(3)}
-                    className="px-4 py-2.5 rounded bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle"
+                    className="min-h-[44px] px-4 py-2.5 rounded bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle"
                   >
                     Back to step 3
                   </button>
@@ -551,7 +561,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
                     type="button"
                     disabled={rotating}
                     onClick={() => void handleBindDevice()}
-                    className="px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                    className="min-h-[44px] px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
                   >
                     {rotating ? 'Rotating key...' : 'Bind new device passkey'}
                   </button>

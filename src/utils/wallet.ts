@@ -145,6 +145,27 @@ export function isValidEvmAddress(addr: string): boolean {
   return /^0x[a-fA-F0-9]{40}$/.test(addr.trim());
 }
 
+export function isValidSolanaAddress(addr: string): boolean {
+  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr.trim());
+}
+
+export function isValidRecipientAddress(symbol: 'ETH' | 'SOL' | 'USDC', addr: string): boolean {
+  const cleaned = addr.trim();
+  if (symbol === 'SOL') {
+    return isValidSolanaAddress(cleaned) || isValidEvmAddress(cleaned);
+  }
+  return isValidEvmAddress(cleaned);
+}
+
+export function extractAddressFromQrPayload(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  // Strip URI schemes like ethereum:0x...@1?value=... or solana:Addr?amount=...
+  const withoutScheme = trimmed.replace(/^[a-zA-Z0-9+.-]+:/, '').replace(/^\/\//, '');
+  const beforeQuery = withoutScheme.split(/[?@]/)[0];
+  return beforeQuery.trim();
+}
+
 export function isValidEmailAddress(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }

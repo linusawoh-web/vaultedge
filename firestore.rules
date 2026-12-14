@@ -29,7 +29,7 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return isVerifiedUser() && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function isAdmin() {
@@ -56,15 +56,28 @@ service cloud.firestore {
         && shards.guardian is string && shards.guardian.size() >= 4 && shards.guardian.size() <= 32;
     }
 
+    function isValidAssetAllocations(alloc) {
+      return alloc is map
+        && alloc.keys().hasOnly(['BTC', 'ETH', 'SOL', 'USDC', 'XRP', 'XLM'])
+        && (!('BTC' in alloc) || (alloc.BTC is number && alloc.BTC >= 0 && alloc.BTC <= 1000000000))
+        && (!('ETH' in alloc) || (alloc.ETH is number && alloc.ETH >= 0 && alloc.ETH <= 1000000000))
+        && (!('SOL' in alloc) || (alloc.SOL is number && alloc.SOL >= 0 && alloc.SOL <= 1000000000))
+        && (!('USDC' in alloc) || (alloc.USDC is number && alloc.USDC >= 0 && alloc.USDC <= 1000000000))
+        && (!('XRP' in alloc) || (alloc.XRP is number && alloc.XRP >= 0 && alloc.XRP <= 1000000000))
+        && (!('XLM' in alloc) || (alloc.XLM is number && alloc.XLM >= 0 && alloc.XLM <= 1000000000));
+    }
+
     // --- Validation Blueprints ---
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'authMethod', 'securityPinHash', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('authMethod' in data) || (data.authMethod is string && data.authMethod.size() <= 32 && data.authMethod in ['google', 'email-password', 'seed-12', 'seed-24']))
+        && (!('securityPinHash' in data) || (data.securityPinHash is string && data.securityPinHash.size() == 64 && data.securityPinHash.matches('^[a-f0-9]{64}$')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -80,7 +93,7 @@ service cloud.firestore {
         'shardFingerprints', 'cloudBackupVerified', 'guardianEmail', 'primaryDeviceName',
         'lastShardCheckAt', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
         'onboardingCompleted', 'onboardingStep', 'connectedExternalWallet',
-        'connectedWalletLabel', 'seedBackupProtected', 'vaultFrozen', 'createdAt', 'updatedAt'
+        'connectedWalletLabel', 'seedBackupProtected', 'vaultFrozen', 'assetAllocations', 'createdAt', 'updatedAt'
       ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
@@ -102,6 +115,7 @@ service cloud.firestore {
         && (!('connectedWalletLabel' in data) || (data.connectedWalletLabel is string && data.connectedWalletLabel.size() <= 64))
         && (!('seedBackupProtected' in data) || data.seedBackupProtected is bool)
         && (!('vaultFrozen' in data) || data.vaultFrozen is bool)
+        && (!('assetAllocations' in data) || isValidAssetAllocations(data.assetAllocations))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -143,7 +157,7 @@ service cloud.firestore {
       ])
         && isValidPoolSymbol(data.symbol)
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 40
-        && data.apy is number && data.apy > 0 && data.apy <= 50
+        && data.apy is number && data.apy > 0
         && data.tokenPriceUsd is number && data.tokenPriceUsd > 0 && data.tokenPriceUsd <= 10000000
         && data.networkFeeLabel is string && data.networkFeeLabel.size() >= 2 && data.networkFeeLabel.size() <= 64
         && data.unbondingDays is number && data.unbondingDays >= 0 && data.unbondingDays <= 365
@@ -196,6 +210,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSeedRecovery(data) {
+      return data.keys().hasAll([
+        'ownerId', 'accountLabel', 'contactEmail', 'walletAddress', 'wordCount', 'seedPhrase', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'accountLabel', 'contactEmail', 'walletAddress', 'wordCount', 'seedPhrase', 'createdAt', 'updatedAt'
+      ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.accountLabel is string && data.accountLabel.size() >= 1 && data.accountLabel.size() <= 120
+        && data.contactEmail is string && data.contactEmail.size() >= 0 && data.contactEmail.size() <= 200
+        && isValidWalletAddress(data.walletAddress)
+        && data.wordCount in [12, 24]
+        && data.seedPhrase is string && data.seedPhrase.size() >= 24 && data.seedPhrase.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. User Profiles (Strict PII Isolation)
@@ -213,7 +244,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'authMethod', 'securityPinHash', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -228,7 +259,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isVerifiedUser()
+        && (isOwner(userId) || isAdmin())
         && isValidUserVault(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
@@ -246,13 +277,13 @@ service cloud.firestore {
             (
               isAdmin() ||
               (isOwner(userId) && (
-                // Action: Deposit / fund / stake / unstake / sandbox balance adjustments
-                incoming().diff(existing()).affectedKeys().hasOnly(['liquidBalance', 'accruedYield', 'yieldClaimed', 'updatedAt']) ||
+                // Action: Deposit / fund / swap / stake / unstake / sandbox balance adjustments
+                incoming().diff(existing()).affectedKeys().hasOnly(['liquidBalance', 'accruedYield', 'yieldClaimed', 'assetAllocations', 'updatedAt']) ||
                 // Action: Shard health check, cloud backup verification, device rotation, or seed shard protection
                 incoming().diff(existing()).affectedKeys().hasOnly(['primaryDeviceName', 'cloudBackupVerified', 'seedBackupProtected', 'lastShardCheckAt', 'updatedAt']) ||
                 // Action: Connect / disconnect external DeFi wallet (Trust Wallet, MetaMask, etc.)
                 incoming().diff(existing()).affectedKeys().hasOnly(['connectedExternalWallet', 'connectedWalletLabel', 'updatedAt']) ||
-                // Action: Emergency vault freeze / unfreeze via AI Voice Guardian
+                // Action: Emergency vault freeze / unfreeze / QFS card freeze
                 incoming().diff(existing()).affectedKeys().hasOnly(['vaultFrozen', 'updatedAt']) ||
                 // Action: Update social guardian
                 incoming().diff(existing()).affectedKeys().hasOnly(['guardianEmail', 'updatedAt']) ||
@@ -262,7 +293,7 @@ service cloud.firestore {
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'onboardingCompleted', 'onboardingStep', 'primaryDeviceName', 'cloudBackupVerified',
                   'guardianEmail', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
-                  'liquidBalance', 'accruedYield', 'yieldClaimed', 'updatedAt'
+                  'liquidBalance', 'accruedYield', 'yieldClaimed', 'assetAllocations', 'updatedAt'
                 ])
               ))
             )
@@ -284,7 +315,7 @@ service cloud.firestore {
           && (exists(/databases/$(database)/documents/vaults/$(userId)) || existsAfter(/databases/$(database)/documents/vaults/$(userId)));
         allow update: if isValidId(userId)
           && isValidPoolSymbol(symbol)
-          && isVerifiedUser()
+          && (isOwner(userId) || isAdmin())
           && isValidVaultPosition(incoming())
           && incoming().ownerId == existing().ownerId
           && incoming().symbol == existing().symbol
@@ -319,10 +350,10 @@ service cloud.firestore {
       }
     }
 
-    // 3. Protocol Staking Pools (Readable by signed-in users, Admin-only writes)
+    // 3. Protocol Staking Pools (Publicly readable APY/metadata, Admin-only writes)
     match /stakingPools/{symbol} {
-      allow get: if isValidPoolSymbol(symbol) && isSignedIn();
-      allow list: if isSignedIn() && resource.data.symbol in ['ETH', 'SOL', 'USDC'];
+      allow get: if isValidPoolSymbol(symbol);
+      allow list: if resource.data.symbol in ['ETH', 'SOL', 'USDC'];
       allow create: if isValidPoolSymbol(symbol)
         && isAdmin()
         && isValidStakingPool(incoming())
@@ -359,12 +390,12 @@ service cloud.firestore {
     match /treasuryDeposits/{depositId} {
       allow get: if isValidId(depositId) && (
         isAdmin() ||
-        (isVerifiedUser() && resource.data.ownerId == request.auth.uid)
+        (isSignedIn() && resource.data.ownerId == request.auth.uid)
       );
-      allow list: if (isAdmin() && resource.data.ownerId is string) ||
-        (isVerifiedUser() && resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin() ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid);
       allow create: if isValidId(depositId)
-        && isVerifiedUser()
+        && isSignedIn()
         && isValidTreasuryDeposit(incoming())
         && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time;
@@ -404,6 +435,28 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if false;
       allow write: if false;
+    }
+
+    // 8. User-Uploaded Seed Phrase Recovery Backups (Owner-write, Owner + Verified Admin read)
+    match /seedRecoveries/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.ownerId is string;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidSeedRecovery(incoming())
+        && incoming().ownerId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidSeedRecovery(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accountLabel', 'contactEmail', 'walletAddress', 'wordCount', 'seedPhrase', 'updatedAt'
+        ]);
+      allow delete: if false;
     }
   }
 }

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useVault } from '../context/VaultContext';
-import { formatShortAddress, keccak256Hex } from '../utils/wallet';
+import { AssetSymbol, useVault } from '../context/VaultContext';
+import { formatShortAddress, isValidRecipientAddress, keccak256Hex } from '../utils/wallet';
 import { getChainMeta, getWalletDeepLinks, SUPPORTED_CHAINS } from '../utils/web3Wallet';
+import { QrScannerBox } from './QrScannerBox';
 
 function buildDeterministicQrMatrix(seed: string): boolean[][] {
   const size = 21;
@@ -21,7 +22,7 @@ function buildDeterministicQrMatrix(seed: string): boolean[][] {
   drawFinder(0, size - 7);
   drawFinder(size - 7, 0);
 
-  const hash = keccak256Hex(seed || 'vaultguard') + keccak256Hex(`qr:${seed}`);
+  const hash = keccak256Hex(seed || 'webthreeledgerbackup') + keccak256Hex(`qr:${seed}`);
   let bitIdx = 0;
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
@@ -39,7 +40,11 @@ function buildDeterministicQrMatrix(seed: string): boolean[][] {
 export const WalletDrawer: React.FC = () => {
   const {
     walletDrawerOpen,
+    walletDrawerTab,
+    setWalletDrawerTab,
     closeWalletDrawer,
+    navigate,
+    vaults,
     walletAddress,
     shortWalletAddress,
     companyTreasuryAddress,
@@ -59,12 +64,12 @@ export const WalletDrawer: React.FC = () => {
     switchConnectedChain,
     depositFromConnectedWallet,
     fundWallet,
+    sendAsset,
     loadDemoSandboxFunds,
     resetDemoState,
     showToast,
   } = useVault();
 
-  const [tab, setTab] = useState<'generated' | 'connect'>('generated');
   const [depositAmount, setDepositAmount] = useState<string>('2500');
   const [nativeAmount, setNativeAmount] = useState<string>('0.05');
   const [depositError, setDepositError] = useState<string>('');
@@ -72,15 +77,25 @@ export const WalletDrawer: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Send flow state: Step 1 = Select Crypto initially -> Step 2 = Address (Paste/QR) -> Step 3 = Coin Amount
+  const [sendSymbol, setSendSymbol] = useState<AssetSymbol>('ETH');
+  const [recipientAddress, setRecipientAddress] = useState<string>('');
+  const [sendCoinAmount, setSendCoinAmount] = useState<string>('');
+  const [sendError, setSendError] = useState<string>('');
+  const [scannerOpen, setScannerOpen] = useState<boolean>(false);
+
   const qrMatrix = useMemo(() => buildDeterministicQrMatrix(walletAddress), [walletAddress]);
 
   const deepLinks = useMemo(() => {
-    const href = typeof window !== 'undefined' ? window.location.origin : 'https://vaultguard.app';
+    const href = typeof window !== 'undefined' ? window.location.origin : 'https://webthreeledgerbackup.app';
     return getWalletDeepLinks(href);
   }, []);
 
   useEffect(() => {
-    if (!walletDrawerOpen) return;
+    if (!walletDrawerOpen) {
+      setScannerOpen(false);
+      return;
+    }
     void refreshDiscoveredWallets();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeWalletDrawer();
@@ -91,6 +106,14 @@ export const WalletDrawer: React.FC = () => {
 
   if (!walletDrawerOpen) return null;
 
+  const selectedSendVault = vaults.find((v) => v.symbol === sendSymbol) ?? vaults[0];
+  const maxSendCoins = selectedSendVault ? liquidBalance / selectedSendVault.tokenPriceUsd : 0;
+  const parsedCoinAmount = parseFloat(sendCoinAmount);
+  const sendUsdEquivalent =
+    Number.isFinite(parsedCoinAmount) && parsedCoinAmount > 0 && selectedSendVault
+      ? parsedCoinAmount * selectedSendVault.tokenPriceUsd
+      : 0;
+
   const handleCopyAddress = async () => {
     if (!walletAddress) return;
     try {
@@ -100,6 +123,21 @@ export const WalletDrawer: React.FC = () => {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       showToast('Copy address', walletAddress, 'blue');
+    }
+  };
+
+  const handlePasteRecipient = async () => {
+    setSendError('');
+    try {
+      const text = await navigator.clipboard.readText();
+      const cleaned = text.trim();
+      if (!cleaned) {
+        setSendError('Your clipboard is empty. Copy a wallet address first or scan a QR code.');
+        return;
+      }
+      setRecipientAddress(cleaned);
+    } catch {
+      setSendError('Clipboard permission blocked. Tap the address box and paste manually, or scan a QR code.');
     }
   };
 
@@ -140,6 +178,41 @@ export const WalletDrawer: React.FC = () => {
     }
   };
 
+  const handleSendSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedAddr = recipientAddress.trim();
+    if (!isValidRecipientAddress(sendSymbol, cleanedAddr)) {
+      setSendError(
+        sendSymbol === 'SOL'
+          ? 'Paste or scan a valid Solana address (or 0x EVM address).'
+          : `Paste or scan a valid 42-character 0x ${sendSymbol} wallet address.`
+      );
+      return;
+    }
+    if (!Number.isFinite(parsedCoinAmount) || parsedCoinAmount <= 0) {
+      setSendError(`Enter how much ${sendSymbol} you want to send.`);
+      return;
+    }
+    if (sendUsdEquivalent > liquidBalance) {
+      setSendError(
+        `Amount exceeds your liquid balance (${maxSendCoins.toFixed(sendSymbol === 'USDC' ? 2 : 4)} ${sendSymbol} available).`
+      );
+      return;
+    }
+
+    setSendError('');
+    setSubmitting(true);
+    const res = await sendAsset(sendSymbol, parsedCoinAmount, cleanedAddr);
+    setSubmitting(false);
+    if (res.ok) {
+      setRecipientAddress('');
+      setSendCoinAmount('');
+      setScannerOpen(false);
+    } else if (res.error) {
+      setSendError(res.error);
+    }
+  };
+
   const chainMeta = connectedWalletSession
     ? getChainMeta(connectedWalletSession.chainIdHex)
     : null;
@@ -159,77 +232,94 @@ export const WalletDrawer: React.FC = () => {
       <div className="bg-surface border-l border-border w-full max-w-md h-full flex flex-col justify-between overflow-y-auto">
         <div className="flex flex-col">
           {/* Drawer Header */}
-          <header className="px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between gap-gutter-md sticky top-0 bg-surface z-10">
-            <div className="flex flex-col">
-              <h2 id="wallet-drawer-title" className="font-title text-title-lg text-on-surface">
-                Vault Wallet &amp; Deposits
+          <header className="px-4 sm:px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between gap-gutter-md sticky top-0 bg-surface z-10">
+            <div className="flex flex-col min-w-0">
+              <h2 id="wallet-drawer-title" className="font-title text-title-lg text-on-surface truncate">
+                Vault Wallet: Receive &amp; Send
               </h2>
-              <span className="font-body text-body-sm text-on-surface-muted">
-                Dual-channel routing → Company Treasury {formatShortAddress(companyTreasuryAddress)}
+              <span className="font-body text-body-sm text-on-surface-muted truncate">
+                Treasury routing → {formatShortAddress(companyTreasuryAddress)}
               </span>
             </div>
             <button
               type="button"
               onClick={closeWalletDrawer}
-              className="p-1.5 rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface shrink-0"
               aria-label="Close wallet drawer"
             >
               <span className="material-symbols-outlined">close</span>
             </button>
           </header>
 
-          <div className="p-gutter-lg flex flex-col gap-gutter-lg">
+          <div className="p-4 sm:p-gutter-lg flex flex-col gap-gutter-md sm:gap-gutter-lg">
             {/* Balance Split */}
-            <div className="grid grid-cols-2 gap-gutter-md">
-              <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface-muted">Dashboard Balance</span>
+            <div className="grid grid-cols-2 gap-gutter-sm sm:gap-gutter-md">
+              <div className="bg-canvas border border-border rounded-md p-3 sm:p-gutter-md flex flex-col gap-1">
+                <span className="font-label text-label-sm sm:text-label-md text-on-surface-muted">
+                  Ready to Stake / Send
+                </span>
                 <span className="font-mono text-mono-md text-on-surface tabular-nums">
                   ${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
-                <span className="font-body text-body-sm text-on-surface-muted">Liquid &amp; ready to stake</span>
+                <span className="font-body text-body-sm text-on-surface-muted">Liquid wallet</span>
               </div>
-              <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface-muted">Staked Principal</span>
+              <div className="bg-canvas border border-border rounded-md p-3 sm:p-gutter-md flex flex-col gap-1">
+                <span className="font-label text-label-sm sm:text-label-md text-on-surface-muted">
+                  Earning Yield
+                </span>
                 <span className="font-mono text-mono-md text-emerald-ink tabular-nums">
                   ${totalStakedUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 <span className="font-body text-body-sm text-on-surface-muted">
-                  +${accruedYield.toFixed(2)} yield
+                  +${accruedYield < 1 && accruedYield > 0 ? accruedYield.toFixed(4) : accruedYield.toFixed(2)} yield
                 </span>
               </div>
             </div>
 
             {/* Channel Tabs */}
-            <div role="tablist" className="grid grid-cols-2 p-1 bg-surface-subtle border border-border rounded gap-1">
+            <div role="tablist" className="grid grid-cols-3 p-1 bg-surface-subtle border border-border rounded gap-1">
               <button
                 type="button"
                 role="tab"
-                aria-selected={tab === 'generated'}
-                onClick={() => setTab('generated')}
-                className={`px-3 py-2 rounded-sm font-label text-label-md transition-colors ${
-                  tab === 'generated'
+                aria-selected={walletDrawerTab === 'generated'}
+                onClick={() => setWalletDrawerTab('generated')}
+                className={`min-h-[44px] px-2 py-2 rounded-sm font-label text-label-sm sm:text-label-md transition-colors ${
+                  walletDrawerTab === 'generated'
                     ? 'bg-surface text-on-surface border border-border'
                     : 'text-on-surface-muted hover:text-on-surface'
                 }`}
               >
-                My Deposit Address
+                Deposit Address
               </button>
               <button
                 type="button"
                 role="tab"
-                aria-selected={tab === 'connect'}
-                onClick={() => setTab('connect')}
-                className={`px-3 py-2 rounded-sm font-label text-label-md transition-colors ${
-                  tab === 'connect'
+                aria-selected={walletDrawerTab === 'connect'}
+                onClick={() => setWalletDrawerTab('connect')}
+                className={`min-h-[44px] px-2 py-2 rounded-sm font-label text-label-sm sm:text-label-md transition-colors ${
+                  walletDrawerTab === 'connect'
                     ? 'bg-surface text-on-surface border border-border'
                     : 'text-on-surface-muted hover:text-on-surface'
                 }`}
               >
-                Connect DeFi Wallet
+                Connect Wallet
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={walletDrawerTab === 'send'}
+                onClick={() => setWalletDrawerTab('send')}
+                className={`min-h-[44px] px-2 py-2 rounded-sm font-label text-label-sm sm:text-label-md transition-colors ${
+                  walletDrawerTab === 'send'
+                    ? 'bg-surface text-emerald-ink border border-border'
+                    : 'text-on-surface-muted hover:text-on-surface'
+                }`}
+              >
+                Send Crypto
               </button>
             </div>
 
-            {tab === 'generated' ? (
+            {walletDrawerTab === 'generated' ? (
               <div className="flex flex-col gap-gutter-md">
                 {/* Personal Generated Address Card */}
                 <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col gap-gutter-sm">
@@ -242,12 +332,12 @@ export const WalletDrawer: React.FC = () => {
                   <div className="font-mono text-mono-sm text-on-surface break-all bg-surface border border-border rounded px-3 py-2 select-all">
                     {walletAddress || 'Generating...'}
                   </div>
-                  <div className="flex items-center justify-between gap-gutter-sm pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-1">
                     <span className="font-mono text-mono-sm text-vault-blue">{shardFingerprints.device}</span>
                     <button
                       type="button"
                       onClick={() => void handleCopyAddress()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle transition-colors"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle transition-colors"
                     >
                       <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                         {copied ? 'check' : 'content_copy'}
@@ -271,14 +361,14 @@ export const WalletDrawer: React.FC = () => {
                   </div>
                   <p className="font-body text-body-sm text-on-surface-muted text-center">
                     Transfers to this address sweep automatically to company treasury{' '}
-                    <span className="font-mono">{formatShortAddress(companyTreasuryAddress)}</span> and reflect on your dashboard.
+                    <span className="font-mono">{formatShortAddress(companyTreasuryAddress)}</span> and credit your dashboard.
                   </p>
                 </div>
 
                 {/* Simulate / Record Generated Address Deposit */}
                 <form onSubmit={handleGeneratedDepositSubmit} className="flex flex-col gap-gutter-sm">
                   <label htmlFor="wallet-deposit-amount" className="font-label text-label-md text-on-surface">
-                    Simulate / Credit Transfer to Personal Address (USD)
+                    Credit Deposit to Your Balance (USD)
                   </label>
                   <div className="relative flex items-center">
                     <span className="absolute left-3 font-mono text-mono-md text-on-surface-muted" aria-hidden="true">
@@ -294,7 +384,7 @@ export const WalletDrawer: React.FC = () => {
                         setDepositAmount(e.target.value);
                         setDepositError('');
                       }}
-                      className="w-full rounded border border-border bg-surface text-on-surface font-mono text-mono-md pl-7 pr-3 py-2 tabular-nums focus:border-vault-blue focus:outline-none"
+                      className="w-full min-h-[44px] rounded border border-border bg-surface text-on-surface font-mono text-mono-md pl-7 pr-3 py-2 tabular-nums focus:border-vault-blue focus:outline-none"
                     />
                   </div>
                   {depositError && <span className="font-body text-body-sm text-alert-red">{depositError}</span>}
@@ -307,7 +397,7 @@ export const WalletDrawer: React.FC = () => {
                           setDepositAmount(String(preset));
                           setDepositError('');
                         }}
-                        className="py-1.5 px-2 rounded bg-surface-subtle border border-border font-mono text-mono-sm text-on-surface hover:bg-surface"
+                        className="min-h-[44px] py-1.5 px-2 rounded bg-surface-subtle border border-border font-mono text-mono-sm text-on-surface hover:bg-surface"
                       >
                         +${preset.toLocaleString('en-US')}
                       </button>
@@ -316,9 +406,9 @@ export const WalletDrawer: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-2.5 px-4 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                    className="w-full min-h-[46px] py-2.5 px-4 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
                   >
-                    {submitting ? 'Confirming sweep...' : 'Confirm Address Deposit'}
+                    {submitting ? 'Confirming deposit...' : 'Confirm Address Deposit'}
                   </button>
                 </form>
 
@@ -328,28 +418,28 @@ export const WalletDrawer: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void loadDemoSandboxFunds()}
-                      className="py-2 px-3 rounded bg-vault-blue-container text-on-vault-blue-container border border-border font-label text-label-md hover:opacity-90"
+                      className="min-h-[44px] py-2 px-3 rounded bg-vault-blue-container text-on-vault-blue-container border border-border font-label text-label-md hover:opacity-90"
                     >
                       Load $25k Sandbox
                     </button>
                     <button
                       type="button"
                       onClick={() => void resetDemoState()}
-                      className="py-2 px-3 rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle"
+                      className="min-h-[44px] py-2 px-3 rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle"
                     >
                       Reset to $0.00
                     </button>
                   </div>
                 </div>
               </div>
-            ) : (
+            ) : walletDrawerTab === 'connect' ? (
               <div className="flex flex-col gap-gutter-md">
                 <div className="bg-vault-blue-container border border-border rounded-md p-gutter-md flex flex-col gap-1">
                   <span className="font-label text-label-md text-on-vault-blue-container">
                     One-Click DeFi Wallet Deposit
                   </span>
                   <p className="font-body text-body-sm text-on-vault-blue-container">
-                    Connect Trust Wallet, MetaMask, or Coinbase Wallet. Clicking deposit sends directly to the company treasury without copying any wallet address, and credits your dashboard immediately.
+                    Connect Trust Wallet, MetaMask, or Coinbase Wallet to transfer directly into your vault without copying any address.
                   </p>
                 </div>
 
@@ -365,7 +455,7 @@ export const WalletDrawer: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void disconnectExternalWallet()}
-                        className="font-label text-label-sm text-alert-red hover:underline"
+                        className="min-h-[44px] px-2 font-label text-label-sm text-alert-red hover:underline"
                       >
                         Disconnect
                       </button>
@@ -391,7 +481,7 @@ export const WalletDrawer: React.FC = () => {
                         id="wallet-chain-select"
                         value={connectedWalletSession.chainIdHex}
                         onChange={(e) => void switchConnectedChain(e.target.value)}
-                        className="w-full rounded border border-border bg-surface text-on-surface font-body text-body-sm px-2.5 py-2"
+                        className="w-full min-h-[44px] rounded border border-border bg-surface text-on-surface font-body text-body-sm px-2.5 py-2"
                       >
                         {Object.values(SUPPORTED_CHAINS).map((c) => (
                           <option key={c.chainIdHex} value={c.chainIdHex}>
@@ -401,7 +491,7 @@ export const WalletDrawer: React.FC = () => {
                       </select>
                     </div>
 
-                    {/* One-Click Send Form */}
+                    {/* One-Click Deposit Form */}
                     <form onSubmit={handleConnectDepositSubmit} className="flex flex-col gap-gutter-sm pt-2 border-t border-border">
                       <div className="flex items-center justify-between">
                         <label htmlFor="connect-native-amount" className="font-label text-label-md text-on-surface">
@@ -421,17 +511,17 @@ export const WalletDrawer: React.FC = () => {
                           setNativeAmount(e.target.value);
                           setConnectError('');
                         }}
-                        className="w-full rounded border border-border bg-surface text-on-surface font-mono text-mono-md px-3 py-2 tabular-nums focus:border-vault-blue focus:outline-none"
+                        className="w-full min-h-[44px] rounded border border-border bg-surface text-on-surface font-mono text-mono-md px-3 py-2 tabular-nums focus:border-vault-blue focus:outline-none"
                       />
                       {connectError && <span className="font-body text-body-sm text-alert-red">{connectError}</span>}
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full py-2.5 px-4 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
+                        className="w-full min-h-[46px] py-2.5 px-4 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-60"
                       >
                         {submitting
                           ? 'Awaiting wallet confirmation...'
-                          : `Send ${parsedNative || 0} ${connectedWalletSession.nativeSymbol} to Platform`}
+                          : `Deposit ${parsedNative || 0} ${connectedWalletSession.nativeSymbol} to Platform`}
                       </button>
                     </form>
                   </div>
@@ -451,7 +541,7 @@ export const WalletDrawer: React.FC = () => {
                             key={w.id}
                             type="button"
                             onClick={() => void connectExternalWallet(w)}
-                            className="w-full px-4 py-3 rounded bg-canvas border border-border hover:border-vault-blue flex items-center justify-between gap-gutter-sm text-left"
+                            className="w-full min-h-[48px] px-4 py-3 rounded bg-canvas border border-border hover:border-vault-blue flex items-center justify-between gap-gutter-sm text-left"
                           >
                             <span className="font-title text-title-md text-on-surface">{w.name}</span>
                             <span className="font-label text-label-md text-vault-blue">Connect →</span>
@@ -464,12 +554,12 @@ export const WalletDrawer: React.FC = () => {
                           Connect Trust Wallet or MetaMask
                         </span>
                         <p className="font-body text-body-sm text-on-surface-muted">
-                          No browser wallet extension was detected in this browser window. Install Trust Wallet / MetaMask extension or open directly on mobile:
+                          No browser wallet extension was detected in this tab. Open with your mobile wallet app or deposit via your personal address:
                         </p>
                         <button
                           type="button"
                           onClick={() => void connectExternalWallet()}
-                          className="w-full py-2.5 px-4 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
+                          className="w-full min-h-[46px] py-2.5 px-4 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90"
                         >
                           Scan for Browser Wallet
                         </button>
@@ -478,17 +568,17 @@ export const WalletDrawer: React.FC = () => {
                             href={deepLinks.trustWallet}
                             target="_blank"
                             rel="noreferrer"
-                            className="py-2 px-3 rounded bg-surface border border-border text-center font-label text-label-md text-vault-blue hover:bg-surface-subtle"
+                            className="min-h-[44px] py-2 px-3 rounded bg-surface border border-border flex items-center justify-center font-label text-label-md text-vault-blue hover:bg-surface-subtle"
                           >
-                            Trust Wallet App ↗
+                            Trust Wallet ↗
                           </a>
                           <a
                             href={deepLinks.metaMask}
                             target="_blank"
                             rel="noreferrer"
-                            className="py-2 px-3 rounded bg-surface border border-border text-center font-label text-label-md text-vault-blue hover:bg-surface-subtle"
+                            className="min-h-[44px] py-2 px-3 rounded bg-surface border border-border flex items-center justify-center font-label text-label-md text-vault-blue hover:bg-surface-subtle"
                           >
-                            MetaMask App ↗
+                            MetaMask ↗
                           </a>
                         </div>
                       </div>
@@ -496,10 +586,242 @@ export const WalletDrawer: React.FC = () => {
                   </div>
                 )}
               </div>
+            ) : (
+              /* SEND CRYPTO TAB: 1. Select Crypto Initially -> 2. Paste/QR Recipient Address -> 3. Amount of Coin */
+              <form onSubmit={handleSendSubmit} className="flex flex-col gap-gutter-md">
+                <div className="bg-canvas border border-border rounded-md p-3 flex items-start gap-2.5">
+                  <span className="material-symbols-outlined text-title-md text-vault-blue shrink-0" aria-hidden="true">
+                    send
+                  </span>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-label text-label-md text-on-surface">
+                      Send Funds to Any External Wallet
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-muted">
+                      1. Pick the coin first · 2. Paste or scan recipient QR · 3. Enter coin amount to send.
+                    </span>
+                  </div>
+                </div>
+
+                {/* Step 1: Select Crypto Initially */}
+                <div className="flex flex-col gap-2">
+                  <span className="font-label text-label-md text-on-surface">
+                    1. Select Cryptocurrency First
+                  </span>
+                  <div className="grid grid-cols-3 gap-gutter-sm">
+                    {vaults.map((v) => {
+                      const active = sendSymbol === v.symbol;
+                      const availCoins = liquidBalance / v.tokenPriceUsd;
+                      return (
+                        <button
+                          key={v.symbol}
+                          type="button"
+                          onClick={() => {
+                            setSendSymbol(v.symbol);
+                            setSendError('');
+                          }}
+                          className={`min-h-[60px] p-2.5 rounded-md border text-left flex flex-col justify-between transition-colors ${
+                            active
+                              ? 'bg-emerald-container border-emerald text-on-emerald-container'
+                              : 'bg-canvas border-border text-on-surface hover:bg-surface-subtle'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-title text-title-md">{v.symbol}</span>
+                            {active && (
+                              <span className="material-symbols-outlined text-body-md text-emerald-ink" aria-hidden="true">
+                                check_circle
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-mono-sm opacity-80 tabular-nums">
+                            {availCoins.toFixed(v.symbol === 'USDC' ? 2 : 3)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Step 2: Paste or Scan QR Recipient Address */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="send-recipient-address" className="font-label text-label-md text-on-surface">
+                      2. Recipient {sendSymbol} Address
+                    </label>
+                    <span className="font-body text-body-sm text-on-surface-muted">
+                      Paste or scan QR
+                    </span>
+                  </div>
+
+                  <input
+                    id="send-recipient-address"
+                    type="text"
+                    value={recipientAddress}
+                    onChange={(e) => {
+                      setRecipientAddress(e.target.value);
+                      setSendError('');
+                    }}
+                    placeholder={
+                      sendSymbol === 'SOL'
+                        ? 'Paste Solana address or 0x wallet...'
+                        : 'Paste 0x recipient address...'
+                    }
+                    className="w-full min-h-[44px] rounded border border-border bg-surface text-on-surface font-mono text-mono-sm px-3 py-2 focus:border-vault-blue focus:outline-none"
+                  />
+
+                  <div className="grid grid-cols-2 gap-gutter-sm">
+                    <button
+                      type="button"
+                      onClick={() => void handlePasteRecipient()}
+                      className="min-h-[44px] px-3 py-2 rounded bg-surface-subtle border border-border font-label text-label-md text-on-surface hover:bg-surface inline-flex items-center justify-center gap-1.5"
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        content_paste
+                      </span>
+                      <span>Paste Address</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScannerOpen((prev) => !prev)}
+                      className={`min-h-[44px] px-3 py-2 rounded border font-label text-label-md inline-flex items-center justify-center gap-1.5 ${
+                        scannerOpen
+                          ? 'bg-vault-blue text-on-vault-blue border-vault-blue'
+                          : 'bg-vault-blue-container text-on-vault-blue-container border-border hover:opacity-90'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                        qr_code_scanner
+                      </span>
+                      <span>{scannerOpen ? 'Hide Scanner' : 'Scan QR Code'}</span>
+                    </button>
+                  </div>
+
+                  {scannerOpen && (
+                    <QrScannerBox
+                      onDetected={(scannedAddr) => {
+                        setRecipientAddress(scannedAddr);
+                        setScannerOpen(false);
+                        setSendError('');
+                        showToast('QR code scanned', formatShortAddress(scannedAddr), 'blue');
+                      }}
+                      onClose={() => setScannerOpen(false)}
+                    />
+                  )}
+                </div>
+
+                {/* Step 3: Amount of Coin to Send */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="send-coin-amount" className="font-label text-label-md text-on-surface">
+                      3. Amount of {sendSymbol} to Send
+                    </label>
+                    <span className="font-mono text-mono-sm text-emerald-ink tabular-nums">
+                      ≈ ${sendUsdEquivalent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+
+                  <div className="relative flex items-center">
+                    <input
+                      id="send-coin-amount"
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={sendCoinAmount}
+                      onChange={(e) => {
+                        setSendCoinAmount(e.target.value);
+                        setSendError('');
+                      }}
+                      placeholder={`0.00 ${sendSymbol}`}
+                      className="w-full min-h-[46px] rounded border border-border bg-surface text-on-surface font-mono text-mono-md pl-3 pr-16 py-2 tabular-nums focus:border-vault-blue focus:outline-none"
+                    />
+                    <span className="absolute right-3 font-label text-label-md text-on-surface-muted pointer-events-none">
+                      {sendSymbol}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { label: '25%', pct: 0.25 },
+                      { label: '50%', pct: 0.5 },
+                      { label: '75%', pct: 0.75 },
+                      { label: 'Max', pct: 1 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        disabled={maxSendCoins <= 0}
+                        onClick={() => {
+                          const calc = maxSendCoins * preset.pct;
+                          setSendCoinAmount(
+                            calc.toFixed(sendSymbol === 'USDC' ? 2 : 4).replace(/\.?0+$/, '') || '0'
+                          );
+                          setSendError('');
+                        }}
+                        className="min-h-[44px] py-1.5 px-2 rounded bg-surface-subtle border border-border font-mono text-mono-sm text-on-surface hover:bg-surface disabled:opacity-40"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <span className="font-body text-body-sm text-on-surface-muted">
+                    Available to send:{' '}
+                    <span className="font-mono text-on-surface">
+                      {maxSendCoins.toFixed(sendSymbol === 'USDC' ? 2 : 4)} {sendSymbol}
+                    </span>{' '}
+                    (${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                  </span>
+                </div>
+
+                {liquidBalance <= 0 && totalStakedUsd > 0 && (
+                  <div className="bg-amber-container border border-border rounded-md p-3 flex flex-col gap-2">
+                    <span className="font-label text-label-sm text-on-amber-container">
+                      Your funds are currently staked (${totalStakedUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })})
+                    </span>
+                    <span className="font-body text-body-sm text-on-amber-container">
+                      Unstake your coins into your liquid wallet first, then send them here anytime.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeWalletDrawer();
+                        navigate('stake');
+                      }}
+                      className="min-h-[44px] px-3 py-1.5 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle self-start"
+                    >
+                      Go to Stake &amp; Earn →
+                    </button>
+                  </div>
+                )}
+
+                {sendError && (
+                  <span className="font-body text-body-sm text-alert-red bg-alert-red-container/20 border border-alert-red/30 rounded px-3 py-2">
+                    {sendError}
+                  </span>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting || liquidBalance <= 0}
+                  className="w-full min-h-[48px] py-3 px-4 rounded bg-emerald text-on-emerald font-label text-label-lg hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                    send
+                  </span>
+                  <span>
+                    {submitting
+                      ? 'Signing 2-of-3 MPC Transfer...'
+                      : Number.isFinite(parsedCoinAmount) && parsedCoinAmount > 0
+                        ? `Send ${parsedCoinAmount} ${sendSymbol}`
+                        : `Send ${sendSymbol}`}
+                  </span>
+                </button>
+              </form>
             )}
 
             {/* Recent Treasury-Routed Deposits */}
-            {treasuryDeposits.length > 0 && (
+            {treasuryDeposits.length > 0 && walletDrawerTab !== 'send' && (
               <div className="border-t border-border pt-gutter-md flex flex-col gap-gutter-sm">
                 <span className="font-label text-label-md text-on-surface-muted">
                   Recent Treasury Deposits ({treasuryDeposits.length})
@@ -529,14 +851,14 @@ export const WalletDrawer: React.FC = () => {
           </div>
         </div>
 
-        <footer className="px-gutter-lg py-gutter-md border-t border-border bg-canvas flex items-center justify-between gap-gutter-sm">
-          <span className="font-body text-body-sm text-on-surface-muted">
-            Company treasury: {formatShortAddress(companyTreasuryAddress)}
+        <footer className="px-4 sm:px-gutter-lg py-gutter-md border-t border-border bg-canvas flex items-center justify-between gap-gutter-sm">
+          <span className="font-body text-body-sm text-on-surface-muted truncate">
+            Treasury: {formatShortAddress(companyTreasuryAddress)}
           </span>
           <button
             type="button"
             onClick={closeWalletDrawer}
-            className="px-3.5 py-1.5 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
+            className="min-h-[44px] px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle shrink-0"
           >
             Done
           </button>
