@@ -1,10 +1,14 @@
 import React from 'react';
-import { CRYPTO_CATALOG, useVault } from '../context/VaultContext';
+import { useVault } from '../context/VaultContext';
+import { formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { formatShortAddress } from '../utils/wallet';
 import { AppShell } from './AppShell';
 
 export const WalletAssetsView: React.FC = () => {
   const {
+    cryptoCatalog,
+    pricesReady,
+    refreshLivePrices,
     walletAddress,
     liquidBalance,
     totalStakedUsd,
@@ -12,6 +16,7 @@ export const WalletAssetsView: React.FC = () => {
     assetAllocations,
     treasuryDeposits,
     openWalletDrawer,
+    openProfileSection,
     navigate,
     showToast,
   } = useVault();
@@ -39,9 +44,7 @@ export const WalletAssetsView: React.FC = () => {
               ${totalPortfolioUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <div className="flex flex-wrap items-center gap-3 font-body text-body-sm text-on-surface-muted pt-1">
-              <span>Liquid: ${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              <span>·</span>
-              <span>Staked: ${totalStakedUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span>Available: ${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               <span>·</span>
               <button
                 type="button"
@@ -84,19 +87,28 @@ export const WalletAssetsView: React.FC = () => {
 
         {/* Multi-Asset Balances */}
         <section className="bg-surface border border-border rounded-md overflow-hidden">
-          <header className="px-4 sm:px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between">
+          <header className="px-4 sm:px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between gap-2">
             <div>
               <h2 className="font-title text-title-lg text-on-surface">Asset Balances</h2>
               <p className="font-body text-body-sm text-on-surface-muted">
-                Quantum-secured liquid tokens available to send, swap, or stake
+                Quantum-secured liquid tokens with real-time market pricing
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => void refreshLivePrices()}
+              className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-emerald-ink hover:underline shrink-0"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald animate-pulse" aria-hidden="true" />
+              <span>{pricesReady ? 'Live' : 'Syncing...'}</span>
+            </button>
           </header>
 
           <div className="divide-y divide-border">
-            {CRYPTO_CATALOG.map((asset) => {
+            {cryptoCatalog.map((asset) => {
               const usdVal = assetAllocations[asset.symbol] ?? 0;
-              const coinQty = usdVal / asset.priceUsd;
+              const coinQty = asset.priceUsd > 0 ? usdVal / asset.priceUsd : 0;
+              const changePositive = asset.change24hPct === null || asset.change24hPct >= 0;
               return (
                 <div
                   key={asset.symbol}
@@ -111,7 +123,10 @@ export const WalletAssetsView: React.FC = () => {
                     <div className="flex flex-col min-w-0">
                       <span className="font-title text-title-md text-on-surface">{asset.name}</span>
                       <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                        ${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {asset.change24h}
+                        {formatCoinUsdPrice(asset.priceUsd)} ·{' '}
+                        <span className={changePositive ? 'text-emerald-ink' : 'text-alert-red'}>
+                          {asset.change24h}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -145,10 +160,10 @@ export const WalletAssetsView: React.FC = () => {
             <h2 className="font-title text-title-lg text-on-surface">Recent Deposits</h2>
             <button
               type="button"
-              onClick={() => navigate('audits')}
+              onClick={() => openProfileSection('activity')}
               className="font-label text-label-md text-vault-blue hover:underline"
             >
-              Full Activity Log →
+              View in Profile →
             </button>
           </header>
 

@@ -149,6 +149,11 @@
   vertical-align: middle;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

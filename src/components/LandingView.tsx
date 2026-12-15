@@ -103,6 +103,7 @@ export const LandingView: React.FC = () => {
     isAdmin,
     shortWalletAddress,
     navigate,
+    openProfileSection,
     enterPreviewMode,
     openAuthGate,
     setPendingSimulatorPlan,
@@ -117,7 +118,6 @@ export const LandingView: React.FC = () => {
   const [tier, setTier] = useState<'standard' | 'inheritance'>('standard');
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
   const [showWhitepaper, setShowWhitepaper] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [leadEmail, setLeadEmail] = useState('');
   const [leadError, setLeadError] = useState('');
 
@@ -144,7 +144,6 @@ export const LandingView: React.FC = () => {
   }, [showWhitepaper]);
 
   const scrollTo = (id: string) => {
-    setMobileMenuOpen(false);
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
   };
@@ -155,7 +154,11 @@ export const LandingView: React.FC = () => {
       amount,
       tier,
     });
-    navigate('stake');
+    if (user) {
+      navigate('dashboard');
+    } else {
+      enterPreviewMode('dashboard');
+    }
   };
 
   const handleLeadEmailSubmit = (e: React.FormEvent) => {
@@ -237,43 +240,8 @@ export const LandingView: React.FC = () => {
             >
               <span>{user ? 'Access Wallet' : 'Preview Home Wallet'}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded border border-border bg-surface text-on-surface hover:bg-surface-subtle"
-            >
-              <span className="material-symbols-outlined">{mobileMenuOpen ? 'close' : 'menu'}</span>
-            </button>
           </div>
         </div>
-
-        {/* Mobile Dropdown Navigation */}
-        {mobileMenuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="lg:hidden border-t border-border bg-surface px-4 py-3 flex flex-col gap-1"
-          >
-            {[
-              { id: 'platforms', label: 'Platforms' },
-              { id: 'features', label: 'Features' },
-              { id: 'integrations', label: 'Integrations' },
-              { id: 'reviews', label: 'Reviews' },
-              { id: 'security', label: 'Security' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollTo(item.id)}
-                className="w-full min-h-[44px] px-3 py-2 rounded text-left font-label text-label-lg text-on-surface hover:bg-surface-subtle"
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        )}
       </header>
 
       <main className="flex-1">
@@ -759,10 +727,10 @@ export const LandingView: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => navigate('stake')}
+                      onClick={() => (user ? navigate('dashboard') : enterPreviewMode('dashboard'))}
                       className="font-label text-label-lg text-vault-blue hover:underline whitespace-nowrap"
                     >
-                      Open Staking Desk
+                      Open Wallet
                     </button>
                   </div>
                 </div>
@@ -797,10 +765,10 @@ export const LandingView: React.FC = () => {
                     </span>
                     <button
                       type="button"
-                      onClick={() => navigate('key-shards')}
+                      onClick={() => openProfileSection('seed')}
                       className="font-label text-label-lg text-emerald-ink hover:underline whitespace-nowrap"
                     >
-                      Explore shard shield
+                      Open Security Profile
                     </button>
                   </div>
                 </div>
@@ -1030,7 +998,7 @@ export const LandingView: React.FC = () => {
                         <div>
                           <button
                             type="button"
-                            onClick={() => navigate('key-shards')}
+                            onClick={() => (user ? navigate('dashboard') : enterPreviewMode('dashboard'))}
                             className="min-h-[44px] px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90"
                           >
                             Explore Integrations
@@ -1230,7 +1198,7 @@ export const LandingView: React.FC = () => {
       </main>
 
       {/* Structured Webthreeledgerbackup Footer */}
-      <footer className="bg-surface border-t border-border">
+      <footer className="bg-surface border-t border-border pb-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin py-gutter-xl grid grid-cols-1 md:grid-cols-12 gap-gutter-lg">
           <div className="md:col-span-6 flex flex-col gap-gutter-sm">
             <div className="inline-flex items-center gap-gutter-sm">
@@ -1288,7 +1256,7 @@ export const LandingView: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => navigate('audits')}
+              onClick={() => openProfileSection('activity')}
               className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
             >
               Security &amp; Audits
@@ -1312,6 +1280,36 @@ export const LandingView: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Constant Bottom Taskbar (Stationary across all pages & screen sizes: HOME, Wallet, SWAP, Qfs Card, Profile) */}
+      <nav
+        aria-label="Primary quick navigation"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-border min-h-16 px-2 sm:px-4 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-2px_10px_rgba(15,23,42,0.08)]"
+      >
+        <div className="max-w-2xl mx-auto w-full grid grid-cols-5 items-center">
+          {(
+            [
+              { id: 'dashboard', label: 'HOME', icon: 'home' },
+              { id: 'wallet', label: 'Wallet', icon: 'account_balance_wallet' },
+              { id: 'swap', label: 'SWAP', icon: 'swap_horiz' },
+              { id: 'qfs-card', label: 'Qfs Card', icon: 'credit_card' },
+              { id: 'profile', label: 'Profile', icon: 'person' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => (user ? navigate(item.id) : enterPreviewMode(item.id))}
+              className="min-h-[50px] flex flex-col items-center justify-center gap-0.5 text-on-surface-muted hover:text-vault-blue transition-colors"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="font-label text-label-sm whitespace-nowrap">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
 
       {/* Quantum Security Architecture Modal */}
       {showWhitepaper && (

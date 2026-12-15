@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { CRYPTO_CATALOG, useVault } from '../context/VaultContext';
+import { useVault } from '../context/VaultContext';
+import { formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { formatShortAddress } from '../utils/wallet';
 import { AppShell } from './AppShell';
 
 export const DashboardView: React.FC = () => {
   const {
     vaults,
+    cryptoCatalog,
+    pricesReady,
+    pricesUpdatedAt,
+    refreshLivePrices,
     dataLoading,
     vaultReady,
     liquidBalance,
@@ -20,6 +25,7 @@ export const DashboardView: React.FC = () => {
     clearPendingSimulatorPlan,
     openWalletDrawer,
     openFeatureModal,
+    openProfileSection,
     navigate,
   } = useVault();
 
@@ -35,8 +41,8 @@ export const DashboardView: React.FC = () => {
   }, [vaultReady, pendingSimulatorPlan, clearPendingSimulatorPlan]);
 
   const totalPortfolioUsd = liquidBalance + totalStakedUsd + accruedYield;
-  const btcPrice = CRYPTO_CATALOG[0].priceUsd;
-  const approxBtc = totalPortfolioUsd / btcPrice;
+  const btcPrice = cryptoCatalog.find((c) => c.symbol === 'BTC')?.priceUsd ?? 0;
+  const approxBtc = btcPrice > 0 ? totalPortfolioUsd / btcPrice : 0;
   const stakedWeightPct =
     totalPortfolioUsd > 0 ? Math.round((totalStakedUsd / totalPortfolioUsd) * 100) : 0;
 
@@ -66,7 +72,7 @@ export const DashboardView: React.FC = () => {
       label: 'Backup',
       icon: 'vpn_key',
       variant: 'default',
-      onClick: () => navigate('key-shards'),
+      onClick: () => navigate('defi-wallets'),
     },
     {
       id: 'buy',
@@ -76,11 +82,11 @@ export const DashboardView: React.FC = () => {
       onClick: () => openFeatureModal('buy-crypto'),
     },
     {
-      id: 'staking',
-      label: 'Staking',
-      icon: 'hub',
+      id: 'swap',
+      label: 'Swap',
+      icon: 'swap_horiz',
       variant: 'default',
-      onClick: () => navigate('stake'),
+      onClick: () => navigate('swap'),
     },
     {
       id: 'referrals',
@@ -129,10 +135,10 @@ export const DashboardView: React.FC = () => {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => navigate('stake')}
+                    onClick={() => openWalletDrawer('generated')}
                     className="font-label text-label-md underline"
                   >
-                    Open Stake &amp; Earn
+                    Open Deposit Address
                   </button>
                   <button
                     type="button"
@@ -159,33 +165,24 @@ export const DashboardView: React.FC = () => {
                   ${totalPortfolioUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                  ≈ {approxBtc.toFixed(8)} BTC ({stakedWeightPct}% staked)
+                  {btcPrice > 0
+                    ? `≈ ${approxBtc.toFixed(8)} BTC (${stakedWeightPct}% reserved)`
+                    : 'Live BTC price syncing...'}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-body-sm text-on-surface-muted pt-1">
                 <span>
-                  Liquid:{' '}
+                  Available Balance:{' '}
                   <strong className="font-mono text-on-surface tabular-nums">
                     ${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </strong>
                 </span>
                 <span>·</span>
                 <span>
-                  Staked:{' '}
-                  <strong className="font-mono text-on-surface tabular-nums">
-                    ${totalStakedUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </strong>
-                </span>
-                <span>·</span>
-                <span>
-                  Yield:{' '}
+                  Network Security:{' '}
                   <strong className="font-mono text-emerald-ink tabular-nums">
-                    +$
-                    {accruedYield.toLocaleString('en-US', {
-                      minimumFractionDigits: accruedYield > 0 && accruedYield < 1 ? 4 : 2,
-                      maximumFractionDigits: accruedYield > 0 && accruedYield < 1 ? 4 : 2,
-                    })}
+                    Post-Quantum Active
                   </strong>
                 </span>
               </div>
@@ -283,26 +280,38 @@ export const DashboardView: React.FC = () => {
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => navigate('swap')}
-                  className="font-label text-label-md text-vault-blue hover:underline whitespace-nowrap"
-                >
-                  Swap Coins →
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void refreshLivePrices()}
+                    title={pricesUpdatedAt ? `Updated ${new Date(pricesUpdatedAt).toLocaleTimeString()}` : 'Refresh live market prices'}
+                    className="inline-flex items-center gap-1 font-mono text-mono-sm text-emerald-ink hover:underline whitespace-nowrap"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald animate-pulse" aria-hidden="true" />
+                    <span>{pricesReady ? 'Live Market' : 'Syncing...'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('swap')}
+                    className="font-label text-label-md text-vault-blue hover:underline whitespace-nowrap"
+                  >
+                    Swap Coins →
+                  </button>
+                </div>
               </div>
 
               {assetTab === 'crypto' ? (
                 <div className="flex flex-col gap-2.5">
-                  {CRYPTO_CATALOG.map((asset) => {
+                  {cryptoCatalog.map((asset) => {
                     const liquidUsd = assetAllocations[asset.symbol] ?? 0;
                     const stakedPool = asset.stakeableSymbol
                       ? vaults.find((v) => v.symbol === asset.stakeableSymbol)
                       : undefined;
                     const stakedUsd = stakedPool?.usdBalance ?? 0;
                     const totalUsd = liquidUsd + stakedUsd;
-                    const totalCoins = totalUsd / asset.priceUsd;
-                    const livePrice = stakedPool?.tokenPriceUsd ?? asset.priceUsd;
+                    const livePrice = asset.priceUsd > 0 ? asset.priceUsd : stakedPool?.tokenPriceUsd ?? 0;
+                    const totalCoins = livePrice > 0 ? totalUsd / livePrice : 0;
+                    const changePositive = asset.change24hPct === null || asset.change24hPct >= 0;
 
                     return (
                       <article
@@ -311,13 +320,7 @@ export const DashboardView: React.FC = () => {
                       >
                         <button
                           type="button"
-                          onClick={() => {
-                            if (asset.stakeableSymbol) {
-                              navigate('stake');
-                            } else {
-                              openWalletDrawer('generated');
-                            }
-                          }}
+                          onClick={() => openWalletDrawer('generated')}
                           className="flex items-center gap-3 min-w-0 text-left flex-1"
                         >
                           <span
@@ -336,14 +339,15 @@ export const DashboardView: React.FC = () => {
                             </div>
                             <div className="flex flex-wrap items-center gap-x-2 text-body-sm text-on-surface-muted">
                               <span className="font-mono text-mono-sm tabular-nums">
-                                ${livePrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {formatCoinUsdPrice(livePrice)}
                               </span>
-                              <span className="text-emerald-ink font-mono text-mono-sm">{asset.change24h}</span>
-                              {stakedUsd > 0 && stakedPool && (
-                                <span className="text-vault-blue font-label text-label-sm">
-                                  · {stakedPool.apy.toFixed(1)}% APY Staked
-                                </span>
-                              )}
+                              <span
+                                className={`font-mono text-mono-sm ${
+                                  changePositive ? 'text-emerald-ink' : 'text-alert-red'
+                                }`}
+                              >
+                                {asset.change24h}
+                              </span>
                             </div>
                           </div>
                         </button>
@@ -426,18 +430,18 @@ export const DashboardView: React.FC = () => {
                   </span>
                   <span className="font-body text-body-sm text-on-surface-muted">
                     {securityScore === 100
-                      ? '2-of-3 MPC passkey, cloud backup, guardian, and timelock are active.'
-                      : 'Complete your Key Shards & Guardian setup or earn staking yield anytime.'}
+                      ? 'Quantum passkey, seed phrase backup, and Security PIN are active.'
+                      : 'Manage your Seed Phrase backup, Security PIN, and Activity & Audits in Profile.'}
                   </span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => navigate('key-shards')}
+                  onClick={() => openProfileSection('activity')}
                   className="min-h-[40px] px-3.5 py-1.5 rounded border border-border bg-surface-subtle font-label text-label-md text-on-surface hover:bg-canvas"
                 >
-                  Key Shards
+                  Activity &amp; Audits
                 </button>
                 <button
                   type="button"

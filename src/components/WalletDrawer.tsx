@@ -68,6 +68,7 @@ export const WalletDrawer: React.FC = () => {
     loadDemoSandboxFunds,
     resetDemoState,
     showToast,
+    livePrices,
   } = useVault();
 
   const [depositAmount, setDepositAmount] = useState<string>('2500');
@@ -107,10 +108,16 @@ export const WalletDrawer: React.FC = () => {
   if (!walletDrawerOpen) return null;
 
   const selectedSendVault = vaults.find((v) => v.symbol === sendSymbol) ?? vaults[0];
-  const maxSendCoins = selectedSendVault ? liquidBalance / selectedSendVault.tokenPriceUsd : 0;
+  const maxSendCoins =
+    selectedSendVault && selectedSendVault.tokenPriceUsd > 0
+      ? liquidBalance / selectedSendVault.tokenPriceUsd
+      : 0;
   const parsedCoinAmount = parseFloat(sendCoinAmount);
   const sendUsdEquivalent =
-    Number.isFinite(parsedCoinAmount) && parsedCoinAmount > 0 && selectedSendVault
+    Number.isFinite(parsedCoinAmount) &&
+    parsedCoinAmount > 0 &&
+    selectedSendVault &&
+    selectedSendVault.tokenPriceUsd > 0
       ? parsedCoinAmount * selectedSendVault.tokenPriceUsd
       : 0;
 
@@ -216,8 +223,13 @@ export const WalletDrawer: React.FC = () => {
   const chainMeta = connectedWalletSession
     ? getChainMeta(connectedWalletSession.chainIdHex)
     : null;
+  const liveChainRate = chainMeta
+    ? chainMeta.nativeSymbol === 'BNB'
+      ? livePrices?.BNB?.usd ?? chainMeta.approxUsdRate
+      : livePrices?.ETH?.usd ?? chainMeta.approxUsdRate
+    : 0;
   const parsedNative = parseFloat(nativeAmount) || 0;
-  const estimatedUsdCredit = chainMeta ? parsedNative * chainMeta.approxUsdRate : 0;
+  const estimatedUsdCredit = chainMeta ? parsedNative * liveChainRate : 0;
 
   return (
     <div
@@ -611,7 +623,7 @@ export const WalletDrawer: React.FC = () => {
                   <div className="grid grid-cols-3 gap-gutter-sm">
                     {vaults.map((v) => {
                       const active = sendSymbol === v.symbol;
-                      const availCoins = liquidBalance / v.tokenPriceUsd;
+                      const availCoins = v.tokenPriceUsd > 0 ? liquidBalance / v.tokenPriceUsd : 0;
                       return (
                         <button
                           key={v.symbol}
@@ -635,7 +647,7 @@ export const WalletDrawer: React.FC = () => {
                             )}
                           </div>
                           <span className="font-mono text-mono-sm opacity-80 tabular-nums">
-                            {availCoins.toFixed(v.symbol === 'USDC' ? 2 : 3)}
+                            {v.tokenPriceUsd > 0 ? availCoins.toFixed(v.symbol === 'USDC' ? 2 : 3) : '--'}
                           </span>
                         </button>
                       );
@@ -774,23 +786,20 @@ export const WalletDrawer: React.FC = () => {
                   </span>
                 </div>
 
-                {liquidBalance <= 0 && totalStakedUsd > 0 && (
+                {liquidBalance <= 0 && (
                   <div className="bg-amber-container border border-border rounded-md p-3 flex flex-col gap-2">
                     <span className="font-label text-label-sm text-on-amber-container">
-                      Your funds are currently staked (${totalStakedUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })})
+                      No available funds to send yet
                     </span>
                     <span className="font-body text-body-sm text-on-amber-container">
-                      Unstake your coins into your liquid wallet first, then send them here anytime.
+                      Deposit funds into your personal wallet first, then send them to any address anytime.
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        closeWalletDrawer();
-                        navigate('stake');
-                      }}
+                      onClick={() => setWalletDrawerTab('generated')}
                       className="min-h-[44px] px-3 py-1.5 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle self-start"
                     >
-                      Go to Stake &amp; Earn →
+                      Go to Deposit →
                     </button>
                   </div>
                 )}

@@ -90,7 +90,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
     { step: 4 as const, label: '4. Bind New Device & Unlock Funds', done: false },
   ];
 
-  const guardianLabel = guardianEmail.trim() || 'Simulated Guardian (configure in Key Shards)';
+  const guardianLabel = guardianEmail.trim() || 'Recovery Backup (configure in Profile)';
 
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-on-surface">
@@ -112,13 +112,13 @@ export const RecoveryWalkthroughView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => navigate('key-shards')}
+          onClick={() => navigate('profile')}
           className="inline-flex items-center gap-gutter-xs px-3 sm:px-3.5 py-2 min-h-[44px] rounded bg-surface text-on-surface border border-border font-label text-label-md transition-colors duration-state-change hover:bg-surface-subtle shrink-0"
         >
           <span className="material-symbols-outlined text-body-md" aria-hidden="true">
             arrow_back
           </span>
-          <span className="hidden sm:inline">Back to recovery settings</span>
+          <span className="hidden sm:inline">Back to profile settings</span>
           <span className="sm:hidden">Back</span>
         </button>
       </header>

@@ -55,6 +55,12 @@ import {
   sendNativeTreasuryDeposit,
   switchEvmChain,
 } from '../utils/web3Wallet';
+import {
+  fetchLiveCryptoPrices,
+  formatChange24h,
+  LiveAssetQuote,
+  TrackedPriceSymbol,
+} from '../utils/cryptoPrices';
 
 export type AppScreen =
   | 'landing'
@@ -64,12 +70,11 @@ export type AppScreen =
   | 'swap'
   | 'qfs-card'
   | 'profile'
-  | 'stake'
-  | 'key-shards'
-  | 'timelock'
-  | 'audits'
+  | 'defi-wallets'
   | 'recovery-walkthrough'
   | 'admin-secops';
+
+export type ProfileSectionTarget = 'account' | 'pin' | 'password' | 'seed' | 'activity';
 
 export type AssetSymbol = 'ETH' | 'SOL' | 'USDC';
 export type CryptoAssetSymbol = 'BTC' | 'ETH' | 'SOL' | 'USDC' | 'XRP' | 'XLM';
@@ -83,6 +88,7 @@ export interface CryptoCatalogItem {
   name: string;
   priceUsd: number;
   change24h: string;
+  change24hPct: number | null;
   badgeText: string;
   badgeClass: string;
   networkLabel: string;
@@ -93,8 +99,9 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
   {
     symbol: 'BTC',
     name: 'Bitcoin',
-    priceUsd: 88302.0,
-    change24h: '+2.4%',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
     badgeText: 'BTC',
     badgeClass: 'bg-amber-container text-on-amber-container',
     networkLabel: 'Bitcoin / Wrapped BTC',
@@ -102,8 +109,9 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
   {
     symbol: 'ETH',
     name: 'Ethereum',
-    priceUsd: 3006.14,
-    change24h: '+1.9%',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
     badgeText: 'ETH',
     badgeClass: 'bg-vault-blue-container text-on-vault-blue-container',
     networkLabel: 'Ethereum Mainnet',
@@ -112,8 +120,9 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
   {
     symbol: 'SOL',
     name: 'Solana',
-    priceUsd: 170.09,
-    change24h: '+3.1%',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
     badgeText: 'SOL',
     badgeClass: 'bg-emerald-container text-on-emerald-container',
     networkLabel: 'Solana / Bridge',
@@ -123,7 +132,8 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     symbol: 'USDC',
     name: 'USD Coin',
     priceUsd: 1.0,
-    change24h: '0.0%',
+    change24h: '0.00%',
+    change24hPct: 0,
     badgeText: 'USD',
     badgeClass: 'bg-surface-subtle text-on-surface border border-border',
     networkLabel: 'ERC-20 / Base',
@@ -132,8 +142,9 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
   {
     symbol: 'XRP',
     name: 'XRP Ledger',
-    priceUsd: 2.42,
-    change24h: '+4.6%',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
     badgeText: 'XRP',
     badgeClass: 'bg-vault-blue-container text-on-vault-blue-container',
     networkLabel: 'XRPL Quantum Bridge',
@@ -141,8 +152,9 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
   {
     symbol: 'XLM',
     name: 'Stellar Lumens',
-    priceUsd: 0.44,
-    change24h: '+1.8%',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
     badgeText: 'XLM',
     badgeClass: 'bg-emerald-container text-on-emerald-container',
     networkLabel: 'Stellar Quantum Anchor',
@@ -493,6 +505,9 @@ function loadSavedSimulatorPlan(): SimulatorPlan | null {
 interface VaultContextValue {
   screen: AppScreen;
   navigate: (next: AppScreen) => void;
+  profileSectionRequest: ProfileSectionTarget | null;
+  openProfileSection: (section?: ProfileSectionTarget) => void;
+  clearProfileSectionRequest: () => void;
   user: User | null;
   authReady: boolean;
   authLoading: boolean;
@@ -630,12 +645,18 @@ interface VaultContextValue {
   previewDisplayName: string;
   enterPreviewMode: (targetScreen?: AppScreen) => void;
   openAuthGate: () => void;
+  cryptoCatalog: CryptoCatalogItem[];
+  livePrices: Record<TrackedPriceSymbol, LiveAssetQuote> | null;
+  pricesReady: boolean;
+  pricesUpdatedAt: string;
+  refreshLivePrices: () => Promise<void>;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
 export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [screen, setScreen] = useState<AppScreen>('dashboard');
+  const [profileSectionRequest, setProfileSectionRequest] = useState<ProfileSectionTarget | null>(null);
   const [previewMode, setPreviewMode] = useState<boolean>(true);
   const [previewDisplayName, setPreviewDisplayName] = useState<string>('Guest Account');
   const [user, setUser] = useState<User | null>(null);
@@ -703,6 +724,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [authMethod, setAuthMethod] = useState<AuthMethod | null>(null);
   const [pendingSignupEmail, setPendingSignupEmail] = useState('');
   const pendingAuthMethodRef = useRef<AuthMethod | null>(null);
+  const [livePrices, setLivePrices] = useState<Record<TrackedPriceSymbol, LiveAssetQuote> | null>(null);
+  const [pricesReady, setPricesReady] = useState(false);
+  const [pricesUpdatedAt, setPricesUpdatedAt] = useState('');
 
   if (fatalError) {
     throw fatalError;
@@ -750,6 +774,24 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPreviewMode(true);
     setScreen(targetScreen);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openProfileSection = useCallback(
+    (section?: ProfileSectionTarget) => {
+      if (section) {
+        setProfileSectionRequest(section);
+      }
+      if (!user) {
+        setPreviewMode(true);
+      }
+      setScreen('profile');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [user]
+  );
+
+  const clearProfileSectionRequest = useCallback(() => {
+    setProfileSectionRequest(null);
   }, []);
 
   const openAuthGate = useCallback(() => {
@@ -1351,6 +1393,47 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [authReady, user, vaultReady, isAdmin]);
 
+  const refreshLivePrices = useCallback(async () => {
+    const res = await fetchLiveCryptoPrices();
+    if (!res) return;
+    setLivePrices(res.quotes);
+    setPricesUpdatedAt(res.updatedAt);
+    setPricesReady(true);
+    setPools((prev) => ({
+      ETH: {
+        ...prev.ETH,
+        tokenPriceUsd: res.quotes.ETH?.usd ?? prev.ETH.tokenPriceUsd,
+      },
+      SOL: {
+        ...prev.SOL,
+        tokenPriceUsd: res.quotes.SOL?.usd ?? prev.SOL.tokenPriceUsd,
+      },
+      USDC: {
+        ...prev.USDC,
+        tokenPriceUsd: res.quotes.USDC?.usd ?? prev.USDC.tokenPriceUsd,
+      },
+    }));
+  }, []);
+
+  useEffect(() => {
+    void refreshLivePrices();
+    const intervalId = setInterval(() => {
+      void refreshLivePrices();
+    }, 30_000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshLivePrices();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [refreshLivePrices]);
+
   // Live public stakingPools subscription so admin APY changes reflect on both Landing Simulator and User Vaults
   useEffect(() => {
     const poolsQuery = query(
@@ -1499,13 +1582,29 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [authReady, user, vaultReady, isAdmin]);
 
+  const cryptoCatalog: CryptoCatalogItem[] = useMemo(
+    () =>
+      CRYPTO_CATALOG.map((item) => {
+        const quote = livePrices?.[item.symbol];
+        if (!quote) return item;
+        return {
+          ...item,
+          priceUsd: quote.usd,
+          change24hPct: quote.change24hPct,
+          change24h: formatChange24h(quote.change24hPct),
+        };
+      }),
+    [livePrices]
+  );
+
   const vaults: VaultPosition[] = useMemo(
     () =>
       (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).map((sym) => ({
         ...pools[sym],
+        tokenPriceUsd: livePrices?.[sym]?.usd ?? (pricesReady ? pools[sym].tokenPriceUsd : 0),
         ...positions[sym],
       })),
-    [pools, positions]
+    [pools, positions, livePrices, pricesReady]
   );
 
   const totalStakedUsd = useMemo(
@@ -2151,7 +2250,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           nativeAmount,
         });
         const meta = getChainMeta(connectedWalletSession.chainIdHex);
-        const usdCredit = Number((nativeAmount * meta.approxUsdRate).toFixed(2));
+        const liveRate =
+          meta.nativeSymbol === 'BNB'
+            ? livePrices?.BNB?.usd ?? meta.approxUsdRate
+            : livePrices?.ETH?.usd ?? meta.approxUsdRate;
+        const usdCredit = Number((nativeAmount * liveRate).toFixed(2));
         return await fundWallet(usdCredit, `${connectedWalletSession.walletLabel} (${nativeAmount} ${meta.nativeSymbol})`, {
           channel: 'connected-wallet',
           sourceAddress: connectedWalletSession.address,
@@ -2165,7 +2268,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, error: message };
       }
     },
-    [user, connectedWalletSession, companyTreasuryAddress, fundWallet, showToast]
+    [user, connectedWalletSession, companyTreasuryAddress, livePrices, fundWallet, showToast]
   );
 
   const markSeedBackupProtected = useCallback(
@@ -2657,8 +2760,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, error };
       }
 
-      const meta = pools[symbol];
-      const usdAmount = Number((coinAmount * meta.tokenPriceUsd).toFixed(2));
+      const liveTokenUsd = livePrices?.[symbol]?.usd ?? pools[symbol].tokenPriceUsd;
+      if (!Number.isFinite(liveTokenUsd) || liveTokenUsd <= 0) {
+        const error = `Syncing live ${symbol} market price—please try again in a moment.`;
+        showToast('Market price syncing', error, 'amber');
+        return { ok: false, error };
+      }
+      const usdAmount = Number((coinAmount * liveTokenUsd).toFixed(2));
       if (usdAmount <= 0) {
         const error = `Amount too small to send.`;
         showToast('Invalid amount', error, 'amber');
@@ -2666,7 +2774,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       if (usdAmount > liquidBalance) {
-        const maxCoins = liquidBalance / meta.tokenPriceUsd;
+        const maxCoins = liquidBalance / liveTokenUsd;
         const error = `Exceeds available liquid balance ($${liquidBalance.toLocaleString('en-US', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
@@ -3596,6 +3704,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{
         screen,
         navigate,
+        profileSectionRequest,
+        openProfileSection,
+        clearProfileSectionRequest,
         user,
         authReady,
         authLoading,
@@ -3707,6 +3818,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         previewDisplayName,
         enterPreviewMode,
         openAuthGate,
+        cryptoCatalog,
+        livePrices,
+        pricesReady,
+        pricesUpdatedAt,
+        refreshLivePrices,
       }}
     >
       {children}

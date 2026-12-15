@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { CRYPTO_CATALOG, CryptoAssetSymbol, useVault } from '../context/VaultContext';
+import { CryptoAssetSymbol, useVault } from '../context/VaultContext';
+import { formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { formatShortAddress } from '../utils/wallet';
 
 export const FeatureModals: React.FC = () => {
   const {
+    cryptoCatalog,
     activeFeatureModal,
     closeFeatureModal,
     user,
@@ -29,9 +31,9 @@ export const FeatureModals: React.FC = () => {
   const referralCode = (user?.uid || 'WTLB').slice(0, 8).toUpperCase();
   const referralUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://webthreeledgerbackup.app'}/?ref=${referralCode}`;
 
-  const selectedBuyAsset = CRYPTO_CATALOG.find((c) => c.symbol === buyAsset) ?? CRYPTO_CATALOG[0];
+  const selectedBuyAsset = cryptoCatalog.find((c) => c.symbol === buyAsset) ?? cryptoCatalog[0];
   const parsedBuyUsd = parseFloat(buyUsd) || 0;
-  const estCoins = parsedBuyUsd > 0 ? parsedBuyUsd / selectedBuyAsset.priceUsd : 0;
+  const estCoins = parsedBuyUsd > 0 && selectedBuyAsset.priceUsd > 0 ? parsedBuyUsd / selectedBuyAsset.priceUsd : 0;
 
   const handleBuySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,9 +103,9 @@ export const FeatureModals: React.FC = () => {
                   onChange={(e) => setBuyAsset(e.target.value as CryptoAssetSymbol)}
                   className="min-h-[44px] rounded border border-border bg-surface px-3 py-2 font-label text-label-md text-on-surface"
                 >
-                  {CRYPTO_CATALOG.map((c) => (
+                  {cryptoCatalog.map((c) => (
                     <option key={c.symbol} value={c.symbol}>
-                      {c.symbol} — {c.name} (${c.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })})
+                      {c.symbol} — {c.name} ({formatCoinUsdPrice(c.priceUsd)})
                     </option>
                   ))}
                 </select>
@@ -290,7 +292,7 @@ export const FeatureModals: React.FC = () => {
               <div>
                 <h2 className="font-headline text-title-lg text-on-surface">Quantum 401(k) Retirement Vault</h2>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  Combine long-term validator staking yield with automated beneficiary inheritance protection
+                  Long-term post-quantum retirement reserve backed by your Seed Phrase and Security PIN
                 </p>
               </div>
               <button
@@ -305,15 +307,15 @@ export const FeatureModals: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="bg-canvas border border-border rounded p-3.5">
-                <span className="font-label text-label-sm text-on-surface-muted block">Staked Retirement Base</span>
+                <span className="font-label text-label-sm text-on-surface-muted block">401(k) Reserve Balance</span>
                 <span className="font-mono text-mono-lg text-on-surface tabular-nums">
-                  ${totalStakedUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  ${(liquidBalance + totalStakedUsd).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="bg-canvas border border-border rounded p-3.5">
-                <span className="font-label text-label-sm text-on-surface-muted block">Inheritance Timelock</span>
-                <span className={`font-title text-title-md ${inheritanceEnabled ? 'text-emerald-ink' : 'text-amber'}`}>
-                  {inheritanceEnabled ? `Armed (${inactivityMonths} mo)` : 'Not Armed'}
+                <span className="font-label text-label-sm text-on-surface-muted block">Quantum Custody</span>
+                <span className="font-title text-title-md text-emerald-ink">
+                  {inheritanceEnabled ? `Armed (${inactivityMonths} mo)` : 'Active Protection'}
                 </span>
               </div>
             </div>
@@ -323,21 +325,21 @@ export const FeatureModals: React.FC = () => {
                 type="button"
                 onClick={() => {
                   closeFeatureModal();
-                  navigate('stake');
+                  openWalletDrawer('generated');
                 }}
                 className="min-h-[44px] px-4 py-2 rounded border border-border bg-surface font-label text-label-md text-on-surface hover:bg-surface-subtle"
               >
-                Open Stake &amp; Earn
+                Deposit to 401(k) Reserve
               </button>
               <button
                 type="button"
                 onClick={() => {
                   closeFeatureModal();
-                  navigate('timelock');
+                  navigate('profile');
                 }}
                 className="min-h-[44px] px-5 py-2 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90"
               >
-                Configure 401(k) Inheritance
+                Manage Security in Profile
               </button>
             </footer>
           </>

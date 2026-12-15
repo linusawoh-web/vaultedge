@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { CRYPTO_CATALOG, CryptoAssetSymbol, useVault } from '../context/VaultContext';
+import { CryptoAssetSymbol, useVault } from '../context/VaultContext';
+import { formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { AppShell } from './AppShell';
 
 export const SwapView: React.FC = () => {
   const {
+    cryptoCatalog,
     assetAllocations,
     liquidBalance,
     executeSwap,
@@ -18,11 +20,11 @@ export const SwapView: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const fromMeta = CRYPTO_CATALOG.find((c) => c.symbol === fromAsset) ?? CRYPTO_CATALOG[3];
-  const toMeta = CRYPTO_CATALOG.find((c) => c.symbol === toAsset) ?? CRYPTO_CATALOG[0];
+  const fromMeta = cryptoCatalog.find((c) => c.symbol === fromAsset) ?? cryptoCatalog[3];
+  const toMeta = cryptoCatalog.find((c) => c.symbol === toAsset) ?? cryptoCatalog[0];
   const availableUsd = assetAllocations[fromAsset] ?? 0;
   const parsedUsd = parseFloat(usdAmount) || 0;
-  const estimatedReceiveCoins = parsedUsd > 0 ? parsedUsd / toMeta.priceUsd : 0;
+  const estimatedReceiveCoins = parsedUsd > 0 && toMeta.priceUsd > 0 ? parsedUsd / toMeta.priceUsd : 0;
 
   const handleFlip = () => {
     setFromAsset(toAsset);
@@ -109,7 +111,7 @@ export const SwapView: React.FC = () => {
                     }}
                     className="sm:col-span-5 min-h-[44px] rounded border border-border bg-surface px-3 py-2 font-label text-label-md text-on-surface"
                   >
-                    {CRYPTO_CATALOG.map((item) => (
+                    {cryptoCatalog.map((item) => (
                       <option key={item.symbol} value={item.symbol}>
                         {item.symbol} · {item.name} (${(assetAllocations[item.symbol] ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })})
                       </option>
@@ -133,8 +135,8 @@ export const SwapView: React.FC = () => {
                   </div>
                 </div>
                 <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                  ≈ {(parsedUsd > 0 ? parsedUsd / fromMeta.priceUsd : 0).toFixed(fromAsset === 'USDC' ? 2 : 6)} {fromAsset} @ $
-                  {fromMeta.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ≈ {(parsedUsd > 0 && fromMeta.priceUsd > 0 ? parsedUsd / fromMeta.priceUsd : 0).toFixed(fromAsset === 'USDC' ? 2 : 6)} {fromAsset} @{' '}
+                  {formatCoinUsdPrice(fromMeta.priceUsd)}
                 </span>
               </div>
 
@@ -168,15 +170,15 @@ export const SwapView: React.FC = () => {
                     }}
                     className="sm:col-span-5 min-h-[44px] rounded border border-border bg-surface px-3 py-2 font-label text-label-md text-on-surface"
                   >
-                    {CRYPTO_CATALOG.map((item) => (
+                    {cryptoCatalog.map((item) => (
                       <option key={item.symbol} value={item.symbol}>
-                        {item.symbol} · {item.name}
+                        {item.symbol} · {item.name} ({formatCoinUsdPrice(item.priceUsd)})
                       </option>
                     ))}
                   </select>
                   <div className="sm:col-span-7 min-h-[44px] rounded border border-border bg-surface px-3 py-2 flex items-center justify-between">
                     <span className="font-mono text-mono-md text-emerald-ink tabular-nums">
-                      {estimatedReceiveCoins.toFixed(toAsset === 'USDC' ? 2 : 6)} {toAsset}
+                      {toMeta.priceUsd > 0 ? `${estimatedReceiveCoins.toFixed(toAsset === 'USDC' ? 2 : 6)} ${toAsset}` : 'Syncing price...'}
                     </span>
                     <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
                       ${parsedUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

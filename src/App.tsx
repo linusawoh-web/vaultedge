@@ -7,18 +7,15 @@ import React from 'react';
 import { VaultProvider, useVault } from './context/VaultContext';
 import { LandingView } from './components/LandingView';
 import { DashboardView } from './components/DashboardView';
-import { KeyShardsView } from './components/KeyShardsView';
 import { RecoveryWalkthroughView } from './components/RecoveryWalkthroughView';
 import { AdminSecOpsView } from './components/AdminSecOpsView';
-import { ActivityAuditsView } from './components/ActivityAuditsView';
 import { AuthGateView } from './components/AuthGateView';
 import { ToastBanner } from './components/ToastBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WalletDrawer } from './components/WalletDrawer';
 import { OnboardingWizard } from './components/OnboardingWizard';
-import { StakeEarnView } from './components/StakeEarnView';
-import { InheritanceTimelockView } from './components/InheritanceTimelockView';
 import { ProfileView } from './components/ProfileView';
+import { DefiWalletsBackupView } from './components/DefiWalletsBackupView';
 import { SwapView } from './components/SwapView';
 import { QfsCardView } from './components/QfsCardView';
 import { WalletAssetsView } from './components/WalletAssetsView';
@@ -65,10 +62,7 @@ const VaultRouter: React.FC = () => {
       {screen === 'swap' && <SwapView />}
       {screen === 'qfs-card' && <QfsCardView />}
       {screen === 'profile' && <ProfileView />}
-      {screen === 'stake' && <StakeEarnView />}
-      {screen === 'key-shards' && <KeyShardsView />}
-      {screen === 'timelock' && <InheritanceTimelockView />}
-      {screen === 'audits' && <ActivityAuditsView />}
+      {screen === 'defi-wallets' && <DefiWalletsBackupView />}
       {screen === 'recovery-walkthrough' && <RecoveryWalkthroughView />}
       {screen === 'admin-secops' && <AdminSecOpsView />}
       <WalletDrawer />

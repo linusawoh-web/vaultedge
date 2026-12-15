@@ -17,12 +17,12 @@ export const AdminSecOpsView: React.FC = () => {
     updateCompanyTreasury,
     freezeRecoveryItem,
     toggleProtocolPause,
+    openProfileSection,
     navigate,
     showToast,
   } = useVault();
 
   const [activeSection, setActiveSection] = useState<string>('protocol-overview');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [seedSearch, setSeedSearch] = useState('');
   const [seedWordFilter, setSeedWordFilter] = useState<'all' | 12 | 24>('all');
   const [revealedSeedIds, setRevealedSeedIds] = useState<Record<string, boolean>>({});
@@ -71,10 +71,10 @@ export const AdminSecOpsView: React.FC = () => {
           <div className="flex items-center justify-end gap-gutter-sm pt-2">
             <button
               type="button"
-              onClick={() => navigate('audits')}
+              onClick={() => openProfileSection('activity')}
               className="px-4 py-2 rounded bg-surface border border-border font-label text-label-md text-on-surface hover:bg-surface-subtle"
             >
-              View Public Audits
+              View Activity &amp; Audits
             </button>
             <button
               type="button"
@@ -91,7 +91,6 @@ export const AdminSecOpsView: React.FC = () => {
 
   const scrollToSection = (id: string) => {
     setActiveSection(id);
-    setMobileMenuOpen(false);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -156,7 +155,7 @@ export const AdminSecOpsView: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen flex bg-operator-canvas text-operator-on-surface">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-operator-canvas text-operator-on-surface">
       {/* Left Operator Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-operator-surface border-r border-operator-border min-h-screen justify-between sticky top-0 h-screen">
         <div className="flex flex-col">
@@ -243,78 +242,18 @@ export const AdminSecOpsView: React.FC = () => {
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/60"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <aside className="relative w-72 max-w-full bg-operator-surface border-r border-operator-border min-h-screen flex flex-col justify-between z-50">
-            <div>
-              <div className="h-20 px-gutter-lg flex items-center justify-between border-b border-operator-border">
-                <div className="flex items-center gap-gutter-sm">
-                  <VaultLogo dark />
-                  <span className="font-title text-title-md text-operator-on-surface">SecOps Console</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded text-operator-on-surface-muted hover:text-operator-on-surface"
-                  aria-label="Close menu"
-                >
-                  <span className="material-symbols-outlined">close</span>
-                </button>
-              </div>
-              <nav className="p-gutter-md flex flex-col gap-1">
-                {sidebarNav.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => scrollToSection(item.id)}
-                    className="flex items-center gap-gutter-sm px-3 py-2.5 rounded text-operator-on-surface-muted hover:bg-operator-surface-subtle hover:text-operator-on-surface font-label text-label-md text-left"
-                  >
-                    <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </nav>
-            </div>
-            <div className="p-gutter-md border-t border-operator-border flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => navigate('dashboard')}
-                className="font-label text-label-md text-operator-on-surface-muted hover:text-operator-on-surface"
-              >
-                ← User Vault App
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('landing')}
-                className="font-label text-label-md text-emerald hover:underline"
-              >
-                Public site
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
       {/* Main Operator Column */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-0">
         {/* Top Operator Bar */}
-        <header className="bg-operator-surface border-b border-operator-border h-16 sm:h-20 px-4 sm:px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-sm sm:gap-gutter-md sticky top-0 z-20">
+        <header className="sticky top-0 z-30 bg-operator-surface border-b border-operator-border h-16 sm:h-20 px-4 sm:px-gutter-lg lg:px-gutter-xl flex items-center justify-between gap-gutter-sm sm:gap-gutter-md shrink-0">
           <div className="flex items-center gap-gutter-sm sm:gap-gutter-md min-w-0">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center -ml-2 rounded text-operator-on-surface hover:bg-operator-surface-subtle"
-              aria-label="Open operator navigation"
+              onClick={() => navigate('dashboard')}
+              className="lg:hidden inline-flex items-center shrink-0"
+              aria-label="Back to Wallet"
             >
-              <span className="material-symbols-outlined">menu</span>
+              <VaultLogo dark />
             </button>
             <h1 className="font-headline text-title-lg sm:text-headline-md text-operator-on-surface truncate">
               Admin &amp; SecOps
@@ -362,7 +301,10 @@ export const AdminSecOpsView: React.FC = () => {
         </header>
 
         {/* Main Workspace */}
-        <main id="protocol-overview" className="flex-1 p-4 sm:p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <main
+          id="protocol-overview"
+          className="flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible p-4 sm:p-gutter-lg lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg"
+        >
           {/* Top KPI Row (4 Cards) */}
           <section aria-label="Protocol security KPIs" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
             <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
@@ -1003,6 +945,61 @@ export const AdminSecOpsView: React.FC = () => {
             </article>
           </section>
         </main>
+
+        {/* Pinned Mobile Operator Bottom Bar */}
+        <nav
+          aria-label="Mobile SecOps quick navigation"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-operator-surface border-t border-operator-border min-h-16 px-1.5 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center"
+        >
+          <button
+            type="button"
+            onClick={() => scrollToSection('protocol-overview')}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
+              activeSection === 'protocol-overview' ? 'text-emerald' : 'text-operator-on-surface-muted'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">monitoring</span>
+            <span className="font-label text-label-sm">Overview</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('pool-management')}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
+              activeSection === 'pool-management' ? 'text-emerald' : 'text-operator-on-surface-muted'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+            <span className="font-label text-label-sm">APY</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('company-treasury')}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
+              activeSection === 'company-treasury' ? 'text-emerald' : 'text-operator-on-surface-muted'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+            <span className="font-label text-label-sm">Treasury</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('seed-recovery-vault')}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
+              activeSection === 'seed-recovery-vault' ? 'text-emerald' : 'text-operator-on-surface-muted'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">vpn_key</span>
+            <span className="font-label text-label-sm">Seeds</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('dashboard')}
+            className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-emerald"
+          >
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">account_balance_wallet</span>
+            <span className="font-label text-label-sm">Wallet</span>
+          </button>
+        </nav>
       </div>
     </div>
   );
