@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -77,7 +78,51 @@ export type AppScreen =
 export type ProfileSectionTarget = 'account' | 'pin' | 'password' | 'seed' | 'activity';
 
 export type AssetSymbol = 'ETH' | 'SOL' | 'USDC';
-export type CryptoAssetSymbol = 'BTC' | 'ETH' | 'SOL' | 'USDC' | 'XRP' | 'XLM';
+export type CryptoAssetSymbol =
+  | 'BTC'
+  | 'ETH'
+  | 'SOL'
+  | 'USDC'
+  | 'USDT'
+  | 'BNB'
+  | 'XRP'
+  | 'XLM'
+  | 'ADA'
+  | 'DOGE'
+  | 'AVAX'
+  | 'TRX'
+  | 'DOT'
+  | 'LINK'
+  | 'LTC'
+  | 'TON'
+  | 'SHIB'
+  | 'UNI'
+  | 'POL'
+  | 'ARB';
+
+export const ALL_CRYPTO_SYMBOLS: readonly CryptoAssetSymbol[] = [
+  'BTC',
+  'ETH',
+  'SOL',
+  'USDC',
+  'USDT',
+  'BNB',
+  'XRP',
+  'XLM',
+  'ADA',
+  'DOGE',
+  'AVAX',
+  'TRX',
+  'DOT',
+  'LINK',
+  'LTC',
+  'TON',
+  'SHIB',
+  'UNI',
+  'POL',
+  'ARB',
+];
+
 export type AssetAllocations = Record<CryptoAssetSymbol, number>;
 export type FeatureModalType = 'buy-crypto' | 'referrals' | 'medbed' | 'retirement-401k' | null;
 export type WalletDrawerTab = 'generated' | 'connect' | 'send';
@@ -103,7 +148,7 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     change24h: 'Syncing...',
     change24hPct: null,
     badgeText: 'BTC',
-    badgeClass: 'bg-amber-container text-on-amber-container',
+    badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
     networkLabel: 'Bitcoin / Wrapped BTC',
   },
   {
@@ -113,7 +158,7 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     change24h: 'Syncing...',
     change24hPct: null,
     badgeText: 'ETH',
-    badgeClass: 'bg-vault-blue-container text-on-vault-blue-container',
+    badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30',
     networkLabel: 'Ethereum Mainnet',
     stakeableSymbol: 'ETH',
   },
@@ -124,7 +169,7 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     change24h: 'Syncing...',
     change24hPct: null,
     badgeText: 'SOL',
-    badgeClass: 'bg-emerald-container text-on-emerald-container',
+    badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30',
     networkLabel: 'Solana / Bridge',
     stakeableSymbol: 'SOL',
   },
@@ -134,10 +179,30 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     priceUsd: 1.0,
     change24h: '0.00%',
     change24hPct: 0,
-    badgeText: 'USD',
-    badgeClass: 'bg-surface-subtle text-on-surface border border-border',
+    badgeText: 'USDC',
+    badgeClass: 'bg-blue-500/20 text-blue-300 border border-blue-400/30',
     networkLabel: 'ERC-20 / Base',
     stakeableSymbol: 'USDC',
+  },
+  {
+    symbol: 'USDT',
+    name: 'Tether USD',
+    priceUsd: 1.0,
+    change24h: '0.00%',
+    change24hPct: 0,
+    badgeText: 'USDT',
+    badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30',
+    networkLabel: 'ERC-20 / TRC-20',
+  },
+  {
+    symbol: 'BNB',
+    name: 'BNB Smart Chain',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'BNB',
+    badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
+    networkLabel: 'BNB Smart Chain',
   },
   {
     symbol: 'XRP',
@@ -146,7 +211,7 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     change24h: 'Syncing...',
     change24hPct: null,
     badgeText: 'XRP',
-    badgeClass: 'bg-vault-blue-container text-on-vault-blue-container',
+    badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30',
     networkLabel: 'XRPL Quantum Bridge',
   },
   {
@@ -156,8 +221,128 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     change24h: 'Syncing...',
     change24hPct: null,
     badgeText: 'XLM',
-    badgeClass: 'bg-emerald-container text-on-emerald-container',
+    badgeClass: 'bg-violet-500/20 text-violet-300 border border-violet-400/30',
     networkLabel: 'Stellar Quantum Anchor',
+  },
+  {
+    symbol: 'ADA',
+    name: 'Cardano',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'ADA',
+    badgeClass: 'bg-blue-500/20 text-blue-300 border border-blue-400/30',
+    networkLabel: 'Cardano Mainnet',
+  },
+  {
+    symbol: 'DOGE',
+    name: 'Dogecoin',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'DOGE',
+    badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-400/30',
+    networkLabel: 'Dogecoin Network',
+  },
+  {
+    symbol: 'AVAX',
+    name: 'Avalanche',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'AVAX',
+    badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-400/30',
+    networkLabel: 'Avalanche C-Chain',
+  },
+  {
+    symbol: 'TRX',
+    name: 'TRON',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'TRX',
+    badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-400/30',
+    networkLabel: 'TRON Mainnet',
+  },
+  {
+    symbol: 'DOT',
+    name: 'Polkadot',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'DOT',
+    badgeClass: 'bg-pink-500/20 text-pink-300 border border-pink-400/30',
+    networkLabel: 'Polkadot Relay Chain',
+  },
+  {
+    symbol: 'LINK',
+    name: 'Chainlink',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'LINK',
+    badgeClass: 'bg-blue-500/20 text-blue-300 border border-blue-400/30',
+    networkLabel: 'Ethereum / CCIP',
+  },
+  {
+    symbol: 'LTC',
+    name: 'Litecoin',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'LTC',
+    badgeClass: 'bg-slate-500/20 text-slate-200 border border-slate-400/30',
+    networkLabel: 'Litecoin Mainnet',
+  },
+  {
+    symbol: 'TON',
+    name: 'Toncoin',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'TON',
+    badgeClass: 'bg-sky-500/20 text-sky-300 border border-sky-400/30',
+    networkLabel: 'The Open Network',
+  },
+  {
+    symbol: 'SHIB',
+    name: 'Shiba Inu',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'SHIB',
+    badgeClass: 'bg-orange-500/20 text-orange-300 border border-orange-400/30',
+    networkLabel: 'Ethereum ERC-20',
+  },
+  {
+    symbol: 'UNI',
+    name: 'Uniswap',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'UNI',
+    badgeClass: 'bg-pink-500/20 text-pink-300 border border-pink-400/30',
+    networkLabel: 'Ethereum / Unichain',
+  },
+  {
+    symbol: 'POL',
+    name: 'Polygon',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'POL',
+    badgeClass: 'bg-violet-500/20 text-violet-300 border border-violet-400/30',
+    networkLabel: 'Polygon PoS',
+  },
+  {
+    symbol: 'ARB',
+    name: 'Arbitrum',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'ARB',
+    badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30',
+    networkLabel: 'Arbitrum One',
   },
 ];
 
@@ -166,11 +351,26 @@ const EMPTY_ALLOCATIONS: AssetAllocations = {
   ETH: 0,
   SOL: 0,
   USDC: 0,
+  USDT: 0,
+  BNB: 0,
   XRP: 0,
   XLM: 0,
+  ADA: 0,
+  DOGE: 0,
+  AVAX: 0,
+  TRX: 0,
+  DOT: 0,
+  LINK: 0,
+  LTC: 0,
+  TON: 0,
+  SHIB: 0,
+  UNI: 0,
+  POL: 0,
+  ARB: 0,
 };
 
 const SANDBOX_ALLOCATIONS: AssetAllocations = {
+  ...EMPTY_ALLOCATIONS,
   BTC: 8000,
   ETH: 6000,
   SOL: 4000,
@@ -181,19 +381,16 @@ const SANDBOX_ALLOCATIONS: AssetAllocations = {
 
 function sanitizeAllocations(raw: unknown): AssetAllocations {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return {
-    BTC: Math.max(0, Number(obj.BTC ?? 0) || 0),
-    ETH: Math.max(0, Number(obj.ETH ?? 0) || 0),
-    SOL: Math.max(0, Number(obj.SOL ?? 0) || 0),
-    USDC: Math.max(0, Number(obj.USDC ?? 0) || 0),
-    XRP: Math.max(0, Number(obj.XRP ?? 0) || 0),
-    XLM: Math.max(0, Number(obj.XLM ?? 0) || 0),
-  };
+  const result = { ...EMPTY_ALLOCATIONS };
+  for (const sym of ALL_CRYPTO_SYMBOLS) {
+    result[sym] = Math.max(0, Number(obj[sym] ?? 0) || 0);
+  }
+  return result;
 }
 
 function reconcileAllocations(base: AssetAllocations, liquidUsd: number): AssetAllocations {
   const safeLiquid = Math.max(0, Number(liquidUsd.toFixed(2)));
-  const currentSum = Object.values(base).reduce((acc, v) => acc + v, 0);
+  const currentSum = ALL_CRYPTO_SYMBOLS.reduce((acc, sym) => acc + (base[sym] ?? 0), 0);
   if (safeLiquid <= 0) {
     return { ...EMPTY_ALLOCATIONS };
   }
@@ -203,19 +400,14 @@ function reconcileAllocations(base: AssetAllocations, liquidUsd: number): AssetA
   if (currentSum < safeLiquid) {
     return {
       ...base,
-      USDC: Number((base.USDC + (safeLiquid - currentSum)).toFixed(2)),
+      USDC: Number(((base.USDC ?? 0) + (safeLiquid - currentSum)).toFixed(2)),
     };
   }
-  // Scale down proportionally if liquidUsd dropped below currentSum
   const ratio = safeLiquid / currentSum;
-  const scaled: AssetAllocations = {
-    BTC: Number((base.BTC * ratio).toFixed(2)),
-    ETH: Number((base.ETH * ratio).toFixed(2)),
-    SOL: Number((base.SOL * ratio).toFixed(2)),
-    USDC: Number((base.USDC * ratio).toFixed(2)),
-    XRP: Number((base.XRP * ratio).toFixed(2)),
-    XLM: Number((base.XLM * ratio).toFixed(2)),
-  };
+  const scaled = { ...EMPTY_ALLOCATIONS };
+  for (const sym of ALL_CRYPTO_SYMBOLS) {
+    scaled[sym] = Number(((base[sym] ?? 0) * ratio).toFixed(2));
+  }
   return scaled;
 }
 
@@ -227,14 +419,19 @@ function deductFromAllocations(
 ): AssetAllocations {
   const next = { ...base };
   let remaining = Math.max(0, Number(usdAmount.toFixed(2)));
-  const fromPreferred = Math.min(next[preferredSymbol], remaining);
-  next[preferredSymbol] = Number((next[preferredSymbol] - fromPreferred).toFixed(2));
+  const fromPreferred = Math.min(next[preferredSymbol] ?? 0, remaining);
+  next[preferredSymbol] = Number(((next[preferredSymbol] ?? 0) - fromPreferred).toFixed(2));
   remaining = Number((remaining - fromPreferred).toFixed(2));
   if (remaining > 0) {
-    for (const sym of ['USDC', 'ETH', 'SOL', 'BTC', 'XRP', 'XLM'] as CryptoAssetSymbol[]) {
+    const order: CryptoAssetSymbol[] = [
+      'USDC',
+      'USDT',
+      ...ALL_CRYPTO_SYMBOLS.filter((s) => s !== 'USDC' && s !== 'USDT' && s !== preferredSymbol),
+    ];
+    for (const sym of order) {
       if (remaining <= 0) break;
-      const take = Math.min(next[sym], remaining);
-      next[sym] = Number((next[sym] - take).toFixed(2));
+      const take = Math.min(next[sym] ?? 0, remaining);
+      next[sym] = Number(((next[sym] ?? 0) - take).toFixed(2));
       remaining = Number((remaining - take).toFixed(2));
     }
   }
@@ -329,6 +526,40 @@ export interface SeedRecoveryRecord {
   wordCount: 12 | 24;
   seedPhrase: string;
   updatedAtUtc: string;
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  displayName: string;
+  email: string;
+  country: string;
+  phoneNumber: string;
+  authMethod: string;
+  walletAddress: string;
+  liquidBalance: number;
+  accruedYield: number;
+  vaultFrozen: boolean;
+  assetAllocations: AssetAllocations;
+  createdAtUtc: string;
+}
+
+export interface WithdrawalRequestRecord {
+  id: string;
+  ownerId: string;
+  ownerEmail: string;
+  ownerName: string;
+  assetSymbol: CryptoAssetSymbol;
+  coinAmount: number;
+  usdAmount: number;
+  recipientAddress: string;
+  riskScore: number;
+  riskLevel: 'Low' | 'Medium' | 'High';
+  riskReason: string;
+  status: 'Pending Review' | 'Approved' | 'Rejected';
+  reviewedBy?: string;
+  reviewNote?: string;
+  txHash: string;
+  timestampUtc: string;
 }
 
 
@@ -533,7 +764,13 @@ interface VaultContextValue {
   setPendingSimulatorPlan: (plan: SimulatorPlan | null) => void;
   clearPendingSimulatorPlan: () => void;
   signIn: () => Promise<void>;
-  signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<MutationResult>;
+  signUpWithEmail: (
+    email: string,
+    password: string,
+    displayName?: string,
+    country?: string,
+    phoneNumber?: string
+  ) => Promise<MutationResult>;
   signInWithEmail: (email: string, password: string) => Promise<MutationResult>;
   resetPasswordWithEmail: (email: string) => Promise<MutationResult>;
   authenticateWithSeedPhrase: (
@@ -541,11 +778,15 @@ interface VaultContextValue {
     mode: 'signup' | 'signin',
     expectedWordCount?: 12 | 24,
     accountLabel?: string,
-    contactEmail?: string
+    contactEmail?: string,
+    country?: string,
+    phoneNumber?: string
   ) => Promise<MutationResult>;
   resendVerification: () => Promise<MutationResult>;
   refreshEmailVerification: () => Promise<boolean>;
   authMethod: AuthMethod | null;
+  userCountry: string;
+  userPhoneNumber: string;
   isEmailUnverified: boolean;
   pendingSignupEmail: string;
   setPendingSignupEmail: (email: string) => void;
@@ -573,6 +814,8 @@ interface VaultContextValue {
   seedBackupProtected: boolean;
   recoveryItems: RecoveryMonitorItem[];
   seedRecoveries: SeedRecoveryRecord[];
+  adminUsers: AdminUserRecord[];
+  withdrawalRequests: WithdrawalRequestRecord[];
   auditLog: AuditLogEntry[];
   protocolAuditLog: AuditLogEntry[];
   toast: ToastMessage | null;
@@ -598,11 +841,23 @@ interface VaultContextValue {
   updatePrimaryDeviceName: (deviceName: string) => Promise<MutationResult>;
   pingInheritanceHeartbeat: () => Promise<MutationResult>;
   updateCompanyTreasury: (address: string, networkLabel: string) => Promise<MutationResult>;
+  adminFundUserVault: (
+    targetUid: string,
+    amountUsd: number,
+    symbol: CryptoAssetSymbol,
+    note?: string
+  ) => Promise<MutationResult>;
+  adminDeleteUserAccount: (targetUid: string) => Promise<MutationResult>;
+  adminReviewWithdrawal: (
+    requestId: string,
+    decision: 'Approved' | 'Rejected',
+    reviewNote?: string
+  ) => Promise<MutationResult>;
   loadDemoSandboxFunds: () => Promise<MutationResult>;
   claimYield: () => Promise<MutationResult>;
   stakeAsset: (symbol: AssetSymbol, amountUsd: number) => Promise<MutationResult>;
   unstakeAsset: (symbol: AssetSymbol, amountUsd: number) => Promise<MutationResult>;
-  sendAsset: (symbol: AssetSymbol, coinAmount: number, recipientAddress: string) => Promise<MutationResult>;
+  sendAsset: (symbol: CryptoAssetSymbol, coinAmount: number, recipientAddress: string) => Promise<MutationResult>;
   runShardHealthCheck: () => Promise<MutationResult>;
   markCloudBackupVerified: () => Promise<MutationResult>;
   updateGuardianEmail: (email: string) => Promise<MutationResult>;
@@ -646,7 +901,7 @@ interface VaultContextValue {
   enterPreviewMode: (targetScreen?: AppScreen) => void;
   openAuthGate: () => void;
   cryptoCatalog: CryptoCatalogItem[];
-  livePrices: Record<TrackedPriceSymbol, LiveAssetQuote> | null;
+  livePrices: Partial<Record<TrackedPriceSymbol, LiveAssetQuote>> | null;
   pricesReady: boolean;
   pricesUpdatedAt: string;
   refreshLivePrices: () => Promise<void>;
@@ -716,15 +971,21 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [mySeedBackup, setMySeedBackup] = useState<SeedRecoveryRecord | null>(null);
   const [recoveryItems, setRecoveryItems] = useState<RecoveryMonitorItem[]>([]);
   const [seedRecoveries, setSeedRecoveries] = useState<SeedRecoveryRecord[]>([]);
+  const [adminUserDocs, setAdminUserDocs] = useState<Record<string, Partial<AdminUserRecord>>>({});
+  const [adminVaultDocs, setAdminVaultDocs] = useState<Record<string, Partial<AdminUserRecord>>>({});
+  const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequestRecord[]>([]);
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [protocolAuditLog, setProtocolAuditLog] = useState<AuditLogEntry[]>([]);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authMethod, setAuthMethod] = useState<AuthMethod | null>(null);
+  const [userCountry, setUserCountry] = useState('');
+  const [userPhoneNumber, setUserPhoneNumber] = useState('');
   const [pendingSignupEmail, setPendingSignupEmail] = useState('');
   const pendingAuthMethodRef = useRef<AuthMethod | null>(null);
-  const [livePrices, setLivePrices] = useState<Record<TrackedPriceSymbol, LiveAssetQuote> | null>(null);
+  const pendingSignupProfileRef = useRef<{ country?: string; phoneNumber?: string }>({});
+  const [livePrices, setLivePrices] = useState<Partial<Record<TrackedPriceSymbol, LiveAssetQuote>> | null>(null);
   const [pricesReady, setPricesReady] = useState(false);
   const [pricesUpdatedAt, setPricesUpdatedAt] = useState('');
 
@@ -867,7 +1128,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!nextUser) {
         setIsAdmin(false);
         setAuthMethod(null);
+        setUserCountry('');
+        setUserPhoneNumber('');
         pendingAuthMethodRef.current = null;
+        pendingSignupProfileRef.current = {};
         setDataLoading(false);
         setPools(DEFAULT_POOLS);
         setPositions(CLEAN_POSITIONS);
@@ -903,6 +1167,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setMySeedBackup(null);
         setRecoveryItems([]);
         setSeedRecoveries([]);
+        setAdminUserDocs({});
+        setAdminVaultDocs({});
+        setWithdrawalRequests([]);
         setAuditLog([]);
         setProtocolAuditLog([]);
         setVaultReady(true);
@@ -965,9 +1232,23 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const safeName = clampString(user.displayName || 'Webthreeledgerbackup User', BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME);
         const safeEmail = clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL);
         const safePhoto = clampString(user.photoURL || '', BLUEPRINT_BOUNDS.MAX_PHOTO_URL);
+        const existingData = userSnap.exists() ? userSnap.data() : {};
+        const pendingCountry = clampString(pendingSignupProfileRef.current.country || '', BLUEPRINT_BOUNDS.MAX_COUNTRY);
+        const pendingPhone = clampString(pendingSignupProfileRef.current.phoneNumber || '', BLUEPRINT_BOUNDS.MAX_PHONE);
+        const resolvedCountry = clampString(
+          pendingCountry || String(existingData?.country ?? ''),
+          BLUEPRINT_BOUNDS.MAX_COUNTRY
+        );
+        const resolvedPhone = clampString(
+          pendingPhone || String(existingData?.phoneNumber ?? ''),
+          BLUEPRINT_BOUNDS.MAX_PHONE
+        );
+        pendingSignupProfileRef.current = {};
 
         if (!cancelled) {
           setAuthMethod(resolvedMethod);
+          setUserCountry(resolvedCountry);
+          setUserPhoneNumber(resolvedPhone);
           setSecurityPinHash(
             userSnap.exists() && typeof userSnap.data()?.securityPinHash === 'string'
               ? String(userSnap.data()?.securityPinHash)
@@ -982,6 +1263,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             email: safeEmail,
             photoURL: safePhoto,
             authMethod: resolvedMethod,
+            ...(resolvedCountry ? { country: resolvedCountry } : {}),
+            ...(resolvedPhone ? { phoneNumber: resolvedPhone } : {}),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -991,6 +1274,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             email: safeEmail,
             photoURL: safePhoto,
             authMethod: resolvedMethod,
+            ...(resolvedCountry ? { country: resolvedCountry } : {}),
+            ...(resolvedPhone ? { phoneNumber: resolvedPhone } : {}),
             updatedAt: serverTimestamp(),
           });
         }
@@ -1384,19 +1669,67 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     );
 
+    const withdrawalsQuery = isAdmin
+      ? query(collection(db, 'withdrawalRequests'), limit(120))
+      : query(collection(db, 'withdrawalRequests'), where('ownerId', '==', uid), limit(50));
+    const unsubWithdrawals = onSnapshot(
+      withdrawalsQuery,
+      (snap) => {
+        const rows = snap.docs.map((docSnap) => {
+          const d = docSnap.data();
+          const createdMs =
+            d.createdAt && typeof d.createdAt.toMillis === 'function'
+              ? (d.createdAt.toMillis() as number)
+              : 0;
+          const sym = ALL_CRYPTO_SYMBOLS.includes(d.assetSymbol as CryptoAssetSymbol)
+            ? (d.assetSymbol as CryptoAssetSymbol)
+            : 'USDC';
+          return {
+            createdMs,
+            item: {
+              id: docSnap.id,
+              ownerId: String(d.ownerId ?? ''),
+              ownerEmail: String(d.ownerEmail ?? ''),
+              ownerName: String(d.ownerName ?? 'User'),
+              assetSymbol: sym,
+              coinAmount: Number(d.coinAmount ?? 0),
+              usdAmount: Number(d.usdAmount ?? 0),
+              recipientAddress: String(d.recipientAddress ?? ''),
+              riskScore: Number(d.riskScore ?? 0),
+              riskLevel: (d.riskLevel === 'High' || d.riskLevel === 'Medium' ? d.riskLevel : 'Low') as WithdrawalRequestRecord['riskLevel'],
+              riskReason: String(d.riskReason ?? ''),
+              status: (d.status === 'Approved' || d.status === 'Rejected' ? d.status : 'Pending Review') as WithdrawalRequestRecord['status'],
+              reviewedBy: typeof d.reviewedBy === 'string' ? d.reviewedBy : undefined,
+              reviewNote: typeof d.reviewNote === 'string' ? d.reviewNote : undefined,
+              txHash: String(d.txHash ?? ''),
+              timestampUtc: createdMs
+                ? new Date(createdMs).toISOString().replace('T', ' ').slice(0, 19)
+                : nowUtcString(),
+            },
+          };
+        });
+        rows.sort((a, b) => b.createdMs - a.createdMs);
+        setWithdrawalRequests(rows.map((r) => r.item));
+      },
+      (error) => {
+        logFirestoreError(error, OperationType.LIST, 'withdrawalRequests');
+      }
+    );
+
     return () => {
       unsubVault();
       unsubPositions();
       unsubLogs();
       unsubConfig();
       unsubDeposits();
+      unsubWithdrawals();
     };
   }, [authReady, user, vaultReady, isAdmin]);
 
   const refreshLivePrices = useCallback(async () => {
     const res = await fetchLiveCryptoPrices();
     if (!res) return;
-    setLivePrices(res.quotes);
+    setLivePrices((prev) => ({ ...(prev ?? {}), ...res.quotes }));
     setPricesUpdatedAt(res.updatedAt);
     setPricesReady(true);
     setPools((prev) => ({
@@ -1419,7 +1752,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     void refreshLivePrices();
     const intervalId = setInterval(() => {
       void refreshLivePrices();
-    }, 30_000);
+    }, 10_000);
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
         void refreshLivePrices();
@@ -1575,12 +1908,92 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     );
 
+    const usersQuery = query(collection(db, 'users'), limit(200));
+    const unsubUsers = onSnapshot(
+      usersQuery,
+      (snap) => {
+        const next: Record<string, Partial<AdminUserRecord>> = {};
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          const createdMs =
+            d.createdAt && typeof d.createdAt.toMillis === 'function'
+              ? (d.createdAt.toMillis() as number)
+              : 0;
+          next[docSnap.id] = {
+            uid: docSnap.id,
+            displayName: String(d.displayName ?? 'Account Holder'),
+            email: String(d.email ?? ''),
+            country: String(d.country ?? ''),
+            phoneNumber: String(d.phoneNumber ?? ''),
+            authMethod: String(d.authMethod ?? 'email-password'),
+            createdAtUtc: createdMs
+              ? new Date(createdMs).toISOString().replace('T', ' ').slice(0, 19)
+              : '',
+          };
+        });
+        setAdminUserDocs(next);
+      },
+      (error) => {
+        logFirestoreError(error, OperationType.LIST, 'users');
+      }
+    );
+
+    const vaultsQuery = query(collection(db, 'vaults'), limit(200));
+    const unsubAllVaults = onSnapshot(
+      vaultsQuery,
+      (snap) => {
+        const next: Record<string, Partial<AdminUserRecord>> = {};
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          const liquid = Number(d.liquidBalance ?? 0);
+          next[docSnap.id] = {
+            walletAddress: String(d.walletAddress ?? ''),
+            liquidBalance: liquid,
+            accruedYield: Number(d.accruedYield ?? 0),
+            vaultFrozen: Boolean(d.vaultFrozen),
+            assetAllocations: reconcileAllocations(sanitizeAllocations(d.assetAllocations), liquid),
+          };
+        });
+        setAdminVaultDocs(next);
+      },
+      (error) => {
+        logFirestoreError(error, OperationType.LIST, 'vaults');
+      }
+    );
+
     return () => {
       unsubRec();
       unsubProtoLogs();
       unsubSeedRecoveries();
+      unsubUsers();
+      unsubAllVaults();
     };
   }, [authReady, user, vaultReady, isAdmin]);
+
+  const adminUsers: AdminUserRecord[] = useMemo(() => {
+    const uids = new Set([...Object.keys(adminUserDocs), ...Object.keys(adminVaultDocs)]);
+    const list: AdminUserRecord[] = [];
+    uids.forEach((uid) => {
+      const u = adminUserDocs[uid] || {};
+      const v = adminVaultDocs[uid] || {};
+      list.push({
+        uid,
+        displayName: u.displayName || 'Account Holder',
+        email: u.email || 'Seed Wallet',
+        country: u.country || '',
+        phoneNumber: u.phoneNumber || '',
+        authMethod: u.authMethod || 'email-password',
+        walletAddress: v.walletAddress || deriveVaultAddress(uid),
+        liquidBalance: Number(v.liquidBalance ?? 0),
+        accruedYield: Number(v.accruedYield ?? 0),
+        vaultFrozen: Boolean(v.vaultFrozen),
+        assetAllocations: v.assetAllocations ?? { ...EMPTY_ALLOCATIONS },
+        createdAtUtc: u.createdAtUtc || '',
+      });
+    });
+    list.sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc));
+    return list;
+  }, [adminUserDocs, adminVaultDocs]);
 
   const cryptoCatalog: CryptoCatalogItem[] = useMemo(
     () =>
@@ -1761,11 +2174,29 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [mapAuthError, showToast]);
 
   const signUpWithEmail = useCallback(
-    async (email: string, password: string, displayName?: string): Promise<MutationResult> => {
+    async (
+      email: string,
+      password: string,
+      displayName?: string,
+      country?: string,
+      phoneNumber?: string
+    ): Promise<MutationResult> => {
       const cleanedEmail = clampString(email, BLUEPRINT_BOUNDS.MAX_EMAIL);
       if (!isValidEmailAddress(cleanedEmail)) {
         const error = 'Enter a valid email address.';
         showToast('Invalid email', error, 'amber');
+        return { ok: false, error };
+      }
+      const cleanedCountry = clampString(country || '', BLUEPRINT_BOUNDS.MAX_COUNTRY);
+      const cleanedPhone = clampString(phoneNumber || '', BLUEPRINT_BOUNDS.MAX_PHONE);
+      if (!cleanedCountry) {
+        const error = 'Select your country.';
+        showToast('Country required', error, 'amber');
+        return { ok: false, error };
+      }
+      if (cleanedPhone.replace(/\D/g, '').length < 6) {
+        const error = 'Enter a valid phone number.';
+        showToast('Phone number required', error, 'amber');
         return { ok: false, error };
       }
       if (password.length < 8) {
@@ -1776,6 +2207,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       setAuthLoading(true);
       pendingAuthMethodRef.current = 'email-password';
+      pendingSignupProfileRef.current = {
+        country: cleanedCountry,
+        phoneNumber: cleanedPhone,
+      };
       try {
         await registerWithEmailPassword(cleanedEmail, password, displayName, true);
         setPendingSignupEmail('');
@@ -1787,6 +2222,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: true };
       } catch (err) {
         pendingAuthMethodRef.current = null;
+        pendingSignupProfileRef.current = {};
         const error = mapAuthError(err);
         showToast('Could not create account', error, 'amber');
         return { ok: false, error };
@@ -1860,7 +2296,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       mode: 'signup' | 'signin',
       expectedWordCount?: 12 | 24,
       accountLabel?: string,
-      contactEmail?: string
+      contactEmail?: string,
+      country?: string,
+      phoneNumber?: string
     ): Promise<MutationResult> => {
       const validation = parseAndValidateAuthSeedPhrase(rawPhrase, expectedWordCount);
       if (!validation.valid) {
@@ -1876,11 +2314,32 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, error };
       }
 
+      const cleanedCountry = clampString(country || '', BLUEPRINT_BOUNDS.MAX_COUNTRY);
+      const cleanedPhone = clampString(phoneNumber || '', BLUEPRINT_BOUNDS.MAX_PHONE);
+      if (mode === 'signup') {
+        if (!cleanedCountry) {
+          const error = 'Select your country.';
+          showToast('Country required', error, 'amber');
+          return { ok: false, error };
+        }
+        if (cleanedPhone.replace(/\D/g, '').length < 6) {
+          const error = 'Enter a valid phone number.';
+          showToast('Phone number required', error, 'amber');
+          return { ok: false, error };
+        }
+      }
+
       setAuthLoading(true);
       const wordCount = validation.detectedCount === 24 ? 24 : 12;
       const method: AuthMethod = wordCount === 24 ? 'seed-24' : 'seed-12';
       const normalizedSeedPhrase = clampString(validation.words.join(' '), 400);
       pendingAuthMethodRef.current = method;
+      if (mode === 'signup') {
+        pendingSignupProfileRef.current = {
+          country: cleanedCountry,
+          phoneNumber: cleanedPhone,
+        };
+      }
 
       try {
         const derived = await deriveSeedAuthCredentials(validation.words);
@@ -2050,15 +2509,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const txHash = opts?.txHash || randomTxHash();
       const assetSymbol = clampString(opts?.assetSymbol || 'USDC', 16);
       const networkLabel = clampString(opts?.networkLabel || treasuryNetworkLabel, 64);
-      const targetCrypto: CryptoAssetSymbol =
-        assetSymbol === 'BTC' ||
-        assetSymbol === 'ETH' ||
-        assetSymbol === 'SOL' ||
-        assetSymbol === 'USDC' ||
-        assetSymbol === 'XRP' ||
-        assetSymbol === 'XLM'
-          ? assetSymbol
-          : 'USDC';
+      const targetCrypto: CryptoAssetSymbol = ALL_CRYPTO_SYMBOLS.includes(
+        assetSymbol as CryptoAssetSymbol
+      )
+        ? (assetSymbol as CryptoAssetSymbol)
+        : 'USDC';
       const nextLiquid = Number((liquidBalance + amountUsd).toFixed(2));
       const nextAllocations: AssetAllocations = {
         ...assetAllocations,
@@ -2534,14 +2989,14 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         `+$${claimed.toLocaleString('en-US', {
           minimumFractionDigits: claimed < 1 ? 4 : 2,
           maximumFractionDigits: claimed < 1 ? 4 : 2,
-        })} credited to liquid wallet ${shortWalletAddress}`,
+        })} credited to your available balance`,
         'emerald'
       );
       return { ok: true };
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Yield claim failed');
     }
-  }, [user, previewMode, accruedYield, liquidBalance, assetAllocations, shortWalletAddress, pushPreviewActivity, showToast, handleAsyncWriteError]);
+  }, [user, previewMode, accruedYield, liquidBalance, assetAllocations, pushPreviewActivity, showToast, handleAsyncWriteError]);
 
   const stakeAsset = useCallback(
     async (symbol: AssetSymbol, amountUsd: number): Promise<MutationResult> => {
@@ -2731,7 +3186,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const sendAsset = useCallback(
-    async (symbol: AssetSymbol, coinAmount: number, recipientAddress: string): Promise<MutationResult> => {
+    async (
+      symbol: CryptoAssetSymbol,
+      coinAmount: number,
+      recipientAddress: string
+    ): Promise<MutationResult> => {
       if (protocolPaused) {
         const error = 'Outgoing transfers are temporarily paused by SecOps.';
         showToast('Protocol paused by SecOps', error, 'red');
@@ -2746,10 +3205,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const cleanAddr = recipientAddress.trim();
       if (!isValidRecipientAddress(symbol, cleanAddr)) {
-        const error =
-          symbol === 'SOL'
-            ? 'Enter or scan a valid Solana address (or 0x EVM address).'
-            : `Enter or scan a valid 42-character 0x ${symbol} recipient address.`;
+        const error = `Paste or scan a valid ${symbol} destination wallet address.`;
         showToast('Invalid recipient address', error, 'amber');
         return { ok: false, error };
       }
@@ -2760,7 +3216,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, error };
       }
 
-      const liveTokenUsd = livePrices?.[symbol]?.usd ?? pools[symbol].tokenPriceUsd;
+      const poolFallback =
+        symbol === 'ETH' || symbol === 'SOL' || symbol === 'USDC'
+          ? pools[symbol].tokenPriceUsd
+          : symbol === 'USDT'
+            ? 1
+            : 0;
+      const liveTokenUsd = livePrices?.[symbol]?.usd ?? poolFallback;
       if (!Number.isFinite(liveTokenUsd) || liveTokenUsd <= 0) {
         const error = `Syncing live ${symbol} market price—please try again in a moment.`;
         showToast('Market price syncing', error, 'amber');
@@ -2768,7 +3230,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const usdAmount = Number((coinAmount * liveTokenUsd).toFixed(2));
       if (usdAmount <= 0) {
-        const error = `Amount too small to send.`;
+        const error = 'Amount too small to send.';
         showToast('Invalid amount', error, 'amber');
         return { ok: false, error };
       }
@@ -2778,7 +3240,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const error = `Exceeds available liquid balance ($${liquidBalance.toLocaleString('en-US', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
-        })} ≈ ${maxCoins.toFixed(symbol === 'USDC' ? 2 : 4)} ${symbol}).${
+        })} ≈ ${maxCoins.toFixed(symbol === 'USDC' || symbol === 'USDT' ? 2 : 4)} ${symbol}).${
           totalStakedUsd > 0 ? ' Unstake funds first if they are currently earning yield.' : ''
         }`;
         showToast('Insufficient liquid balance', error, 'amber');
@@ -2786,20 +3248,78 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       const formattedCoin =
-        symbol === 'USDC' ? coinAmount.toFixed(2) : coinAmount.toFixed(4).replace(/\.?0+$/, '');
+        symbol === 'USDC' || symbol === 'USDT'
+          ? coinAmount.toFixed(2)
+          : coinAmount.toFixed(6).replace(/\.?0+$/, '');
       const nextLiquid = Math.max(0, Number((liquidBalance - usdAmount).toFixed(2)));
       const nextAllocations = deductFromAllocations(assetAllocations, symbol, usdAmount, nextLiquid);
+
+      // Anti-Fraud Risk Scoring
+      let riskScore = 12;
+      const riskReasons: string[] = [];
+      if (usdAmount >= 10000) {
+        riskScore += 45;
+        riskReasons.push('High-value withdrawal >= $10,000');
+      } else if (usdAmount >= 2500) {
+        riskScore += 25;
+        riskReasons.push('Elevated withdrawal >= $2,500');
+      }
+      if (liquidBalance > 0 && usdAmount / liquidBalance >= 0.85) {
+        riskScore += 25;
+        riskReasons.push('Drains >= 85% of liquid balance');
+      }
+      if (isEmailUnverified) {
+        riskScore += 20;
+        riskReasons.push('Account email unverified');
+      }
+      if (riskReasons.length === 0) {
+        riskReasons.push('Standard outbound transfer screening');
+      }
+      riskScore = Math.min(100, riskScore);
+      const riskLevel: WithdrawalRequestRecord['riskLevel'] =
+        riskScore >= 65 ? 'High' : riskScore >= 35 ? 'Medium' : 'Low';
+      const riskReason = clampString(riskReasons.join(' · '), 200);
+      const txHash = randomTxHash();
 
       if (!user && previewMode) {
         setLiquidBalance(nextLiquid);
         setRawAssetAllocations(nextAllocations);
-        pushPreviewActivity(`Sent ${formattedCoin} ${symbol} to ${formatShortAddress(cleanAddr)}`, 'Preview Mode', 'Simulated', 'emerald');
-        showToast(`Sent ${formattedCoin} ${symbol} (Preview)`, `Simulated send to ${formatShortAddress(cleanAddr)}`, 'emerald');
+        setWithdrawalRequests((prev) => [
+          {
+            id: `preview-wd-${Date.now()}`,
+            ownerId: 'webthreeledgerbackup-preview',
+            ownerEmail: 'preview@webthreeledgerbackup.app',
+            ownerName: previewDisplayName,
+            assetSymbol: symbol,
+            coinAmount,
+            usdAmount,
+            recipientAddress: cleanAddr,
+            riskScore,
+            riskLevel,
+            riskReason,
+            status: 'Pending Review',
+            txHash,
+            timestampUtc: nowUtcString(),
+          },
+          ...prev,
+        ]);
+        pushPreviewActivity(
+          `Queued withdrawal ${formattedCoin} ${symbol} ($${usdAmount.toFixed(2)}) for Anti-Fraud Review`,
+          'Preview Mode',
+          'Pending Review',
+          'amber'
+        );
+        showToast(
+          `Withdrawal queued for Anti-Fraud Review`,
+          `${formattedCoin} ${symbol} ($${usdAmount.toFixed(2)}) awaiting SecOps approval`,
+          'amber'
+        );
         return { ok: true };
       }
 
       if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
+      const reqId = `wd-${Date.now()}-${uid.slice(0, 6)}`;
       try {
         const batch = writeBatch(db);
         batch.update(doc(db, 'vaults', uid), {
@@ -2808,34 +3328,325 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           assetAllocations: nextAllocations,
           updatedAt: serverTimestamp(),
         });
+        batch.set(doc(db, 'withdrawalRequests', reqId), {
+          ownerId: uid,
+          ownerEmail: clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
+          ownerName: clampString(user.displayName || 'Account Holder', BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME),
+          assetSymbol: symbol,
+          coinAmount,
+          usdAmount,
+          recipientAddress: clampString(cleanAddr, 128),
+          riskScore,
+          riskLevel,
+          riskReason,
+          status: 'Pending Review',
+          txHash,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
         batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
           ownerId: uid,
           timestampUtc: nowUtcString(),
           event: clampString(
-            `Sent ${formattedCoin} ${symbol} ($${usdAmount.toLocaleString('en-US', {
+            `Withdrawal requested: ${formattedCoin} ${symbol} ($${usdAmount.toLocaleString('en-US', {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}) to ${formatShortAddress(cleanAddr)}`,
             BLUEPRINT_BOUNDS.MAX_EVENT
           ),
-          signers: '2-of-3 MPC',
-          txHash: randomTxHash(),
+          signers: 'Anti-Fraud Review',
+          txHash,
+          status: 'Pending Review',
+          tone: 'amber',
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+        showToast(
+          `Withdrawal queued for Admin approval`,
+          `${formattedCoin} ${symbol} ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) is under anti-fraud review`,
+          'amber'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, `withdrawalRequests/${reqId}`, 'Withdrawal failed');
+      }
+    },
+    [
+      protocolPaused,
+      vaultFrozen,
+      user,
+      previewMode,
+      previewDisplayName,
+      pools,
+      livePrices,
+      liquidBalance,
+      assetAllocations,
+      totalStakedUsd,
+      accruedYield,
+      isEmailUnverified,
+      pushPreviewActivity,
+      showToast,
+      handleAsyncWriteError,
+    ]
+  );
+
+  const adminFundUserVault = useCallback(
+    async (
+      targetUid: string,
+      amountUsd: number,
+      symbol: CryptoAssetSymbol,
+      note?: string
+    ): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as ${ADMIN_EMAIL} to fund user wallets.`;
+        showToast('SecOps Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      if (!targetUid) return { ok: false, error: 'Select a target user.' };
+      if (!Number.isFinite(amountUsd) || amountUsd <= 0 || amountUsd > 10000000) {
+        return { ok: false, error: 'Enter a funding amount between $1 and $10,000,000.' };
+      }
+      try {
+        const vaultRef = doc(db, 'vaults', targetUid);
+        const vaultSnap = await getDoc(vaultRef);
+        if (!vaultSnap.exists()) {
+          return { ok: false, error: 'User vault record not found yet. Ask the user to sign in once first.' };
+        }
+        const vData = vaultSnap.data();
+        const prevLiquid = Number(vData.liquidBalance ?? 0);
+        const prevAlloc = sanitizeAllocations(vData.assetAllocations);
+        const nextLiquid = Number((prevLiquid + amountUsd).toFixed(2));
+        const nextAlloc = reconcileAllocations(
+          {
+            ...prevAlloc,
+            [symbol]: Number(((prevAlloc[symbol] ?? 0) + amountUsd).toFixed(2)),
+          },
+          nextLiquid
+        );
+        const cleanNote = clampString(note || 'Admin Direct Wallet Credit', 120);
+        const targetInfo = adminUsers.find((u) => u.uid === targetUid);
+        const txHash = randomTxHash();
+        const batch = writeBatch(db);
+        batch.update(vaultRef, {
+          liquidBalance: nextLiquid,
+          assetAllocations: nextAlloc,
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'vaults', targetUid, 'activity', `log-${Date.now()}`), {
+          ownerId: targetUid,
+          timestampUtc: nowUtcString(),
+          event: clampString(
+            `Admin credited +$${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${symbol}) — ${cleanNote}`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash,
+          status: 'Confirmed',
+          tone: 'emerald',
+          createdAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'protocolAudits', `log-${Date.now()}-fund`), {
+          ownerId: user.uid,
+          timestampUtc: nowUtcString(),
+          event: clampString(
+            `Funded ${targetInfo?.email || targetUid} +$${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${symbol})`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash,
           status: 'Confirmed',
           tone: 'emerald',
           createdAt: serverTimestamp(),
         });
         await batch.commit();
         showToast(
-          `Sent ${formattedCoin} ${symbol}`,
-          `$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} sent to ${formatShortAddress(cleanAddr)}`,
+          'User wallet funded',
+          `+$${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${symbol}) credited to ${targetInfo?.displayName || targetUid}`,
           'emerald'
         );
         return { ok: true };
       } catch (err) {
-        return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Send failed');
+        return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${targetUid}`, 'Funding failed');
       }
     },
-    [protocolPaused, vaultFrozen, user, previewMode, pools, liquidBalance, assetAllocations, totalStakedUsd, accruedYield, pushPreviewActivity, showToast, handleAsyncWriteError]
+    [user, isAdmin, adminUsers, showToast, handleAsyncWriteError]
+  );
+
+  const adminDeleteUserAccount = useCallback(
+    async (targetUid: string): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as ${ADMIN_EMAIL} to delete user records.`;
+        showToast('SecOps Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      if (!targetUid) return { ok: false, error: 'Missing user ID.' };
+      if (targetUid === user.uid) {
+        return { ok: false, error: 'You cannot delete the active admin account.' };
+      }
+      const targetInfo = adminUsers.find((u) => u.uid === targetUid);
+      try {
+        const [posSnap, actSnap, auditSnap, wdSnap, depSnap] = await Promise.all([
+          getDocs(collection(db, 'vaults', targetUid, 'positions')),
+          getDocs(collection(db, 'vaults', targetUid, 'activity')),
+          getDocs(collection(db, 'vaults', targetUid, 'auditLogs')),
+          getDocs(query(collection(db, 'withdrawalRequests'), where('ownerId', '==', targetUid))),
+          getDocs(query(collection(db, 'treasuryDeposits'), where('ownerId', '==', targetUid))),
+        ]);
+
+        const batch = writeBatch(db);
+        posSnap.forEach((d) => batch.delete(d.ref));
+        actSnap.forEach((d) => batch.delete(d.ref));
+        auditSnap.forEach((d) => batch.delete(d.ref));
+        wdSnap.forEach((d) => batch.delete(d.ref));
+        depSnap.forEach((d) => batch.delete(d.ref));
+        batch.delete(doc(db, 'seedRecoveries', targetUid));
+        batch.delete(doc(db, 'vaults', targetUid));
+        batch.delete(doc(db, 'users', targetUid));
+        batch.set(doc(db, 'protocolAudits', `log-${Date.now()}-del`), {
+          ownerId: user.uid,
+          timestampUtc: nowUtcString(),
+          event: clampString(
+            `Deleted user account & vault records for ${targetInfo?.email || targetUid}`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash: randomTxHash(),
+          status: 'Deleted',
+          tone: 'red',
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+        showToast(
+          'User records deleted',
+          `${targetInfo?.displayName || targetUid} removed from Firestore vaults & directory`,
+          'amber'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.DELETE, `users/${targetUid}`, 'Delete user failed');
+      }
+    },
+    [user, isAdmin, adminUsers, showToast, handleAsyncWriteError]
+  );
+
+  const adminReviewWithdrawal = useCallback(
+    async (
+      requestId: string,
+      decision: 'Approved' | 'Rejected',
+      reviewNote?: string
+    ): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as ${ADMIN_EMAIL} to review withdrawals.`;
+        showToast('SecOps Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      try {
+        const reqRef = doc(db, 'withdrawalRequests', requestId);
+        const reqSnap = await getDoc(reqRef);
+        if (!reqSnap.exists()) {
+          return { ok: false, error: 'Withdrawal request no longer exists.' };
+        }
+        const reqData = reqSnap.data();
+        if (reqData.status !== 'Pending Review') {
+          return { ok: false, error: `Request was already ${String(reqData.status)}.` };
+        }
+
+        const ownerId = String(reqData.ownerId ?? '');
+        const usdAmount = Number(reqData.usdAmount ?? 0);
+        const assetSymbol = ALL_CRYPTO_SYMBOLS.includes(reqData.assetSymbol as CryptoAssetSymbol)
+          ? (reqData.assetSymbol as CryptoAssetSymbol)
+          : 'USDC';
+        const coinAmount = Number(reqData.coinAmount ?? 0);
+        const recipientAddr = String(reqData.recipientAddress ?? '');
+        const txHash = String(reqData.txHash ?? randomTxHash());
+        const cleanNote = clampString(
+          reviewNote ||
+            (decision === 'Approved'
+              ? 'Anti-fraud verification passed & broadcast'
+              : 'Blocked by anti-fraud screening — funds returned'),
+          240
+        );
+
+        const batch = writeBatch(db);
+        batch.update(reqRef, {
+          status: decision,
+          reviewedBy: clampString(user.email || ADMIN_EMAIL, 200),
+          reviewNote: cleanNote,
+          updatedAt: serverTimestamp(),
+        });
+
+        if (decision === 'Rejected' && ownerId && usdAmount > 0) {
+          const vaultRef = doc(db, 'vaults', ownerId);
+          const vaultSnap = await getDoc(vaultRef);
+          if (vaultSnap.exists()) {
+            const vData = vaultSnap.data();
+            const prevLiquid = Number(vData.liquidBalance ?? 0);
+            const prevAlloc = sanitizeAllocations(vData.assetAllocations);
+            const nextLiquid = Number((prevLiquid + usdAmount).toFixed(2));
+            const nextAlloc = reconcileAllocations(
+              {
+                ...prevAlloc,
+                [assetSymbol]: Number(((prevAlloc[assetSymbol] ?? 0) + usdAmount).toFixed(2)),
+              },
+              nextLiquid
+            );
+            batch.update(vaultRef, {
+              liquidBalance: nextLiquid,
+              assetAllocations: nextAlloc,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+
+        if (ownerId) {
+          const vaultCheckSnap = await getDoc(doc(db, 'vaults', ownerId));
+          if (vaultCheckSnap.exists()) {
+            batch.set(doc(db, 'vaults', ownerId, 'activity', `log-${Date.now()}`), {
+              ownerId,
+              timestampUtc: nowUtcString(),
+              event: clampString(
+                decision === 'Approved'
+                  ? `Approved withdrawal ${coinAmount} ${assetSymbol} ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) to ${formatShortAddress(recipientAddr)}`
+                  : `Rejected & refunded ${coinAmount} ${assetSymbol} ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) — ${cleanNote}`,
+                BLUEPRINT_BOUNDS.MAX_EVENT
+              ),
+              signers: 'SecOps Anti-Fraud',
+              txHash,
+              status: decision,
+              tone: decision === 'Approved' ? 'emerald' : 'red',
+              createdAt: serverTimestamp(),
+            });
+          }
+        }
+
+        batch.set(doc(db, 'protocolAudits', `log-${Date.now()}-wd`), {
+          ownerId: user.uid,
+          timestampUtc: nowUtcString(),
+          event: clampString(
+            `${decision} withdrawal (${coinAmount} ${assetSymbol} / $${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) for ${String(reqData.ownerEmail || ownerId)}`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash,
+          status: decision,
+          tone: decision === 'Approved' ? 'emerald' : 'amber',
+          createdAt: serverTimestamp(),
+        });
+
+        await batch.commit();
+        showToast(
+          decision === 'Approved' ? 'Withdrawal approved' : 'Withdrawal rejected & refunded',
+          decision === 'Approved'
+            ? `${coinAmount} ${assetSymbol} cleared for ${String(reqData.ownerEmail || ownerId)}`
+            : `$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} returned to user wallet`,
+          decision === 'Approved' ? 'emerald' : 'amber'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, `withdrawalRequests/${requestId}`, 'Review failed');
+      }
+    },
+    [user, isAdmin, showToast, handleAsyncWriteError]
   );
 
   const runShardHealthCheck = useCallback(async (): Promise<MutationResult> => {
@@ -3123,8 +3934,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast(
           'Webthreeledgerbackup setup complete',
           withSandboxFunds
-            ? 'Sandbox assets loaded — stake or test quantum-protected transfers anytime'
-            : `Account ${shortWalletAddress} is live and ready for multi-asset deposits`,
+            ? 'Assets loaded — stake or transfer anytime'
+            : 'Your quantum-secured account is live and ready for multi-asset deposits',
           'emerald'
         );
         return { ok: true };
@@ -3132,7 +3943,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Failed to complete onboarding');
       }
     },
-    [user, shortWalletAddress, showToast, handleAsyncWriteError]
+    [user, showToast, handleAsyncWriteError]
   );
 
   const completeRecoveryRotation = useCallback(
@@ -3739,6 +4550,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         resendVerification,
         refreshEmailVerification,
         authMethod,
+        userCountry,
+        userPhoneNumber,
         isEmailUnverified,
         pendingSignupEmail,
         setPendingSignupEmail,
@@ -3766,6 +4579,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         seedBackupProtected,
         recoveryItems,
         seedRecoveries,
+        adminUsers,
+        withdrawalRequests,
         auditLog,
         protocolAuditLog,
         toast,
@@ -3781,6 +4596,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updatePrimaryDeviceName,
         pingInheritanceHeartbeat,
         updateCompanyTreasury,
+        adminFundUserVault,
+        adminDeleteUserAccount,
+        adminReviewWithdrawal,
         loadDemoSandboxFunds,
         claimYield,
         stakeAsset,

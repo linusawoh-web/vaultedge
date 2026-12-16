@@ -1,6 +1,6 @@
 import type { CryptoAssetSymbol } from '../context/VaultContext';
 
-export type TrackedPriceSymbol = CryptoAssetSymbol | 'BNB';
+export type TrackedPriceSymbol = CryptoAssetSymbol;
 
 export interface LiveAssetQuote {
   symbol: TrackedPriceSymbol;
@@ -9,7 +9,7 @@ export interface LiveAssetQuote {
 }
 
 export interface LivePriceFeedResult {
-  quotes: Record<TrackedPriceSymbol, LiveAssetQuote>;
+  quotes: Partial<Record<TrackedPriceSymbol, LiveAssetQuote>>;
   source: string;
   updatedAt: string;
 }
@@ -19,9 +19,22 @@ const COINGECKO_IDS: Record<string, TrackedPriceSymbol> = {
   ethereum: 'ETH',
   solana: 'SOL',
   'usd-coin': 'USDC',
+  tether: 'USDT',
+  binancecoin: 'BNB',
   ripple: 'XRP',
   stellar: 'XLM',
-  binancecoin: 'BNB',
+  cardano: 'ADA',
+  dogecoin: 'DOGE',
+  'avalanche-2': 'AVAX',
+  tron: 'TRX',
+  polkadot: 'DOT',
+  chainlink: 'LINK',
+  litecoin: 'LTC',
+  'the-open-network': 'TON',
+  'shiba-inu': 'SHIB',
+  uniswap: 'UNI',
+  'matic-network': 'POL',
+  arbitrum: 'ARB',
 };
 
 const KRAKEN_PAIRS: Record<string, TrackedPriceSymbol> = {
@@ -31,14 +44,32 @@ const KRAKEN_PAIRS: Record<string, TrackedPriceSymbol> = {
   ETHUSD: 'ETH',
   SOLUSD: 'SOL',
   USDCUSD: 'USDC',
+  USDTZUSD: 'USDT',
+  USDTUSD: 'USDT',
   XXRPZUSD: 'XRP',
   XRPUSD: 'XRP',
   XXLMZUSD: 'XLM',
   XLMUSD: 'XLM',
+  ADAUSD: 'ADA',
+  XDGUSD: 'DOGE',
+  DOGEUSD: 'DOGE',
+  AVAXUSD: 'AVAX',
+  TRXUSD: 'TRX',
+  DOTUSD: 'DOT',
+  LINKUSD: 'LINK',
+  XLTCZUSD: 'LTC',
+  LTCUSD: 'LTC',
+  TONUSD: 'TON',
+  SHIBUSD: 'SHIB',
+  UNIUSD: 'UNI',
+  POLUSD: 'POL',
+  ARBUSD: 'ARB',
 };
 
-function hasRequiredQuotes(map: Partial<Record<TrackedPriceSymbol, LiveAssetQuote>>): map is Record<TrackedPriceSymbol, LiveAssetQuote> {
-  const required: CryptoAssetSymbol[] = ['BTC', 'ETH', 'SOL', 'USDC', 'XRP', 'XLM'];
+const ALL_TRACKED_SYMBOLS: TrackedPriceSymbol[] = Object.values(COINGECKO_IDS);
+
+function hasRequiredQuotes(map: Partial<Record<TrackedPriceSymbol, LiveAssetQuote>>): boolean {
+  const required: TrackedPriceSymbol[] = ['BTC', 'ETH', 'SOL', 'USDC'];
   return required.every((sym) => {
     const q = map[sym];
     return Boolean(q && Number.isFinite(q.usd) && q.usd > 0);
@@ -61,7 +92,7 @@ async function fetchWithTimeout(url: string, timeoutMs = 6000): Promise<Response
 
 async function fetchFromServerProxy(): Promise<LivePriceFeedResult | null> {
   try {
-    const res = await fetchWithTimeout('/api/prices', 4500);
+    const res = await fetchWithTimeout(`/api/prices?t=${Date.now()}`, 4500);
     if (!res.ok) return null;
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) return null;
@@ -84,8 +115,8 @@ async function fetchFromServerProxy(): Promise<LivePriceFeedResult | null> {
 
 async function fetchFromCoinGecko(): Promise<LivePriceFeedResult | null> {
   try {
-    const url =
-      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,usd-coin,ripple,stellar,binancecoin&vs_currencies=usd&include_24hr_change=true';
+    const ids = Object.keys(COINGECKO_IDS).join(',');
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
     const res = await fetchWithTimeout(url, 6000);
     if (!res.ok) return null;
     const json = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
@@ -101,11 +132,8 @@ async function fetchFromCoinGecko(): Promise<LivePriceFeedResult | null> {
       }
     }
     if (!hasRequiredQuotes(quotes)) return null;
-    if (!quotes.BNB) {
-      quotes.BNB = { symbol: 'BNB', usd: quotes.ETH.usd * 0.3, change24hPct: null };
-    }
     return {
-      quotes: quotes as Record<TrackedPriceSymbol, LiveAssetQuote>,
+      quotes,
       source: 'coingecko',
       updatedAt: new Date().toISOString(),
     };
@@ -117,7 +145,10 @@ async function fetchFromCoinGecko(): Promise<LivePriceFeedResult | null> {
 async function fetchFromKrakenAndCoinbase(): Promise<LivePriceFeedResult | null> {
   try {
     const [krakenRes, coinbaseRes] = await Promise.allSettled([
-      fetchWithTimeout('https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,XRPUSD,XLMUSD', 6000),
+      fetchWithTimeout(
+        'https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,USDTUSD,XRPUSD,XLMUSD,ADAUSD,DOGEUSD,AVAXUSD,TRXUSD,DOTUSD,LINKUSD,LTCUSD,TONUSD,SHIBUSD,UNIUSD,POLUSD,ARBUSD',
+        6000
+      ),
       fetchWithTimeout('https://api.coinbase.com/v2/exchange-rates?currency=USD', 6000),
     ]);
 
@@ -142,24 +173,18 @@ async function fetchFromKrakenAndCoinbase(): Promise<LivePriceFeedResult | null>
     if (coinbaseRes.status === 'fulfilled' && coinbaseRes.value.ok) {
       const data = (await coinbaseRes.value.json()) as { data?: { rates?: Record<string, string> } };
       const rates = data?.data?.rates || {};
-      const syms: TrackedPriceSymbol[] = ['BTC', 'ETH', 'SOL', 'USDC', 'XRP', 'XLM', 'BNB'];
-      for (const sym of syms) {
-        const inv = Number(rates[sym]);
-        if (Number.isFinite(inv) && inv > 0) {
-          const usd = 1 / inv;
-          if (!quotes[sym]) {
-            quotes[sym] = { symbol: sym, usd, change24hPct: null };
-          }
+      for (const sym of ALL_TRACKED_SYMBOLS) {
+        const rateKey = sym === 'POL' && !rates.POL ? 'MATIC' : sym;
+        const inv = Number(rates[rateKey]);
+        if (Number.isFinite(inv) && inv > 0 && !quotes[sym]) {
+          quotes[sym] = { symbol: sym, usd: 1 / inv, change24hPct: null };
         }
       }
     }
 
     if (!hasRequiredQuotes(quotes)) return null;
-    if (!quotes.BNB) {
-      quotes.BNB = { symbol: 'BNB', usd: quotes.ETH.usd * 0.3, change24hPct: null };
-    }
     return {
-      quotes: quotes as Record<TrackedPriceSymbol, LiveAssetQuote>,
+      quotes,
       source: 'kraken+coinbase',
       updatedAt: new Date().toISOString(),
     };
@@ -180,11 +205,22 @@ export async function fetchLiveCryptoPrices(): Promise<LivePriceFeedResult | nul
 
 export function formatCoinUsdPrice(priceUsd: number): string {
   if (!Number.isFinite(priceUsd) || priceUsd <= 0) return 'Live...';
-  const decimals = priceUsd < 2 ? 4 : 2;
+  const decimals = priceUsd < 0.005 ? 6 : priceUsd < 2 ? 4 : 2;
   return `$${priceUsd.toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   })}`;
+}
+
+export function formatCoinAmount(amount: number, symbol: string): string {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return symbol === 'USDC' || symbol === 'USDT' ? '0.00' : '0.0000';
+  }
+  if (symbol === 'USDC' || symbol === 'USDT') return amount.toFixed(2);
+  if (symbol === 'SHIB') return amount >= 1 ? amount.toLocaleString('en-US', { maximumFractionDigits: 0 }) : amount.toFixed(2);
+  if (amount >= 100) return amount.toFixed(2);
+  if (amount >= 1) return amount.toFixed(4);
+  return amount.toFixed(6);
 }
 
 export function formatChange24h(pct: number | null | undefined): string {

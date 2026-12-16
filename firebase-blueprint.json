@@ -526,6 +526,98 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "External crypto withdrawal queued for anti-fraud verification and SecOps Admin approval or rejection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "assetSymbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "coinAmount": {
+          "type": "number"
+        },
+        "usdAmount": {
+          "type": "number"
+        },
+        "recipientAddress": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "riskScore": {
+          "type": "number"
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High"]
+        },
+        "riskReason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending Review", "Approved", "Rejected"]
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "txHash": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "ownerName",
+        "assetSymbol",
+        "coinAmount",
+        "usdAmount",
+        "recipientAddress",
+        "riskScore",
+        "riskLevel",
+        "riskReason",
+        "status",
+        "txHash",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -556,6 +648,10 @@
     "/treasuryDeposits/{depositId}": {
       "schema": { "$ref": "#/entities/TreasuryDeposit" },
       "description": "Immutable ledger of user deposits via generated personal addresses and connected DeFi wallets routed to the company treasury."
+    },
+    "/withdrawalRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "Anti-fraud withdrawal review queue managed by SecOps Admins."
     },
     "/recoveryMonitor/{requestId}": {
       "schema": { "$ref": "#/entities/RecoveryMonitorItem" },

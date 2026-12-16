@@ -147,10 +147,10 @@ export const QrScannerBox: React.FC<QrScannerBoxProps> = ({ onDetected, onClose 
   };
 
   return (
-    <div className="bg-canvas border border-vault-blue rounded-md p-3 flex flex-col gap-2.5">
+    <div className="bg-[#06070D] border border-cyan-400/30 rounded-xl p-3.5 flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-label text-label-md text-on-surface flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-body-md text-vault-blue" aria-hidden="true">
+        <span className="font-label text-label-md text-white flex items-center gap-1.5">
+          <span className="material-symbols-outlined text-body-md text-cyan-300" aria-hidden="true">
             qr_code_scanner
           </span>
           Scan Wallet QR Code
@@ -161,14 +161,14 @@ export const QrScannerBox: React.FC<QrScannerBoxProps> = ({ onDetected, onClose 
             stopCamera();
             onClose();
           }}
-          className="px-2.5 py-1 rounded bg-surface border border-border font-label text-label-sm text-on-surface hover:bg-surface-subtle"
+          className="px-3 py-1 rounded-full bg-white/[0.05] border border-white/15 font-label text-label-sm text-white hover:bg-white/[0.1]"
         >
           Close
         </button>
       </div>
 
       {cameraState !== 'unavailable' ? (
-        <div className="relative rounded overflow-hidden border border-border bg-operator-canvas aspect-video max-h-48 w-full flex items-center justify-center">
+        <div className="relative rounded-xl overflow-hidden border border-white/15 bg-[#05050A] aspect-video max-h-48 w-full flex items-center justify-center">
           <video
             ref={videoRef}
             playsInline
@@ -176,12 +176,12 @@ export const QrScannerBox: React.FC<QrScannerBoxProps> = ({ onDetected, onClose 
             className="w-full h-full object-cover"
           />
           {cameraState === 'starting' && (
-            <span className="absolute font-label text-label-sm text-operator-on-surface bg-operator-canvas/80 px-3 py-1 rounded">
+            <span className="absolute font-label text-label-sm text-white bg-[#05050A]/80 px-3 py-1 rounded-full border border-white/15">
               Starting camera...
             </span>
           )}
           <div
-            className="pointer-events-none absolute inset-6 border-2 border-emerald/70 rounded"
+            className="pointer-events-none absolute inset-6 border-2 border-emerald-400/70 rounded-lg"
             aria-hidden="true"
           />
         </div>
@@ -190,13 +190,13 @@ export const QrScannerBox: React.FC<QrScannerBoxProps> = ({ onDetected, onClose 
       <canvas ref={canvasRef} className="hidden" />
 
       {errorMsg && (
-        <p className="font-body text-body-sm text-amber-ink bg-amber-container rounded px-2.5 py-2">
+        <p className="font-body text-body-sm text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-xl px-3 py-2">
           {errorMsg}
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-body text-body-sm text-on-surface-muted">
+        <span className="font-body text-body-sm text-slate-400">
           Or upload a QR screenshot:
         </span>
         <input
@@ -209,7 +209,7 @@ export const QrScannerBox: React.FC<QrScannerBoxProps> = ({ onDetected, onClose 
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="min-h-[44px] px-3 py-2 rounded bg-surface border border-border font-label text-label-md text-vault-blue hover:bg-surface-subtle inline-flex items-center gap-1.5"
+          className="min-h-[40px] px-4 py-1.5 rounded-full bg-white/[0.05] border border-white/15 font-label text-label-md text-cyan-300 hover:bg-white/[0.1] inline-flex items-center gap-1.5"
         >
           <span className="material-symbols-outlined text-body-md" aria-hidden="true">
             upload_file

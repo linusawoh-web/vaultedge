@@ -4,13 +4,13 @@ interface VaultLogoProps {
   dark?: boolean;
 }
 
-export const VaultLogo: React.FC<VaultLogoProps> = ({ dark = false }) => {
+export const VaultLogo: React.FC<VaultLogoProps> = ({ dark = true }) => {
   return (
     <span
-      className={`w-9 h-9 rounded inline-flex items-center justify-center shrink-0 ${
+      className={`w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 transition-transform duration-300 ${
         dark
-          ? 'bg-operator-canvas border border-operator-border'
-          : 'bg-primary text-on-primary'
+          ? 'bg-[#0B0D16] border border-white/15 shadow-[0_0_18px_-4px_rgba(34,211,238,0.28)]'
+          : 'bg-[#131625] border border-white/15'
       }`}
       aria-hidden="true"
     >
@@ -23,7 +23,7 @@ export const VaultLogo: React.FC<VaultLogoProps> = ({ dark = false }) => {
         />
         <path
           d="M9.5 12.25L11.25 14L15 10"
-          stroke={dark ? '#F8FAFC' : '#FFFFFF'}
+          stroke="#F8FAFC"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"

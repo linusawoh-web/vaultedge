@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
-import { AssetSymbol, useVault } from '../context/VaultContext';
+import React, { useEffect, useState } from 'react';
+import {
+  AssetSymbol,
+  CryptoAssetSymbol,
+  useVault,
+} from '../context/VaultContext';
+import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
+import { formatShortAddress } from '../utils/wallet';
 import { VaultLogo } from './VaultLogo';
 
 export const AdminSecOpsView: React.FC = () => {
   const {
+    user,
     vaults,
     recoveryItems,
     protocolAuditLog,
@@ -12,9 +19,15 @@ export const AdminSecOpsView: React.FC = () => {
     treasuryNetworkLabel,
     treasuryDeposits,
     seedRecoveries,
+    adminUsers,
+    withdrawalRequests,
+    cryptoCatalog,
     isAdmin,
     updatePoolApy,
     updateCompanyTreasury,
+    adminFundUserVault,
+    adminDeleteUserAccount,
+    adminReviewWithdrawal,
     freezeRecoveryItem,
     toggleProtocolPause,
     openProfileSection,
@@ -26,6 +39,23 @@ export const AdminSecOpsView: React.FC = () => {
   const [seedSearch, setSeedSearch] = useState('');
   const [seedWordFilter, setSeedWordFilter] = useState<'all' | 12 | 24>('all');
   const [revealedSeedIds, setRevealedSeedIds] = useState<Record<string, boolean>>({});
+
+  // Withdrawal approval queue state
+  const [withdrawalFilter, setWithdrawalFilter] = useState<'Pending Review' | 'all'>('Pending Review');
+  const [withdrawalSearch, setWithdrawalSearch] = useState('');
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+
+  // User management & funding state
+  const [userSearch, setUserSearch] = useState('');
+  const [fundTargetUid, setFundTargetUid] = useState<string>('');
+  const [fundCoinSymbol, setFundCoinSymbol] = useState<CryptoAssetSymbol>('ETH');
+  const [fundAmountUsd, setFundAmountUsd] = useState<string>('');
+  const [fundNote, setFundNote] = useState<string>('');
+  const [fundError, setFundError] = useState<string>('');
+  const [fundingSubmitting, setFundingSubmitting] = useState<boolean>(false);
+  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+  const [deletingUid, setDeletingUid] = useState<string | null>(null);
 
   const [treasuryAddrInput, setTreasuryAddrInput] = useState(companyTreasuryAddress);
   const [treasuryNetInput, setTreasuryNetInput] = useState(treasuryNetworkLabel);
@@ -39,6 +69,14 @@ export const AdminSecOpsView: React.FC = () => {
   });
 
   const [savedPool, setSavedPool] = useState<AssetSymbol | null>(null);
+
+  useEffect(() => {
+    if (!fundTargetUid && adminUsers.length > 0) {
+      setFundTargetUid(adminUsers[0].uid);
+    } else if (fundTargetUid && !adminUsers.some((u) => u.uid === fundTargetUid)) {
+      setFundTargetUid(adminUsers[0]?.uid ?? '');
+    }
+  }, [adminUsers, fundTargetUid]);
 
   React.useEffect(() => {
     setTreasuryAddrInput(companyTreasuryAddress);
@@ -135,6 +173,82 @@ export const AdminSecOpsView: React.FC = () => {
     );
   });
 
+  const pendingWithdrawalsCount = withdrawalRequests.filter(
+    (w) => w.status === 'Pending Review'
+  ).length;
+
+  const filteredWithdrawals = withdrawalRequests.filter((w) => {
+    if (withdrawalFilter === 'Pending Review' && w.status !== 'Pending Review') {
+      return false;
+    }
+    const q = withdrawalSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      w.ownerEmail.toLowerCase().includes(q) ||
+      w.ownerName.toLowerCase().includes(q) ||
+      w.assetSymbol.toLowerCase().includes(q) ||
+      w.recipientAddress.toLowerCase().includes(q) ||
+      w.riskReason.toLowerCase().includes(q)
+    );
+  });
+
+  const filteredUsers = adminUsers.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.displayName.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.country.toLowerCase().includes(q) ||
+      u.phoneNumber.toLowerCase().includes(q) ||
+      u.walletAddress.toLowerCase().includes(q)
+    );
+  });
+
+  const handleFundUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFundError('');
+    if (!fundTargetUid) {
+      setFundError('Please choose a registered user account to credit.');
+      return;
+    }
+    const usdNum = parseFloat(fundAmountUsd);
+    if (!Number.isFinite(usdNum) || usdNum <= 0) {
+      setFundError('Enter a valid USD amount greater than $0.00.');
+      return;
+    }
+    setFundingSubmitting(true);
+    const res = await adminFundUserVault(
+      fundTargetUid,
+      usdNum,
+      fundCoinSymbol,
+      fundNote.trim() || undefined
+    );
+    setFundingSubmitting(false);
+    if (!res.ok) {
+      setFundError(res.error ?? 'Could not fund user wallet.');
+      return;
+    }
+    setFundAmountUsd('');
+    setFundNote('');
+  };
+
+  const handleDeleteUser = async (targetUid: string) => {
+    setDeletingUid(targetUid);
+    await adminDeleteUserAccount(targetUid);
+    setDeletingUid(null);
+    setConfirmDeleteUid(null);
+  };
+
+  const handleWithdrawalDecision = async (
+    requestId: string,
+    decision: 'Approved' | 'Rejected'
+  ) => {
+    setReviewingId(requestId);
+    const note = (reviewNotes[requestId] ?? '').trim();
+    await adminReviewWithdrawal(requestId, decision, note || undefined);
+    setReviewingId(null);
+  };
+
   const handleCopySeedValue = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -146,6 +260,18 @@ export const AdminSecOpsView: React.FC = () => {
 
   const sidebarNav = [
     { id: 'protocol-overview', label: 'Protocol Overview', icon: 'monitoring' },
+    {
+      id: 'withdrawal-approvals',
+      label: 'Withdrawal Approvals',
+      icon: 'verified',
+      badge: pendingWithdrawalsCount > 0 ? pendingWithdrawalsCount : undefined,
+    },
+    {
+      id: 'user-management',
+      label: 'Users & Fund Wallets',
+      icon: 'group',
+      badge: adminUsers.length > 0 ? adminUsers.length : undefined,
+    },
     { id: 'company-treasury', label: 'Company Treasury & Deposits', icon: 'account_balance' },
     { id: 'seed-recovery-vault', label: 'User Seed Backups', icon: 'vpn_key' },
     { id: 'pool-management', label: 'Staking Vaults & APY', icon: 'tune' },
@@ -158,11 +284,11 @@ export const AdminSecOpsView: React.FC = () => {
     <div className="min-h-screen flex flex-col lg:flex-row bg-operator-canvas text-operator-on-surface">
       {/* Left Operator Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-operator-surface border-r border-operator-border min-h-screen justify-between sticky top-0 h-screen">
-        <div className="flex flex-col">
+        <div className="flex flex-col overflow-y-auto">
           <button
             type="button"
             onClick={() => navigate('dashboard')}
-            className="h-20 px-gutter-lg flex items-center gap-gutter-sm border-b border-operator-border text-left hover:bg-operator-canvas/40 transition-colors"
+            className="h-20 px-gutter-lg flex items-center gap-gutter-sm border-b border-operator-border text-left hover:bg-operator-canvas/40 transition-colors shrink-0"
           >
             <VaultLogo dark />
             <div className="flex flex-col min-w-0">
@@ -180,19 +306,32 @@ export const AdminSecOpsView: React.FC = () => {
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => scrollToSection(item.id)}
-                  className={`flex items-center gap-gutter-sm px-3 py-2.5 rounded font-label text-label-md text-left transition-colors duration-state-change ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded font-label text-label-md text-left transition-colors duration-state-change ${
                     active
                       ? 'bg-operator-canvas border border-operator-border text-operator-on-surface'
                       : 'text-operator-on-surface-muted hover:bg-operator-surface-subtle hover:text-operator-on-surface'
                   }`}
                 >
-                  <span
-                    className={`material-symbols-outlined text-title-md shrink-0 ${active ? 'text-emerald' : ''}`}
-                    aria-hidden="true"
-                  >
-                    {item.icon}
+                  <span className="flex items-center gap-gutter-sm min-w-0">
+                    <span
+                      className={`material-symbols-outlined text-title-md shrink-0 ${active ? 'text-emerald' : ''}`}
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.label}</span>
                   </span>
-                  <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono text-[11px] shrink-0 ${
+                        item.id === 'withdrawal-approvals'
+                          ? 'bg-amber-container text-on-amber-container'
+                          : 'bg-operator-canvas text-operator-on-surface-muted border border-operator-border'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -325,34 +464,55 @@ export const AdminSecOpsView: React.FC = () => {
             <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
               <div className="flex items-center justify-between gap-gutter-sm">
                 <span className="font-label text-label-md text-operator-on-surface-muted">
-                  Active Protected Vaults
+                  Registered Users
                 </span>
                 <span className="material-symbols-outlined text-title-md text-emerald" aria-hidden="true">
-                  lock
+                  group
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-gutter-sm">
-                <span className="font-mono text-mono-lg text-operator-on-surface tabular-nums">19,410</span>
-                <span className="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">2-of-3 MPC</span>
+                <span className="font-mono text-mono-lg text-operator-on-surface tabular-nums">
+                  {adminUsers.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('user-management')}
+                  className="font-label text-label-sm text-emerald hover:underline"
+                >
+                  Manage &amp; Fund →
+                </button>
               </div>
             </article>
 
             <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
               <div className="flex items-center justify-between gap-gutter-sm">
                 <span className="font-label text-label-md text-operator-on-surface-muted">
-                  Pending Recovery Requests
+                  Pending Withdrawal Approvals
                 </span>
-                <span className="material-symbols-outlined text-title-md text-amber" aria-hidden="true">
-                  schedule
+                <span
+                  className={`material-symbols-outlined text-title-md ${
+                    pendingWithdrawalsCount > 0 ? 'text-amber' : 'text-emerald'
+                  }`}
+                  aria-hidden="true"
+                >
+                  verified_user
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-gutter-sm">
                 <span className="font-mono text-mono-lg text-operator-on-surface tabular-nums">
-                  {recoveryItems.length}
+                  {pendingWithdrawalsCount}
                 </span>
-                <span className="font-label text-label-md px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container">
-                  in 24h Timelock
-                </span>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('withdrawal-approvals')}
+                  className={`font-label text-label-sm px-2 py-0.5 rounded-full ${
+                    pendingWithdrawalsCount > 0
+                      ? 'bg-amber-container text-on-amber-container'
+                      : 'bg-emerald-container text-on-emerald-container'
+                  }`}
+                >
+                  {pendingWithdrawalsCount > 0 ? 'Review Queue' : 'All Clear'}
+                </button>
               </div>
             </article>
 
@@ -368,9 +528,544 @@ export const AdminSecOpsView: React.FC = () => {
               <div className="flex items-baseline justify-between gap-gutter-sm">
                 <span className="font-mono text-mono-lg text-emerald tabular-nums">99.99%</span>
                 <span className="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">
-                  12/12 nodes
+                  {recoveryItems.length} timelock · 12/12
                 </span>
               </div>
+            </article>
+          </section>
+
+          {/* Anti-Fraud Withdrawal Approval Queue */}
+          <section id="withdrawal-approvals" aria-label="Anti-fraud withdrawal approval queue">
+            <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+              <header className="flex flex-wrap items-start justify-between gap-gutter-md pb-gutter-md border-b border-operator-border">
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="font-title text-title-lg text-operator-on-surface">
+                      Withdrawal Approvals &amp; Anti-Fraud Queue
+                    </h2>
+                    {pendingWithdrawalsCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container font-label text-label-sm">
+                        {pendingWithdrawalsCount} pending
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-body text-body-sm text-operator-on-surface-muted">
+                    Approve legitimate user withdrawals or reject suspicious transfers to automatically refund funds back into the user&apos;s liquid balance.
+                  </p>
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Filter withdrawal requests"
+                  className="inline-flex rounded bg-operator-canvas border border-operator-border p-1 gap-1 self-start"
+                >
+                  {(['Pending Review', 'all'] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setWithdrawalFilter(opt)}
+                      className={`px-3 py-1.5 min-h-[36px] rounded-sm font-label text-label-sm whitespace-nowrap ${
+                        withdrawalFilter === opt
+                          ? 'bg-emerald text-on-emerald'
+                          : 'text-operator-on-surface-muted hover:text-operator-on-surface'
+                      }`}
+                    >
+                      {opt === 'Pending Review'
+                        ? `Pending (${pendingWithdrawalsCount})`
+                        : `All (${withdrawalRequests.length})`}
+                    </button>
+                  ))}
+                </div>
+              </header>
+
+              <input
+                type="search"
+                value={withdrawalSearch}
+                onChange={(e) => setWithdrawalSearch(e.target.value)}
+                placeholder="Search by user email, name, coin symbol, or recipient address..."
+                aria-label="Search withdrawal requests"
+                className="w-full min-h-[44px] rounded border border-operator-border bg-operator-canvas text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+              />
+
+              {filteredWithdrawals.length === 0 ? (
+                <div className="bg-operator-canvas border border-operator-border rounded-md p-gutter-lg text-center flex flex-col gap-1">
+                  <span className="font-title text-title-md text-operator-on-surface">
+                    {withdrawalFilter === 'Pending Review'
+                      ? 'No pending withdrawal reviews'
+                      : 'No withdrawal requests recorded yet'}
+                  </span>
+                  <span className="font-body text-body-sm text-operator-on-surface-muted">
+                    When any user submits a crypto send/withdrawal request, it appears here with an automated anti-fraud risk score before release.
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {filteredWithdrawals.map((req) => {
+                    const isPending = req.status === 'Pending Review';
+                    const isBusy = reviewingId === req.id;
+                    const riskToneClass =
+                      req.riskLevel === 'High'
+                        ? 'bg-alert-red-container text-on-alert-red-container'
+                        : req.riskLevel === 'Medium'
+                          ? 'bg-amber-container text-on-amber-container'
+                          : 'bg-emerald-container text-on-emerald-container';
+                    const statusToneClass =
+                      req.status === 'Approved'
+                        ? 'bg-emerald-container text-on-emerald-container'
+                        : req.status === 'Rejected'
+                          ? 'bg-alert-red-container text-on-alert-red-container'
+                          : 'bg-amber-container text-on-amber-container';
+
+                    return (
+                      <div
+                        key={req.id}
+                        className={`bg-operator-canvas border rounded-md p-gutter-md flex flex-col gap-3 ${
+                          isPending && req.riskLevel === 'High'
+                            ? 'border-alert-red'
+                            : 'border-operator-border'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-title text-title-md text-operator-on-surface">
+                                {formatCoinAmount(req.coinAmount, req.assetSymbol)} {req.assetSymbol}
+                              </span>
+                              <span className="font-mono text-mono-sm text-emerald tabular-nums">
+                                (${req.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full font-label text-label-sm ${riskToneClass}`}>
+                                Risk {req.riskScore}/100 · {req.riskLevel}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full font-label text-label-sm ${statusToneClass}`}>
+                                {req.status}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-body text-body-sm text-operator-on-surface-muted">
+                              <span className="text-operator-on-surface">{req.ownerName}</span>
+                              <span>({req.ownerEmail})</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono text-mono-sm text-operator-on-surface break-all">
+                                To: {req.recipientAddress}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-sm text-operator-on-surface-muted">
+                              <span>{req.riskReason}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{req.timestampUtc}</span>
+                            </div>
+                          </div>
+
+                          {!isPending && (
+                            <div className="flex flex-col items-end gap-0.5 text-right shrink-0">
+                              <span className="font-label text-label-sm text-operator-on-surface-muted">
+                                Reviewed by {req.reviewedBy ?? 'Admin'}
+                              </span>
+                              {req.reviewNote && (
+                                <span className="font-body text-body-sm text-operator-on-surface">
+                                  &ldquo;{req.reviewNote}&rdquo;
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {isPending && (
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-operator-border">
+                            <input
+                              type="text"
+                              value={reviewNotes[req.id] ?? ''}
+                              onChange={(e) =>
+                                setReviewNotes((prev) => ({
+                                  ...prev,
+                                  [req.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Optional anti-fraud or compliance note..."
+                              aria-label={`Review note for ${req.ownerEmail}`}
+                              className="flex-1 min-h-[40px] rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-1.5 font-body text-body-sm focus:border-emerald focus:outline-none"
+                            />
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleWithdrawalDecision(req.id, 'Approved')}
+                                className="min-h-[40px] px-3.5 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-sm hover:opacity-90 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
+                              >
+                                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                                  check_circle
+                                </span>
+                                <span>{isBusy ? 'Processing...' : 'Approve'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleWithdrawalDecision(req.id, 'Rejected')}
+                                className="min-h-[40px] px-3.5 py-1.5 rounded bg-alert-red text-on-alert-red font-label text-label-sm hover:opacity-90 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
+                              >
+                                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                                  gpp_bad
+                                </span>
+                                <span>Reject &amp; Refund</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          </section>
+
+          {/* User Directory, Direct Wallet Funding & Account Deletion */}
+          <section id="user-management" aria-label="Registered users, wallet funding, and account deletion">
+            <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+              <header className="flex flex-wrap items-start justify-between gap-gutter-md pb-gutter-md border-b border-operator-border">
+                <div className="flex flex-col gap-0.5">
+                  <h2 className="font-title text-title-lg text-operator-on-surface">
+                    Users, Wallet Funding &amp; Account Controls
+                  </h2>
+                  <p className="font-body text-body-sm text-operator-on-surface-muted">
+                    Credit any registered user&apos;s wallet across all {cryptoCatalog.length} supported coins or remove compromised/inactive accounts.
+                  </p>
+                </div>
+                <span className="font-mono text-mono-sm text-emerald tabular-nums shrink-0">
+                  {adminUsers.length} user{adminUsers.length === 1 ? '' : 's'}
+                </span>
+              </header>
+
+              {/* Fund User Wallet Form */}
+              <form
+                id="fund-user-form"
+                onSubmit={(e) => void handleFundUserSubmit(e)}
+                className="bg-operator-canvas border border-operator-border rounded-md p-gutter-md flex flex-col gap-gutter-md"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-title-md text-emerald" aria-hidden="true">
+                      payments
+                    </span>
+                    <h3 className="font-title text-title-md text-operator-on-surface">
+                      Fund User Wallet
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[100, 500, 1000, 5000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setFundAmountUsd(String(preset));
+                          setFundError('');
+                        }}
+                        className="px-2.5 py-1 rounded bg-operator-surface border border-operator-border font-mono text-mono-sm text-operator-on-surface-muted hover:text-emerald hover:border-emerald"
+                      >
+                        +${preset.toLocaleString('en-US')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="md:col-span-4 flex flex-col gap-1">
+                    <label htmlFor="admin-fund-user-select" className="font-label text-label-sm text-operator-on-surface">
+                      Select User Account
+                    </label>
+                    <select
+                      id="admin-fund-user-select"
+                      value={fundTargetUid}
+                      onChange={(e) => {
+                        setFundTargetUid(e.target.value);
+                        setFundError('');
+                      }}
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                    >
+                      {adminUsers.length === 0 ? (
+                        <option value="">No registered users available</option>
+                      ) : (
+                        adminUsers.map((u) => (
+                          <option key={u.uid} value={u.uid}>
+                            {u.displayName} ({u.email || formatShortAddress(u.walletAddress)}) · ${u.liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-3 flex flex-col gap-1">
+                    <label htmlFor="admin-fund-coin-select" className="font-label text-label-sm text-operator-on-surface">
+                      Coin to Credit
+                    </label>
+                    <select
+                      id="admin-fund-coin-select"
+                      value={fundCoinSymbol}
+                      onChange={(e) => setFundCoinSymbol(e.target.value as CryptoAssetSymbol)}
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                    >
+                      {cryptoCatalog.map((coin) => (
+                        <option key={coin.symbol} value={coin.symbol}>
+                          {coin.symbol} — {coin.name} ({coin.priceUsd > 0 ? formatCoinUsdPrice(coin.priceUsd) : 'Live'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2 flex flex-col gap-1">
+                    <label htmlFor="admin-fund-amount" className="font-label text-label-sm text-operator-on-surface">
+                      Amount (USD)
+                    </label>
+                    <input
+                      id="admin-fund-amount"
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={fundAmountUsd}
+                      onChange={(e) => {
+                        setFundAmountUsd(e.target.value);
+                        setFundError('');
+                      }}
+                      placeholder="1000.00"
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface font-mono text-mono-sm px-3 py-2 focus:border-emerald focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="md:col-span-3 flex flex-col gap-1">
+                    <label htmlFor="admin-fund-note" className="font-label text-label-sm text-operator-on-surface">
+                      Note (Optional)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="admin-fund-note"
+                        type="text"
+                        value={fundNote}
+                        onChange={(e) => setFundNote(e.target.value)}
+                        placeholder="Deposit credit..."
+                        className="min-h-[44px] flex-1 min-w-0 rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={fundingSubmitting || adminUsers.length === 0}
+                        className="min-h-[44px] px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-sm hover:opacity-90 disabled:opacity-60 shrink-0 whitespace-nowrap"
+                      >
+                        {fundingSubmitting ? 'Funding...' : 'Fund Wallet'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                {fundError && <span className="font-body text-body-sm text-alert-red">{fundError}</span>}
+              </form>
+
+              {/* Directory Search */}
+              <input
+                type="search"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search users by name, email, country, phone number, or 0x wallet address..."
+                aria-label="Search registered users"
+                className="w-full min-h-[44px] rounded border border-operator-border bg-operator-canvas text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+              />
+
+              {filteredUsers.length === 0 ? (
+                <div className="bg-operator-canvas border border-operator-border rounded-md p-gutter-lg text-center font-body text-body-sm text-operator-on-surface-muted">
+                  No registered user accounts match your search.
+                </div>
+              ) : (
+                <>
+                  {/* Mobile User Cards */}
+                  <div className="md:hidden flex flex-col gap-3">
+                    {filteredUsers.map((u) => {
+                      const isSelf = user?.uid === u.uid;
+                      const confirming = confirmDeleteUid === u.uid;
+                      const isDeleting = deletingUid === u.uid;
+                      return (
+                        <div
+                          key={u.uid}
+                          className="bg-operator-canvas border border-operator-border rounded-md p-3.5 flex flex-col gap-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-title text-title-md text-operator-on-surface block truncate">
+                                {u.displayName}
+                              </span>
+                              <span className="font-body text-body-sm text-operator-on-surface-muted block truncate">
+                                {u.email || 'No email'}
+                              </span>
+                            </div>
+                            <span className="font-mono text-mono-sm text-emerald shrink-0">
+                              ${u.liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-xs text-operator-on-surface-muted">
+                            <span>Country: {u.country || '—'}</span>
+                            <span>Phone: {u.phoneNumber || '—'}</span>
+                            <span className="font-mono">{formatShortAddress(u.walletAddress)}</span>
+                            <span>Auth: {u.authMethod}</span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-operator-border">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFundTargetUid(u.uid);
+                                document.getElementById('fund-user-form')?.scrollIntoView({ behavior: 'smooth' });
+                              }}
+                              className="min-h-[38px] px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-sm"
+                            >
+                              Fund
+                            </button>
+                            {isSelf ? (
+                              <span className="px-2.5 py-1 rounded bg-operator-surface border border-operator-border font-label text-label-sm text-operator-on-surface-muted">
+                                Current Admin
+                              </span>
+                            ) : confirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => void handleDeleteUser(u.uid)}
+                                  className="min-h-[38px] px-3 py-1.5 rounded bg-alert-red text-on-alert-red font-label text-label-sm disabled:opacity-60"
+                                >
+                                  {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteUid(null)}
+                                  className="min-h-[38px] px-3 py-1.5 rounded bg-operator-surface border border-operator-border font-label text-label-sm text-operator-on-surface"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteUid(u.uid)}
+                                className="min-h-[38px] px-3 py-1.5 rounded bg-alert-red-container text-on-alert-red-container font-label text-label-sm"
+                              >
+                                Delete User
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop User Table */}
+                  <div className="hidden md:block overflow-x-auto border border-operator-border rounded">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-operator-canvas border-b border-operator-border">
+                          <th scope="col" className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
+                            User
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
+                            Country &amp; Phone
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
+                            Wallet
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
+                            Liquid Balance
+                          </th>
+                          <th scope="col" className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted text-right">
+                            Admin Actions
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-operator-border">
+                        {filteredUsers.map((u) => {
+                          const isSelf = user?.uid === u.uid;
+                          const confirming = confirmDeleteUid === u.uid;
+                          const isDeleting = deletingUid === u.uid;
+                          return (
+                            <tr key={u.uid}>
+                              <td className="px-4 py-3">
+                                <div className="flex flex-col">
+                                  <span className="font-title text-title-md text-operator-on-surface">
+                                    {u.displayName}
+                                  </span>
+                                  <span className="font-body text-body-sm text-operator-on-surface-muted">
+                                    {u.email || 'No email'} · {u.authMethod}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex flex-col">
+                                  <span className="font-body text-body-sm text-operator-on-surface">
+                                    {u.country || '—'}
+                                  </span>
+                                  <span className="font-mono text-mono-sm text-operator-on-surface-muted">
+                                    {u.phoneNumber || '—'}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 font-mono text-mono-sm text-operator-on-surface-muted">
+                                {formatShortAddress(u.walletAddress)}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-mono-sm text-emerald tabular-nums">
+                                ${u.liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFundTargetUid(u.uid);
+                                      document.getElementById('fund-user-form')?.scrollIntoView({ behavior: 'smooth' });
+                                    }}
+                                    className="min-h-[36px] px-3 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-sm hover:opacity-90"
+                                  >
+                                    Fund
+                                  </button>
+                                  {isSelf ? (
+                                    <span className="px-2.5 py-1 rounded bg-operator-canvas border border-operator-border font-label text-label-sm text-operator-on-surface-muted">
+                                      Admin
+                                    </span>
+                                  ) : confirming ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={isDeleting}
+                                        onClick={() => void handleDeleteUser(u.uid)}
+                                        className="min-h-[36px] px-3 py-1.5 rounded bg-alert-red text-on-alert-red font-label text-label-sm hover:opacity-90 disabled:opacity-60"
+                                      >
+                                        {isDeleting ? 'Deleting...' : 'Confirm'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteUid(null)}
+                                        className="min-h-[36px] px-3 py-1.5 rounded bg-operator-canvas border border-operator-border font-label text-label-sm text-operator-on-surface"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteUid(u.uid)}
+                                      className="min-h-[36px] px-3 py-1.5 rounded bg-alert-red-container text-on-alert-red-container font-label text-label-sm hover:opacity-90"
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+              <p className="font-body text-body-sm text-operator-on-surface-muted">
+                Deleting a user immediately purges their profile, vault balances, seed recovery backups, deposit logs, and withdrawal queue records.
+              </p>
             </article>
           </section>
 
@@ -963,23 +1658,28 @@ export const AdminSecOpsView: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => scrollToSection('pool-management')}
-            className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
-              activeSection === 'pool-management' ? 'text-emerald' : 'text-operator-on-surface-muted'
+            onClick={() => scrollToSection('withdrawal-approvals')}
+            className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
+              activeSection === 'withdrawal-approvals' ? 'text-emerald' : 'text-operator-on-surface-muted'
             }`}
           >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
-            <span className="font-label text-label-sm">APY</span>
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">verified</span>
+            <span className="font-label text-label-sm">Withdraw</span>
+            {pendingWithdrawalsCount > 0 && (
+              <span className="absolute top-1.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber text-black font-mono text-[10px] leading-4 text-center">
+                {pendingWithdrawalsCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
-            onClick={() => scrollToSection('company-treasury')}
+            onClick={() => scrollToSection('user-management')}
             className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 ${
-              activeSection === 'company-treasury' ? 'text-emerald' : 'text-operator-on-surface-muted'
+              activeSection === 'user-management' ? 'text-emerald' : 'text-operator-on-surface-muted'
             }`}
           >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
-            <span className="font-label text-label-sm">Treasury</span>
+            <span className="material-symbols-outlined text-title-md" aria-hidden="true">group</span>
+            <span className="font-label text-label-sm">Users</span>
           </button>
           <button
             type="button"

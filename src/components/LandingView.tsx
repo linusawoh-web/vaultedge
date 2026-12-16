@@ -1,138 +1,499 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AssetSymbol, useVault } from '../context/VaultContext';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'motion/react';
+import { ArrowRight, Check, Home, Lock, ShieldCheck, X } from 'lucide-react';
+import { useVault } from '../context/VaultContext';
 import { isValidEmailAddress } from '../utils/wallet';
-import { VaultLogo } from './VaultLogo';
-
 import heroVaultImg from '../assets/images/vault_mpc_hero_1797170583464.jpg';
-import stakingInfraImg from '../assets/images/web3_staking_infrastructure_1797170584927.jpg';
-import shardShieldImg from '../assets/images/shard_recovery_shield_1797170585383.jpg';
-import marcusPortraitImg from '../assets/images/reviewer_portrait_marcus_1797170583733.jpg';
-import elenaPortraitImg from '../assets/images/reviewer_portrait_elena_1797170585784.jpg';
-import davidPortraitImg from '../assets/images/reviewer_portrait_david_1797170583790.jpg';
 
-interface ReviewItem {
-  id: string;
-  name: string;
-  role: string;
-  organization: string;
-  portrait: string;
-  initials: string;
-  quote: string;
-  metric: string;
+const HERO_ROTATING_WORDS = [
+  'CRYSTALS-Kyber Protected',
+  'Multi-Currency Ready',
+  'MPC Shard Secured',
+  'Quantum-Resistant',
+];
+
+interface SecurityLayerInfo {
+  id: 'pqc' | 'qkd' | 'mpc';
+  title: string;
+  badge: string;
+  detail: string;
 }
 
-const CUSTOMER_REVIEWS: ReviewItem[] = [
+const SECURITY_LAYERS: SecurityLayerInfo[] = [
   {
-    id: 'marcus-vance',
-    name: 'Marcus Vance',
-    role: 'Managing Partner',
-    organization: 'Meridian Digital Capital',
-    portrait: marcusPortraitImg,
-    initials: 'MV',
-    quote:
-      'Consolidating XRP, XLM, Bitcoin, and Ethereum under Webthreeledgerbackup let our treasury earn validator yield while protecting keys with CRYSTALS-Kyber post-quantum security and 2-of-3 enclave shards.',
-    metric: '$2.4M secured · 2-of-3 quorum',
+    id: 'pqc',
+    title: 'Post-Quantum Cryptography',
+    badge: 'NIST ML-KEM / CRYSTALS-Kyber',
+    detail: 'Lattice-based key encapsulation engineered to resist future quantum decryption.',
   },
   {
-    id: 'elena-okafor',
-    name: 'Elena Okafor',
-    role: 'Protocol Security Lead',
-    organization: 'Bastion Labs',
-    portrait: elenaPortraitImg,
-    initials: 'EO',
-    quote:
-      'What stood out during our audit review is that Webthreeledgerbackup never stores or assembles complete keys on any single server. We rotated enclaves in under four minutes with zero downtime.',
-    metric: 'Zero-loss key rotation · < 4m',
+    id: 'qkd',
+    title: 'Quantum Key Distribution',
+    badge: 'Hardware Quantum Entropy',
+    detail: 'Keys derive from unpredictable quantum noise sources with zero deterministic replay.',
   },
   {
-    id: 'david-lindqvist',
-    name: 'David Lindqvist',
-    role: 'Digital Asset Director',
-    organization: 'Nordik Family Office',
-    portrait: davidPortraitImg,
-    initials: 'DL',
-    quote:
-      'Post-quantum backup and the 30-day Inheritance Timelock gave our principals a single multi-currency account without managing separate wallets or risky paper seed phrases.',
-    metric: '100+ assets · Quantum-protected',
+    id: 'mpc',
+    title: 'Multi-Party Computation',
+    badge: '2-of-3 Isolated Enclaves',
+    detail: 'Private key shares remain separated across secure enclaves—never assembled in one place.',
   },
 ];
 
-const PROTOCOL_RATE_LABELS: Record<AssetSymbol, { label: string; detail: string }> = {
-  ETH: { label: 'ETH Validator Pool', detail: 'CRYSTALS-Kyber protected' },
-  SOL: { label: 'SOL Native Stake', detail: 'Epoch compounding' },
-  USDC: { label: 'USDC Institutional', detail: 'T-Bill + DeFi yield' },
-};
-
-interface SafeImageProps {
-  src: string;
-  alt: string;
-  className?: string;
-  fallbackLabel: string;
+interface Web3DotGlobeProps {
+  compact?: boolean;
+  reduceMotion: boolean;
 }
 
-const SafeImage: React.FC<SafeImageProps> = ({ src, alt, className = '', fallbackLabel }) => {
-  const [failed, setFailed] = useState(false);
+const Web3DotGlobe: React.FC<Web3DotGlobeProps> = ({ compact = false, reduceMotion }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointerTiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  if (failed) {
-    return (
-      <div className="w-full h-full bg-operator-canvas flex flex-col items-center justify-center gap-2 p-gutter-md text-operator-on-surface-muted">
-        <span className="material-symbols-outlined text-headline-md text-emerald" aria-hidden="true">
-          shield_lock
-        </span>
-        <span className="font-mono text-mono-sm text-center">{fallbackLabel}</span>
-      </div>
-    );
-  }
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const pointCount = compact ? 520 : 880;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const points: { x: number; y: number; z: number; accent: boolean }[] = [];
+
+    for (let i = 0; i < pointCount; i++) {
+      const y = 1 - (i / (pointCount - 1)) * 2;
+      const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = goldenAngle * i;
+      const x = Math.cos(theta) * radiusAtY;
+      const z = Math.sin(theta) * radiusAtY;
+      // Subtle continental clustering wave so dot density evokes a mapped planet
+      const wave =
+        Math.sin(x * 4.2 + z * 2.5) * Math.cos(y * 3.8 - z * 1.9) +
+        0.35 * Math.sin(theta * 3 + y * 5);
+      if (wave > -0.28) {
+        points.push({ x, y, z, accent: wave > 0.45 });
+      }
+    }
+
+    let rafId = 0;
+    let angle = 0.55;
+
+    const renderFrame = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      if (width === 0 || height === 0) return;
+
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const radius = Math.min(width, height) * (compact ? 0.37 : 0.39);
+
+      // Faint wireframe orbital circles
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = 1;
+      for (const rScale of [1.08, 1.24, 1.42]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * rScale, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Atmospheric inner halo
+      const halo = ctx.createRadialGradient(cx, cy, radius * 0.15, cx, cy, radius * 1.15);
+      halo.addColorStop(0, 'rgba(6, 182, 212, 0.16)');
+      halo.addColorStop(0.65, 'rgba(14, 165, 233, 0.07)');
+      halo.addColorStop(1, 'rgba(4, 6, 10, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Globe rim
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const yaw = angle + pointerTiltRef.current.x * 0.35;
+      const pitch = 0.22 + pointerTiltRef.current.y * 0.22;
+      const cosYaw = Math.cos(yaw);
+      const sinYaw = Math.sin(yaw);
+      const cosPitch = Math.cos(pitch);
+      const sinPitch = Math.sin(pitch);
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const rx = p.x * cosYaw - p.z * sinYaw;
+        const rz1 = p.x * sinYaw + p.z * cosYaw;
+        const ry = p.y * cosPitch - rz1 * sinPitch;
+        const rz = p.y * sinPitch + rz1 * cosPitch;
+
+        if (rz < -0.15) continue;
+
+        const depth = (rz + 1) / 2;
+        const px = cx + rx * radius;
+        const py = cy + ry * radius;
+        const dotSize = (compact ? 1.1 : 1.35) + depth * (compact ? 1.15 : 1.4);
+        const alpha = Math.max(0.08, Math.min(0.95, depth * (p.accent ? 1 : 0.72)));
+
+        ctx.fillStyle = p.accent
+          ? `rgba(103, 232, 249, ${alpha.toFixed(2)})`
+          : `rgba(14, 165, 233, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, dotSize, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (!reduceMotion) {
+        angle += 0.0045;
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    renderFrame();
+    const onResize = () => renderFrame();
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [compact, reduceMotion]);
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={className}
-    />
+    <div
+      onMouseMove={(e) => {
+        if (reduceMotion) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+        pointerTiltRef.current = { x: nx, y: ny };
+      }}
+      onMouseLeave={() => {
+        pointerTiltRef.current = { x: 0, y: 0 };
+      }}
+      className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[#04060B] select-none"
+    >
+      {/* Faint hex / radial backdrop */}
+      <div
+        className="absolute inset-0 opacity-30 pointer-events-none"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 50% 50%, rgba(56,189,248,0.16) 0%, transparent 65%), linear-gradient(rgba(56,189,248,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.05) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 36px 36px, 36px 36px',
+        }}
+        aria-hidden="true"
+      />
+      <canvas
+        ref={canvasRef}
+        className="relative z-10 w-full h-full block"
+        aria-label="Interactive rotating Web 3.0 cryptographic network globe"
+      />
+      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+        <span
+          className={`font-display font-bold tracking-[0.14em] text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.95)] ${
+            compact
+              ? 'text-2xl sm:text-3xl'
+              : 'text-3xl sm:text-5xl md:text-6xl'
+          }`}
+        >
+          WEB 3.0
+        </span>
+      </div>
+    </div>
+  );
+};
+
+interface MpcEnclaveVisualProps {
+  reduceMotion: boolean;
+}
+
+const MpcEnclaveVisual: React.FC<MpcEnclaveVisualProps> = ({ reduceMotion }) => {
+  const [activeNode, setActiveNode] = useState<'device' | 'cloud' | 'guardian'>('device');
+
+  const nodeDescriptions: Record<'device' | 'cloud' | 'guardian', { title: string; subtitle: string }> = {
+    device: {
+      title: 'Device Passkey Enclave (SHARD-A1)',
+      subtitle: 'Hardware-bound WebAuthn enclave signs locally without exposing private key material.',
+    },
+    cloud: {
+      title: 'Zero-Knowledge Cloud Enclave (SHARD-B2)',
+      subtitle: 'Encrypted threshold share distributed across geographically isolated nodes.',
+    },
+    guardian: {
+      title: 'Recovery Guardian Quorum (SHARD-C3)',
+      subtitle: '2-of-3 signature threshold ensures zero single point of compromise.',
+    },
+  };
+
+  return (
+    <div className="relative w-full max-w-[540px] mx-auto select-none">
+      {/* Ambient radial halo behind 3D sculptural core */}
+      <div
+        className="absolute inset-8 rounded-full bg-gradient-to-tr from-indigo-600/20 via-sky-500/10 to-purple-500/20 blur-3xl pointer-events-none"
+        aria-hidden="true"
+      />
+
+      <div className="relative rounded-3xl bg-[#07080F]/90 border border-white/10 p-4 sm:p-6 overflow-hidden shadow-2xl">
+        {/* SVG Isometric Conduit Architecture + Floating Core */}
+        <svg
+          viewBox="0 0 520 390"
+          className="w-full h-auto"
+          role="img"
+          aria-label="Multi-Party Computation enclave shard network diagram"
+        >
+          <defs>
+            <linearGradient id="conduitDark" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1B1D29" />
+              <stop offset="100%" stopColor="#0D0E16" />
+            </linearGradient>
+            <linearGradient id="shardCobalt" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#818CF8" />
+              <stop offset="100%" stopColor="#4F46E5" />
+            </linearGradient>
+            <linearGradient id="phoneBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#A5B4FC" />
+              <stop offset="100%" stopColor="#6366F1" />
+            </linearGradient>
+            <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(129, 140, 248, 0.45)" />
+              <stop offset="100%" stopColor="rgba(15, 23, 42, 0)" />
+            </radialGradient>
+          </defs>
+
+          {/* Subtle platform grid floor */}
+          <ellipse cx="265" cy="238" rx="220" ry="118" fill="url(#coreGlow)" opacity="0.55" />
+
+          {/* Sculpted obsidian circuit tracks */}
+          <path
+            d="M 95 100 C 150 130, 190 175, 260 220 C 330 265, 385 288, 438 315"
+            fill="none"
+            stroke="#1A1C28"
+            strokeWidth="26"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 105 265 C 165 240, 200 235, 260 220 C 325 202, 365 155, 410 105"
+            fill="none"
+            stroke="#1A1C28"
+            strokeWidth="24"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 205 78 C 230 120, 250 165, 260 220"
+            fill="none"
+            stroke="#161823"
+            strokeWidth="20"
+            strokeLinecap="round"
+          />
+
+          {/* Glowing kinetic signal pulses along conduits */}
+          <path
+            d="M 95 100 C 150 130, 190 175, 260 220 C 330 265, 385 288, 438 315"
+            fill="none"
+            stroke="#6366F1"
+            strokeWidth="2.5"
+            strokeDasharray="10 22"
+            strokeLinecap="round"
+          >
+            {!reduceMotion && (
+              <animate
+                attributeName="stroke-dashoffset"
+                from="64"
+                to="0"
+                dur="2.8s"
+                repeatCount="indefinite"
+              />
+            )}
+          </path>
+          <path
+            d="M 105 265 C 165 240, 200 235, 260 220 C 325 202, 365 155, 410 105"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="2.5"
+            strokeDasharray="8 20"
+            strokeLinecap="round"
+          >
+            {!reduceMotion && (
+              <animate
+                attributeName="stroke-dashoffset"
+                from="0"
+                to="56"
+                dur="3.2s"
+                repeatCount="indefinite"
+              />
+            )}
+          </path>
+
+          {/* Central Glass Enclave Dome Base */}
+          <ellipse cx="268" cy="242" rx="76" ry="44" fill="#232635" stroke="#475569" strokeWidth="1.5" />
+          <ellipse cx="268" cy="233" rx="64" ry="35" fill="#11131C" stroke="#818CF8" strokeOpacity="0.4" strokeWidth="1.5" />
+          <ellipse cx="268" cy="222" rx="54" ry="28" fill="rgba(165, 180, 252, 0.14)" stroke="rgba(255,255,255,0.28)" strokeWidth="1.2" />
+
+          {/* Floating Enclave Core Spheres inside glass dome */}
+          <circle cx="242" cy="232" r="14" fill="url(#shardCobalt)" />
+          <circle cx="278" cy="238" r="12" fill="#E2E8F0" fillOpacity="0.85" />
+          <circle cx="305" cy="224" r="11" fill="#6366F1" fillOpacity="0.9" />
+
+          {/* Floating Smartphone Vault Node */}
+          <g
+            transform="translate(248, 66) rotate(11)"
+            style={{ cursor: 'pointer' }}
+            onClick={() => setActiveNode('device')}
+          >
+            {!reduceMotion && (
+              <animateTransform
+                attributeName="transform"
+                type="translate"
+                values="248 66; 248 56; 248 66"
+                dur="4.5s"
+                repeatCount="indefinite"
+                additive="replace"
+              />
+            )}
+            <rect x="0" y="0" width="66" height="122" rx="14" fill="#4338CA" />
+            <rect x="3" y="2" width="62" height="118" rx="12" fill="url(#phoneBody)" />
+            <rect x="9" y="10" width="50" height="82" rx="7" fill="#CBD5E1" fillOpacity="0.9" />
+            <circle cx="20" cy="105" r="4.5" fill="#312E81" />
+            <circle cx="34" cy="105" r="4.5" fill="#312E81" />
+            <circle cx="48" cy="105" r="4.5" fill="#312E81" />
+          </g>
+
+          {/* Left Interactive Shard Node (Cloud Enclave) */}
+          <g
+            transform="translate(62, 232)"
+            style={{ cursor: 'pointer' }}
+            onClick={() => setActiveNode('cloud')}
+          >
+            <rect
+              x="0"
+              y="0"
+              width="52"
+              height="44"
+              rx="12"
+              fill={activeNode === 'cloud' ? '#6366F1' : '#4F46E5'}
+              stroke="#C7D2FE"
+              strokeWidth={activeNode === 'cloud' ? '2' : '1'}
+            />
+            <circle cx="26" cy="22" r="9" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+            <circle cx="26" cy="22" r="3" fill="#FFFFFF" />
+          </g>
+
+          {/* Top-Left Anchor Node */}
+          <g transform="translate(174, 52)">
+            <rect x="0" y="0" width="44" height="32" rx="8" fill="#818CF8" fillOpacity="0.9" />
+          </g>
+
+          {/* Right Interactive Guardian Node */}
+          <g
+            transform="translate(384, 146)"
+            style={{ cursor: 'pointer' }}
+            onClick={() => setActiveNode('guardian')}
+          >
+            <rect
+              x="0"
+              y="0"
+              width="52"
+              height="44"
+              rx="12"
+              fill={activeNode === 'guardian' ? '#38BDF8' : '#6366F1'}
+              stroke="#E0F2FE"
+              strokeWidth={activeNode === 'guardian' ? '2' : '1'}
+            />
+            <circle cx="19" cy="22" r="4" fill="#FFFFFF" />
+            <circle cx="33" cy="22" r="4" fill="#FFFFFF" />
+          </g>
+
+          {/* Bottom-right Capsule Endcap */}
+          <rect x="415" y="295" width="38" height="24" rx="12" fill="#475569" />
+          <rect x="68" y="82" width="38" height="24" rx="12" fill="#475569" />
+        </svg>
+
+        {/* Interactive Shard Inspector Strip */}
+        <div className="mt-2 pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-xs font-semibold text-indigo-300">
+              {nodeDescriptions[activeNode].title}
+            </span>
+            <span className="text-xs text-zinc-400">
+              {nodeDescriptions[activeNode].subtitle}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {(['device', 'cloud', 'guardian'] as const).map((key, idx) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveNode(key)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors whitespace-nowrap ${
+                  activeNode === key
+                    ? 'bg-white text-[#05050A]'
+                    : 'bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10'
+                }`}
+              >
+                Shard {idx + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };
 
 export const LandingView: React.FC = () => {
   const {
-    vaults,
     user,
     isAdmin,
-    shortWalletAddress,
+    cryptoCatalog,
     navigate,
     openProfileSection,
     enterPreviewMode,
     openAuthGate,
-    setPendingSimulatorPlan,
     setPendingSignupEmail,
     showToast,
   } = useVault();
 
-  const shouldReduceMotion = useReducedMotion();
-
-  const [selectedAsset, setSelectedAsset] = useState<AssetSymbol>('ETH');
-  const [amount, setAmount] = useState<number>(125000);
-  const [tier, setTier] = useState<'standard' | 'inheritance'>('standard');
-  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
-  const [showWhitepaper, setShowWhitepaper] = useState(false);
+  const shouldReduceMotion = !!useReducedMotion();
+  const [wordIndex, setWordIndex] = useState(0);
+  const [activeLayerId, setActiveLayerId] = useState<'pqc' | 'qkd' | 'mpc'>('pqc');
   const [leadEmail, setLeadEmail] = useState('');
   const [leadError, setLeadError] = useState('');
+  const [showWhitepaper, setShowWhitepaper] = useState(false);
 
-  const activeVault = vaults.find((v) => v.symbol === selectedAsset) ?? vaults[0];
-  const annualYield = Math.round(amount * (activeVault.apy / 100));
-  const monthlyYield = Math.round(annualYield / 12);
+  const showcaseRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress: pageProgress } = useScroll();
+  const { scrollYProgress: showcaseProgress } = useScroll({
+    target: showcaseRef,
+    offset: ['start end', 'end start'],
+  });
 
-  const liveProtocolRates = [
-    ...vaults.map((v) => ({
-      label: PROTOCOL_RATE_LABELS[v.symbol].label,
-      rate: `${v.apy.toFixed(1)}% APY`,
-      detail: PROTOCOL_RATE_LABELS[v.symbol].detail,
-    })),
-    { label: 'Post-Quantum MPC', rate: 'CRYSTALS-Kyber', detail: 'NIST PQC + 2-of-3' },
-  ];
+  const showcaseScale = useTransform(showcaseProgress, [0, 0.45, 1], [0.95, 1, 0.98]);
+  const showcaseGlowOpacity = useTransform(showcaseProgress, [0, 0.5, 1], [0.6, 1, 0.7]);
+
+  // Kinetic hero badge phrase rotation
+  useEffect(() => {
+    if (shouldReduceMotion) return;
+    const id = window.setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % HERO_ROTATING_WORDS.length);
+    }, 2800);
+    return () => window.clearInterval(id);
+  }, [shouldReduceMotion]);
 
   useEffect(() => {
     if (!showWhitepaper) return;
@@ -148,12 +509,15 @@ export const LandingView: React.FC = () => {
     if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
   };
 
-  const handleInitializeVault = () => {
-    setPendingSimulatorPlan({
-      asset: selectedAsset,
-      amount,
-      tier,
-    });
+  const handleCreateWalletClick = () => {
+    if (user) {
+      navigate('dashboard');
+    } else {
+      openAuthGate();
+    }
+  };
+
+  const handleAccessWalletClick = () => {
     if (user) {
       navigate('dashboard');
     } else {
@@ -165,1011 +529,579 @@ export const LandingView: React.FC = () => {
     e.preventDefault();
     const cleaned = leadEmail.trim();
     if (!isValidEmailAddress(cleaned)) {
-      setLeadError('Enter a valid email address to get started.');
+      setLeadError('Enter a valid email address to continue.');
       return;
     }
     setLeadError('');
     setPendingSignupEmail(cleaned);
     showToast(
-      'Email saved for signup',
-      `Complete your password or security option as ${cleaned} to activate your wallet.`,
+      'Email saved for onboarding',
+      `Continue setting up your quantum-protected wallet as ${cleaned}.`,
       'emerald'
     );
-    navigate('dashboard');
+    if (user) {
+      navigate('dashboard');
+    } else {
+      openAuthGate();
+    }
   };
 
-  const enterProps = (delay = 0) =>
-    shouldReduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 14 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.42, delay, ease: [0.22, 1, 0.36, 1] as const },
-        };
+  const marqueeItems = useMemo(() => {
+    const assetItems = cryptoCatalog.map((item) => ({
+      key: item.symbol,
+      symbol: item.symbol,
+      name: item.name,
+      metric:
+        item.priceUsd > 0
+          ? `$${item.priceUsd.toLocaleString('en-US', {
+              minimumFractionDigits: item.priceUsd < 10 ? 2 : 0,
+              maximumFractionDigits: item.priceUsd < 10 ? 3 : 0,
+            })}`
+          : item.networkLabel,
+    }));
+    const standards = [
+      { key: 'kyber', symbol: 'PQC', name: 'CRYSTALS-Kyber', metric: 'NIST Approved' },
+      { key: 'mpc', symbol: 'MPC', name: '2-of-3 Enclaves', metric: 'Zero Plaintext' },
+      { key: 'qkd', symbol: 'QKD', name: 'Quantum Entropy', metric: 'EVM Compatible' },
+    ];
+    return [...assetItems, ...standards];
+  }, [cryptoCatalog]);
+
+  const activeLayer =
+    SECURITY_LAYERS.find((layer) => layer.id === activeLayerId) ?? SECURITY_LAYERS[0];
+
+  const heroLineWords1 = ['Your', 'Web3-Protected', 'Asset'];
+  const heroLineWords2 = ['Account.'];
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-on-surface">
-      {/* Single-Row Three-Zone Header */}
-      <header className="bg-surface/95 backdrop-blur-md border-b border-border sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin h-16 sm:h-20 flex items-center justify-between gap-gutter-md">
+    <div className="min-h-screen flex flex-col bg-[#05050A] text-white selection:bg-violet-500/40 selection:text-white">
+      {/* Subtle Top Scroll Progress Bar */}
+      <motion.div
+        style={{ scaleX: shouldReduceMotion ? 0 : pageProgress }}
+        className="fixed top-0 left-0 right-0 h-[2px] origin-left bg-gradient-to-r from-cyan-400 via-violet-500 to-rose-500 z-50 pointer-events-none"
+        aria-hidden="true"
+      />
+
+      {/* Sticky Obsidian Single-Row Three-Zone Navbar */}
+      <header className="sticky top-0 z-40 bg-[#05050A]/80 backdrop-blur-xl border-b border-white/[0.06]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-6">
+          {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' })}
-            className="inline-flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue rounded whitespace-nowrap shrink-0 min-h-[44px]"
+            className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded"
           >
-            <VaultLogo />
-            <span className="font-title text-title-md sm:text-title-lg text-on-surface">Webthreeledgerbackup</span>
+            Webthreeledgerbackup
           </button>
 
-          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-gutter-xl">
+          {/* Zone 2: Clean Typographic Nav Links */}
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
             <button
               type="button"
               onClick={() => scrollTo('platforms')}
-              className="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change whitespace-nowrap shrink-0"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0 relative py-1 after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1px] after:w-0 hover:after:w-full after:bg-white after:transition-all after:duration-200"
             >
               Platforms
             </button>
             <button
               type="button"
               onClick={() => scrollTo('features')}
-              className="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change whitespace-nowrap shrink-0"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0 relative py-1 after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1px] after:w-0 hover:after:w-full after:bg-white after:transition-all after:duration-200"
             >
               Features
             </button>
             <button
               type="button"
               onClick={() => scrollTo('integrations')}
-              className="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change whitespace-nowrap shrink-0"
+              className="hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0 relative py-1 after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[1px] after:w-0 hover:after:w-full after:bg-white after:transition-all after:duration-200"
             >
               Integrations
             </button>
-            <button
-              type="button"
-              onClick={() => scrollTo('security')}
-              className="font-label text-label-lg text-on-surface-muted hover:text-on-surface transition-colors duration-state-change whitespace-nowrap shrink-0"
-            >
-              Security
-            </button>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-gutter-md shrink-0">
+          {/* Zone 3: Single Primary Action */}
+          <div className="shrink-0">
             <button
               type="button"
-              onClick={() => (user ? navigate('dashboard') : enterPreviewMode('dashboard'))}
-              className="inline-flex items-center justify-center gap-gutter-sm px-3.5 sm:px-5 py-2.5 min-h-[44px] rounded bg-emerald text-on-emerald font-label text-label-md sm:text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+              onClick={handleCreateWalletClick}
+              className="min-h-[42px] px-5 sm:px-6 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_24px_rgba(255,255,255,0.28)] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              <span>{user ? 'Access Wallet' : 'Preview Home Wallet'}</span>
+              Create Wallet
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* Hero Section + Live Quantum Account Yield Simulator */}
-        <section id="simulator" className="relative overflow-hidden border-b border-border bg-canvas">
-          <div className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin py-8 sm:py-12 lg:py-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-              {/* Left Column: Hero Value Proposition & CTAs */}
-              <motion.div {...enterProps(0)} className="lg:col-span-6 flex flex-col gap-gutter-lg pt-1 lg:pt-4">
-                <div className="inline-flex items-center gap-gutter-sm text-vault-blue">
-                  <span className="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">
-                    shield_lock
-                  </span>
-                  <span className="font-label text-label-md sm:text-label-lg">
-                    Post-quantum cryptography · XRP, XLM, Bitcoin, Ethereum &amp; 100+ assets
-                  </span>
-                </div>
+      <main className="flex-1 relative overflow-x-clip">
+        {/* Ambient Web3 Background Glows */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[760px] overflow-hidden" aria-hidden="true">
+          <div className="absolute left-1/2 -top-40 -translate-x-1/2 w-[780px] h-[420px] rounded-full bg-gradient-to-r from-cyan-500/10 via-violet-500/12 to-rose-500/10 blur-[120px]" />
+          <div
+            className="absolute inset-0 opacity-[0.04]"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
+              backgroundSize: '64px 64px',
+            }}
+          />
+        </div>
 
-                <h1
-                  className="font-headline text-on-surface text-balance tracking-tight font-bold"
-                  style={{ fontSize: 'clamp(2rem, 3.8vw, 3.5rem)', lineHeight: 1.08 }}
+        {/* SECTION 1: Hero */}
+        <section id="hero" className="relative z-10 max-w-5xl mx-auto px-4 sm:px-8 pt-14 sm:pt-24 pb-12 sm:pb-16 text-center">
+          {/* Kinetic cycling protection phrase */}
+          <div className="h-7 mb-5 flex items-center justify-center overflow-hidden">
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={HERO_ROTATING_WORDS[wordIndex]}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10 }}
+                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                className="text-xs sm:text-sm font-medium tracking-[0.18em] uppercase bg-gradient-to-r from-cyan-300 via-violet-300 to-rose-300 bg-clip-text text-transparent"
+              >
+                {HERO_ROTATING_WORDS[wordIndex]}
+              </motion.span>
+            </AnimatePresence>
+          </div>
+
+          {/* Staggered Kinetic Word Reveal Hero Headline */}
+          <h1
+            className="font-display font-bold tracking-tight text-white text-balance mx-auto max-w-4xl"
+            style={{ fontSize: 'clamp(2.45rem, 6vw, 4.75rem)', lineHeight: 1.07 }}
+          >
+            <span className="block">
+              {heroLineWords1.map((word, idx) => (
+                <motion.span
+                  key={word}
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.52,
+                    delay: idx * 0.08,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className={`inline-block mr-[0.26em] ${
+                    word === 'Web3-Protected'
+                      ? 'bg-gradient-to-r from-white via-cyan-200 to-violet-300 bg-clip-text text-transparent'
+                      : ''
+                  }`}
                 >
-                  Your Web3-Protected Asset Account.
-                </h1>
+                  {word}
+                </motion.span>
+              ))}
+            </span>
+            <span className="block">
+              {heroLineWords2.map((word) => (
+                <motion.span
+                  key={word}
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.52,
+                    delay: 0.26,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="inline-block"
+                >
+                  {word}
+                </motion.span>
+              ))}
+            </span>
+          </h1>
 
-                <p className="font-body text-body-md sm:text-body-lg text-on-surface-muted max-w-prose text-pretty">
-                  Create your WEBTHREELEDGERBACKUP account today and experience quantum-secured storage for XRP, XLM, Bitcoin, Ethereum, and 100+ digital assets. Protected by NIST-approved post-quantum cryptography so your funds remain safe even against future quantum computers.
-                </p>
+          <motion.p
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-6 text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed text-pretty"
+          >
+            Create your <strong className="text-white font-semibold">WEBTHREELEDGERBACKUP account</strong> today and
+            experience quantum-secured storage for{' '}
+            <strong className="text-white font-semibold">XRP, XLM, Bitcoin, Ethereum</strong> and 100+ digital
+            assets. Your account is protected by post-quantum cryptography, ensuring your funds remain safe even
+            against future quantum computers.
+          </motion.p>
 
-                {/* Beginner Quick-Start Steps */}
-                <div className="bg-surface border border-border rounded-md p-3.5 sm:p-gutter-md grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="flex items-start gap-2">
-                    <span className="w-6 h-6 rounded-full bg-vault-blue text-on-vault-blue font-mono text-mono-sm inline-flex items-center justify-center shrink-0">
-                      1
-                    </span>
-                    <div className="flex flex-col">
-                      <span className="font-label text-label-md text-on-surface">Create Wallet</span>
-                      <span className="font-body text-body-sm text-on-surface-muted">Quantum-entropy keys</span>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="w-6 h-6 rounded-full bg-emerald text-on-emerald font-mono text-mono-sm inline-flex items-center justify-center shrink-0">
-                      2
-                    </span>
-                    <div className="flex flex-col">
-                      <span className="font-label text-label-md text-on-surface">Deposit &amp; Stake</span>
-                      <span className="font-body text-body-sm text-on-surface-muted">One multi-asset account</span>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="w-6 h-6 rounded-full bg-primary text-on-primary font-mono text-mono-sm inline-flex items-center justify-center shrink-0">
-                      3
-                    </span>
-                    <div className="flex flex-col">
-                      <span className="font-label text-label-md text-on-surface">Send Anytime</span>
-                      <span className="font-body text-body-sm text-on-surface-muted">Paste or scan QR code</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-gutter-md pt-1">
-                  <button
-                    type="button"
-                    onClick={() => (user ? navigate('dashboard') : openAuthGate())}
-                    className="inline-flex items-center justify-center gap-gutter-sm px-5 py-3 min-h-[44px] rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
-                  >
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      account_balance_wallet
-                    </span>
-                    <span>Create Wallet</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => (user ? navigate('dashboard') : enterPreviewMode('dashboard'))}
-                    className="inline-flex items-center justify-center gap-gutter-sm px-5 py-3 min-h-[44px] rounded bg-surface text-on-surface border border-border font-label text-label-lg transition-colors duration-state-change hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
-                  >
-                    <span>{user ? 'Access Wallet' : 'Preview Home Page'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowWhitepaper(true)}
-                    className="font-label text-label-md text-vault-blue hover:underline py-2 px-1 whitespace-nowrap"
-                  >
-                    Quantum whitepaper
-                  </button>
-                </div>
-
-                {/* Grounded Summary Metrics */}
-                <div className="grid grid-cols-3 gap-gutter-md pt-6 border-t border-border">
-                  <div className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-on-surface-muted">NIST PQC Standard</span>
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">CRYSTALS-Kyber</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-on-surface-muted">Multi-Currency</span>
-                    <span className="font-mono text-mono-md text-emerald-ink tabular-nums">100+ Assets</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-on-surface-muted">Enclave Custody</span>
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">2-of-3 MPC</span>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* Right Column: Interactive Multi-Currency Yield & Quantum Protection Simulator */}
-              <motion.div {...enterProps(0.1)} className="lg:col-span-6">
-                <article className="bg-surface border border-border rounded-md p-4 sm:p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-lg shadow-sm">
-                  <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-border">
-                    <div className="flex flex-col gap-1">
-                      <h2 className="font-title text-title-lg text-on-surface">
-                        Quantum Account &amp; Yield Simulator
-                      </h2>
-                      <p className="font-body text-body-sm text-on-surface-muted">
-                        Estimate staking returns and carry your setup straight into your Webthreeledgerbackup account
-                      </p>
-                    </div>
-                    <div className="inline-flex items-center gap-1.5 text-emerald-ink shrink-0">
-                      <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                        verified_user
-                      </span>
-                      <span className="font-label text-label-md">NIST PQC</span>
-                    </div>
-                  </header>
-
-                  {/* Asset Selector */}
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-label text-label-lg text-on-surface">Select staking pool</span>
-                    <div
-                      role="tablist"
-                      aria-label="Asset selector"
-                      className="grid grid-cols-3 p-1 bg-surface-subtle border border-border rounded gap-1"
-                    >
-                      {vaults.map((v) => {
-                        const active = v.symbol === selectedAsset;
-                        return (
-                          <button
-                            key={v.symbol}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setSelectedAsset(v.symbol)}
-                            className={`px-4 py-2 rounded-sm font-label text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue ${
-                              active
-                                ? 'bg-surface text-on-surface border border-border'
-                                : 'text-on-surface-muted hover:text-on-surface'
-                            }`}
-                          >
-                            {v.symbol}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Stake Amount Slider */}
-                  <label className="flex flex-col gap-gutter-sm">
-                    <div className="flex items-center justify-between gap-gutter-sm">
-                      <span className="font-label text-label-lg text-on-surface">Account allocation</span>
-                      <span className="font-mono text-mono-md text-on-surface tabular-nums">
-                        ${amount.toLocaleString('en-US')}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={5000}
-                      max={500000}
-                      step={5000}
-                      value={amount}
-                      onChange={(e) => setAmount(Number(e.target.value))}
-                      className="w-full accent-emerald cursor-pointer"
-                    />
-                    <div className="flex items-center justify-between text-on-surface-muted">
-                      <span className="font-mono text-mono-sm tabular-nums">$5,000</span>
-                      <span className="font-mono text-mono-sm tabular-nums">$500,000</span>
-                    </div>
-                  </label>
-
-                  {/* Recovery Tier Toggle */}
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-label text-label-lg text-on-surface">Enclave backup tier</span>
-                    <div
-                      role="tablist"
-                      aria-label="Recovery tier"
-                      className="grid grid-cols-1 sm:grid-cols-2 p-1 bg-surface-subtle border border-border rounded gap-1"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tier === 'standard'}
-                        onClick={() => setTier('standard')}
-                        className={`px-3 py-2.5 rounded-sm font-label text-label-md text-center transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue ${
-                          tier === 'standard'
-                            ? 'bg-surface text-on-surface border border-border'
-                            : 'text-on-surface-muted hover:text-on-surface'
-                        }`}
-                      >
-                        Quantum 2-of-3 Shard
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tier === 'inheritance'}
-                        onClick={() => setTier('inheritance')}
-                        className={`px-3 py-2.5 rounded-sm font-label text-label-md text-center transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue ${
-                          tier === 'inheritance'
-                            ? 'bg-surface text-on-surface border border-border'
-                            : 'text-on-surface-muted hover:text-on-surface'
-                        }`}
-                      >
-                        Inheritance + Timelock
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Live Output Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                    <div className="bg-surface-subtle border border-border rounded p-gutter-md flex flex-col gap-1">
-                      <span className="font-label text-label-md text-on-surface-muted">Projected APY</span>
-                      <div className="flex items-baseline justify-between gap-gutter-sm">
-                        <AnimatePresence mode="wait">
-                          <motion.span
-                            key={activeVault.symbol}
-                            initial={shouldReduceMotion ? false : { opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
-                            transition={{ duration: 0.16 }}
-                            className="font-mono text-mono-lg text-emerald-ink tabular-nums"
-                          >
-                            {activeVault.apy.toFixed(1)}%
-                          </motion.span>
-                        </AnimatePresence>
-                        <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                          +${annualYield.toLocaleString('en-US')}/yr
-                        </span>
-                      </div>
-                      <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                        Est. +${monthlyYield.toLocaleString('en-US')}/mo
-                      </span>
-                    </div>
-
-                    <div className="bg-surface-subtle border border-border rounded p-gutter-md flex flex-col gap-1">
-                      <span className="font-label text-label-md text-on-surface-muted">Quantum Defense</span>
-                      <div className="flex items-baseline justify-between gap-gutter-sm">
-                        <span className="font-mono text-mono-lg text-on-surface tabular-nums">100%</span>
-                        <span
-                          className={`font-label text-label-md ${
-                            tier === 'standard' ? 'text-vault-blue' : 'text-amber'
-                          }`}
-                        >
-                          {tier === 'standard' ? 'CRYSTALS-Kyber' : '30-day timelock'}
-                        </span>
-                      </div>
-                      <span className="font-body text-body-sm text-on-surface-muted">
-                        Sharded across secure enclaves
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Simulator Footer */}
-                  <footer className="pt-gutter-md border-t border-border flex flex-wrap items-center justify-between gap-gutter-md">
-                    <div className="flex items-center gap-gutter-sm text-on-surface-muted">
-                      <span className="material-symbols-outlined text-body-md text-vault-blue" aria-hidden="true">
-                        key
-                      </span>
-                      <span className="font-body text-body-sm">
-                        {tier === 'standard'
-                          ? 'Device + Cloud + Guardian quorum'
-                          : 'Device + Cloud + Heir Timelock (30d)'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleInitializeVault}
-                      className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue whitespace-nowrap shrink-0"
-                    >
-                      Create Wallet
-                    </button>
-                  </footer>
-                </article>
-              </motion.div>
-            </div>
-
-            {/* Live Quantum-Secured Enclave Hardware Showcase */}
-            <motion.div
-              {...enterProps(0.18)}
-              className="mt-12 lg:mt-14 bg-operator-canvas border border-operator-border rounded-lg overflow-hidden"
+          {/* Hero Dual Pill CTAs */}
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-9 flex flex-wrap items-center justify-center gap-4"
+          >
+            <button
+              type="button"
+              onClick={handleCreateWalletClick}
+              className="min-h-[48px] px-7 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.3)] active:scale-[0.98] whitespace-nowrap"
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-                <div className="lg:col-span-7 relative min-h-[280px] sm:min-h-[340px] lg:min-h-[380px] overflow-hidden bg-operator-canvas">
-                  <SafeImage
-                    src={heroVaultImg}
-                    alt="Webthreeledgerbackup quantum-secured cryptographic hardware core with distributed enclave links"
-                    fallbackLabel="Webthreeledgerbackup Quantum Core"
-                    className="w-full h-full object-cover"
-                  />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-r from-operator-canvas/30 via-transparent to-operator-canvas/90 pointer-events-none"
-                    aria-hidden="true"
-                  />
+              Create Wallet
+            </button>
 
-                  <svg
-                    viewBox="0 0 240 240"
-                    className="absolute right-6 bottom-6 w-28 h-28 sm:w-36 sm:h-36 pointer-events-none opacity-80"
-                    aria-hidden="true"
-                  >
-                    <motion.circle
-                      cx="120"
-                      cy="120"
-                      r="96"
-                      fill="none"
-                      stroke="#10B981"
-                      strokeWidth="1.5"
-                      strokeDasharray="10 14"
-                      animate={shouldReduceMotion ? undefined : { rotate: 360 }}
-                      transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
-                      style={{ transformOrigin: '120px 120px' }}
-                    />
-                    <motion.circle
-                      cx="120"
-                      cy="120"
-                      r="68"
-                      fill="none"
-                      stroke="#2563EB"
-                      strokeWidth="1.5"
-                      strokeDasharray="6 10"
-                      animate={shouldReduceMotion ? undefined : { rotate: -360 }}
-                      transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
-                      style={{ transformOrigin: '120px 120px' }}
-                    />
-                    <motion.circle
-                      cx="120"
-                      cy="120"
-                      r="36"
-                      fill="none"
-                      stroke="#F8FAFC"
-                      strokeOpacity="0.4"
-                      strokeWidth="1"
-                      animate={shouldReduceMotion ? undefined : { scale: [1, 1.08, 1], opacity: [0.4, 0.85, 0.4] }}
-                      transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                      style={{ transformOrigin: '120px 120px' }}
-                    />
-                  </svg>
+            <button
+              type="button"
+              onClick={handleAccessWalletClick}
+              className="min-h-[48px] px-7 py-3 rounded-full border border-white/25 bg-white/[0.03] text-white text-sm font-semibold transition-all duration-200 hover:bg-white/[0.1] hover:border-white/50 active:scale-[0.98] whitespace-nowrap"
+            >
+              Access Wallet
+            </button>
+          </motion.div>
+
+          {/* Continuous Web3 Market & Protocol Marquee */}
+          <div className="mt-10 relative max-w-4xl mx-auto overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+            <div className={`flex w-max items-center gap-8 ${shouldReduceMotion ? '' : 'animate-web3-marquee'}`}>
+              {[...marqueeItems, ...marqueeItems].map((item, idx) => (
+                <div
+                  key={`${item.key}-${idx}`}
+                  className="inline-flex items-center gap-2.5 text-xs text-zinc-400 whitespace-nowrap"
+                >
+                  <span className="font-mono font-semibold text-white">{item.symbol}</span>
+                  <span>{item.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-cyan-300 tabular-nums">{item.metric}</span>
                 </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
-                {/* Quantum Spec Panel */}
-                <div className="lg:col-span-5 p-gutter-lg lg:p-gutter-xl flex flex-col justify-between gap-gutter-lg bg-operator-canvas text-operator-on-surface">
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-label text-label-md text-emerald">
-                      WEBTHREELEDGERBACKUP Post-Quantum Engine
-                    </span>
-                    <h2 className="font-headline text-headline-md text-operator-on-surface text-balance">
-                      CRYSTALS-Kyber security. Shards distributed across enclaves.
-                    </h2>
-                    <p className="font-body text-body-sm text-operator-on-surface-muted text-pretty">
-                      When you create an account, keys are generated using true quantum entropy sources and split across distributed enclaves so no single entity ever accesses your complete key.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-gutter-sm border-t border-operator-border pt-gutter-md">
-                    {[
-                      { code: 'PQC-KYBER', label: 'Post-Quantum Cryptography', status: 'NIST-approved' },
-                      { code: 'QKD-ENTROPY', label: 'Quantum Key Distribution', status: 'True randomness' },
-                      { code: 'MPC-2OF3', label: 'Multi-Party Computation', status: 'Sharded enclaves' },
-                    ].map((shard, idx) => (
-                      <motion.div
-                        key={shard.code}
-                        initial={shouldReduceMotion ? false : { opacity: 0, x: 10 }}
-                        whileInView={{ opacity: 1, x: 0 }}
-                        viewport={{ once: true, amount: 0.4 }}
-                        transition={{ duration: 0.35, delay: idx * 0.08 }}
-                        className="flex items-center justify-between gap-gutter-sm py-2 px-3 rounded bg-operator-surface border border-operator-border"
-                      >
-                        <div className="flex items-center gap-gutter-sm min-w-0">
-                          <span className="font-mono text-mono-sm text-emerald shrink-0">
-                            {shard.code}
-                          </span>
-                          <span className="font-body text-body-sm text-operator-on-surface truncate">
-                            {shard.label}
-                          </span>
-                        </div>
-                        <span className="font-mono text-mono-sm text-operator-on-surface-muted shrink-0">
-                          {shard.status}
-                        </span>
-                      </motion.div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+        {/* SECTION 2: Glowing WEB 3.0 Showcase Card (Teal-to-Coral Backlight + Rotating Dotted Globe) */}
+        <section ref={showcaseRef} className="max-w-6xl mx-auto px-4 sm:px-8 pb-20 sm:pb-28">
+          <motion.div
+            style={shouldReduceMotion ? undefined : { scale: showcaseScale }}
+            className="relative rounded-[28px] overflow-hidden border border-white/10 bg-[#070910] p-3 sm:p-5 md:p-7 shadow-[0_30px_90px_rgba(0,0,0,0.8)]"
+          >
+            {/* Atmospheric Left Teal & Right Coral-Orange Glow */}
+            <motion.div
+              style={shouldReduceMotion ? undefined : { opacity: showcaseGlowOpacity }}
+              className="pointer-events-none absolute inset-0"
+              aria-hidden="true"
+            >
+              <div className="absolute -left-20 top-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-teal-500/35 blur-[110px]" />
+              <div className="absolute -right-20 top-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-orange-500/40 blur-[120px]" />
             </motion.div>
 
-            {/* Live Protocol Snapshot Strip */}
-            <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-gutter-md">
-              {liveProtocolRates.map((item, idx) => (
-                <motion.div
-                  key={item.label}
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.4 }}
-                  transition={{ duration: 0.32, delay: idx * 0.05 }}
-                  className="bg-surface border border-border rounded-md p-3.5 sm:p-gutter-md flex flex-col gap-1"
+            {/* Centered Dark Frame Housing the Rotating WEB 3.0 Particle Globe */}
+            <div className="relative z-10 max-w-4xl mx-auto aspect-[16/10] sm:aspect-[16/9] rounded-2xl overflow-hidden border border-white/10 bg-[#04060B]">
+              <Web3DotGlobe reduceMotion={shouldReduceMotion} />
+            </div>
+          </motion.div>
+        </section>
+
+        {/* SECTION 3: Scale For Global Adoption */}
+        <section id="platforms" className="max-w-6xl mx-auto px-4 sm:px-8 py-16 sm:py-24 text-center">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="max-w-2xl mx-auto"
+          >
+            <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.22em] text-zinc-400">
+              Trusted by many across the world
+            </p>
+            <h2
+              className="mt-4 font-display font-bold tracking-tight text-white text-balance"
+              style={{ fontSize: 'clamp(2.1rem, 4.4vw, 3.35rem)', lineHeight: 1.12 }}
+            >
+              Scale For Global Adoption
+            </h2>
+            <p className="mt-4 text-sm sm:text-base text-zinc-300">
+              Every account comes with advanced quantum protection and multi-currency support
+            </p>
+          </motion.div>
+
+          <div className="mt-14 sm:mt-16 grid grid-cols-1 md:grid-cols-3 gap-10 lg:gap-12">
+            {/* Pillar 1: Quantum-Protected (purple glow tile) */}
+            <motion.article
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.45, delay: 0.04 }}
+              whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+              className="group flex flex-col items-center text-center"
+            >
+              <div className="relative w-14 h-14 rounded-xl bg-[#11121A] border border-purple-400/25 flex items-center justify-center shadow-[0_0_40px_rgba(168,85,247,0.45)] group-hover:shadow-[0_0_52px_rgba(168,85,247,0.7)] transition-shadow duration-200">
+                <Lock className="w-6 h-6 text-white" strokeWidth={1.75} />
+              </div>
+              <h3 className="mt-7 text-base sm:text-lg font-semibold text-white">Quantum-Protected</h3>
+              <p className="mt-3 text-sm text-zinc-400 leading-relaxed max-w-xs">
+                Your account uses NIST-approved post-quantum cryptography, ensuring your assets remain secure even
+                against future quantum computers.
+              </p>
+            </motion.article>
+
+            {/* Pillar 2: Multi-Currency Account */}
+            <motion.article
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.45, delay: 0.12 }}
+              whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+              className="group flex flex-col items-center text-center"
+            >
+              <div className="w-14 h-14 rounded-xl bg-[#11121A] border border-white/10 flex items-center justify-center group-hover:border-cyan-400/40 group-hover:shadow-[0_0_36px_rgba(34,211,238,0.3)] transition-all duration-200">
+                <Home className="w-6 h-6 text-white" strokeWidth={1.75} />
+              </div>
+              <h3 className="mt-7 text-base sm:text-lg font-semibold text-white">Multi-Currency Account</h3>
+              <p className="mt-3 text-sm text-zinc-400 leading-relaxed max-w-xs">
+                Manage XRP, XLM, Bitcoin, Ethereum and 100+ assets from a single quantum-secured account. No need for
+                multiple wallets.
+              </p>
+            </motion.article>
+
+            {/* Pillar 3: Dedicated Account Support */}
+            <motion.article
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.45, delay: 0.2 }}
+              whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+              className="group flex flex-col items-center text-center"
+            >
+              <div className="w-14 h-14 rounded-xl bg-[#11121A] border border-white/10 flex items-center justify-center group-hover:border-emerald-400/40 group-hover:shadow-[0_0_36px_rgba(16,185,129,0.3)] transition-all duration-200">
+                <ShieldCheck className="w-6 h-6 text-white" strokeWidth={1.75} />
+              </div>
+              <h3 className="mt-7 text-base sm:text-lg font-semibold text-white">Dedicated Account Support</h3>
+              <p className="mt-3 text-sm text-zinc-400 leading-relaxed max-w-xs">
+                24/7 support for all account holders. Average 2-minute response time for account-related inquiries.
+              </p>
+            </motion.article>
+          </div>
+        </section>
+
+        {/* SECTION 4: Join the fastest growing ecosystem + Purple-Magenta-Crimson Gradient Card */}
+        <section id="features" className="max-w-6xl mx-auto px-4 sm:px-8 pt-14 pb-10 sm:pt-20 sm:pb-12">
+          <motion.h2
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="text-center font-display font-bold tracking-tight text-white text-balance max-w-2xl mx-auto mb-12 sm:mb-14"
+            style={{ fontSize: 'clamp(2.1rem, 4.4vw, 3.35rem)', lineHeight: 1.12 }}
+          >
+            Join the fastest growing ecosystem
+          </motion.h2>
+
+          {/* Mesh Gradient Card */}
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="relative rounded-[28px] overflow-hidden border border-white/15 p-7 sm:p-12 lg:p-14 animate-web3-gradient"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 8% 12%, #4338CA 0%, transparent 45%), radial-gradient(circle at 92% 85%, #BE123C 0%, transparent 48%), linear-gradient(125deg, #4C1D95 0%, #86198F 46%, #9F1239 100%)',
+            }}
+          >
+            {/* Floating geometric torus accent */}
+            <div
+              className="pointer-events-none hidden md:block absolute left-[46%] bottom-6 w-20 h-20 rounded-full border-[10px] border-amber-300/75 shadow-[0_12px_36px_rgba(251,146,60,0.45)] animate-web3-float"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none hidden md:block absolute left-[46.5%] bottom-[68px] w-7 h-7 rounded-full border-[6px] border-white/90 animate-web3-float"
+              aria-hidden="true"
+            />
+
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              {/* Left Copy & Interactive Layer Selectors */}
+              <div className="lg:col-span-6 flex flex-col items-start text-left">
+                <h3
+                  className="font-display font-bold tracking-tight text-white text-balance"
+                  style={{ fontSize: 'clamp(1.75rem, 3.2vw, 2.5rem)', lineHeight: 1.15 }}
                 >
-                  <span className="font-label text-label-md text-on-surface-muted">{item.label}</span>
-                  <span className="font-mono text-title-lg text-on-surface tabular-nums font-semibold">
-                    {item.rate}
-                  </span>
-                  <span className="font-body text-body-sm text-emerald-ink">{item.detail}</span>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Platforms & Features: Scale For Global Adoption */}
-        <section id="platforms" className="bg-surface border-b border-border py-10 sm:py-12 lg:py-16">
-          <div id="features" className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin flex flex-col gap-gutter-xl">
-            <div className="flex flex-col gap-gutter-sm max-w-2xl">
-              <span className="font-label text-label-lg text-vault-blue">Trusted by many across the world</span>
-              <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance">
-                Scale For Global Adoption
-              </h2>
-              <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                Every account comes with advanced quantum protection and multi-currency support across XRP, XLM, Bitcoin, Ethereum, and 100+ digital assets.
-              </p>
-            </div>
-
-            {/* 3 Core Account Capabilities */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
-              <article className="bg-canvas border border-border rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-vault-blue">01 · Post-Quantum Standard</span>
-                <h3 className="font-title text-title-lg text-on-surface">Quantum-Protected</h3>
-                <p className="font-body text-body-sm text-on-surface-muted text-pretty">
-                  Your account uses NIST-approved post-quantum cryptography, ensuring your assets remain secure even against future quantum computers.
+                  How Your Account Stays Quantum-Secure
+                </h3>
+                <p className="mt-4 text-sm sm:text-base text-white/85 leading-relaxed max-w-lg">
+                  Your WEBTHREELEDGERBACKUP account utilizes CRYSTALS-Kyber, the NIST-approved quantum-resistant
+                  algorithm. This ensures your private keys cannot be broken by quantum computers.
                 </p>
-              </article>
 
-              <article className="bg-canvas border border-border rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-emerald-ink">02 · Unified Storage</span>
-                <h3 className="font-title text-title-lg text-on-surface">Multi-Currency Account</h3>
-                <p className="font-body text-body-sm text-on-surface-muted text-pretty">
-                  Manage XRP, XLM, Bitcoin, Ethereum, and 100+ assets from a single quantum-secured account—no need for multiple wallets.
-                </p>
-              </article>
-
-              <article className="bg-canvas border border-border rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-on-surface">03 · Always-On Assistance</span>
-                <h3 className="font-title text-title-lg text-on-surface">Dedicated Account Support</h3>
-                <p className="font-body text-body-sm text-on-surface-muted text-pretty">
-                  24/7 support for all account holders with an average 2-minute response time for account-related inquiries.
-                </p>
-              </article>
-            </div>
-
-            {/* Visual Showcase Bento */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
-              <motion.article
-                whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                transition={{ duration: 0.18 }}
-                className="group bg-canvas border border-border rounded-md overflow-hidden flex flex-col"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-operator-canvas">
-                  <SafeImage
-                    src={stakingInfraImg}
-                    alt="Decentralized blockchain validator nodes and quantum-secured multi-currency infrastructure"
-                    fallbackLabel="Multi-Currency Infrastructure"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="p-gutter-lg flex flex-col gap-gutter-sm flex-1 justify-between">
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-mono text-mono-sm text-vault-blue">ETH COMPATIBILITY · SCALABILITY</span>
-                    <h3 className="font-headline text-headline-md text-on-surface">
-                      Multi-currency settlement with validator staking yield
-                    </h3>
-                    <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                      Keep XRP, XLM, Bitcoin, Ethereum, and 100+ digital assets in isolated, post-quantum vaults while routing eligible balances directly to audited validator pools.
-                    </p>
-                  </div>
-                  <div className="pt-gutter-md border-t border-border flex items-center justify-between gap-gutter-sm">
-                    <span className="font-mono text-mono-sm text-on-surface-muted">
-                      Developer-ready architecture
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => (user ? navigate('dashboard') : enterPreviewMode('dashboard'))}
-                      className="font-label text-label-lg text-vault-blue hover:underline whitespace-nowrap"
-                    >
-                      Open Wallet
-                    </button>
-                  </div>
-                </div>
-              </motion.article>
-
-              <motion.article
-                whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                transition={{ duration: 0.18 }}
-                className="group bg-canvas border border-border rounded-md overflow-hidden flex flex-col"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-operator-canvas">
-                  <SafeImage
-                    src={shardShieldImg}
-                    alt="Three interlocking cryptographic key shards forming a post-quantum enclave recovery shield"
-                    fallbackLabel="2-of-3 Enclave Recovery Shield"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="p-gutter-lg flex flex-col gap-gutter-sm flex-1 justify-between">
-                  <div className="flex flex-col gap-gutter-sm">
-                    <span className="font-mono text-mono-sm text-emerald-ink">SHARDED ENCLAVE RECOVERY</span>
-                    <h3 className="font-headline text-headline-md text-on-surface">
-                      2-of-3 shard quorum with 30-day Inheritance Timelock
-                    </h3>
-                    <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                      Your private keys are split into shards distributed across secure enclaves. Lose a device and recover immediately using any two shards—with zero plaintext exposure.
-                    </p>
-                  </div>
-                  <div className="pt-gutter-md border-t border-border flex items-center justify-between gap-gutter-sm">
-                    <span className="font-mono text-mono-sm text-on-surface-muted">
-                      Zero single-entity key access
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openProfileSection('seed')}
-                      className="font-label text-label-lg text-emerald-ink hover:underline whitespace-nowrap"
-                    >
-                      Open Security Profile
-                    </button>
-                  </div>
-                </div>
-              </motion.article>
-            </div>
-          </div>
-        </section>
-
-        {/* How Your Account Stays Quantum-Secure & Integrations */}
-        <section id="integrations" className="bg-canvas border-b border-border py-10 sm:py-12 lg:py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin flex flex-col gap-gutter-xl">
-            <div className="flex flex-col gap-gutter-sm max-w-2xl">
-              <span className="font-label text-label-lg text-emerald-ink">Join the fastest growing ecosystem</span>
-              <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance">
-                How Your Account Stays Quantum-Secure
-              </h2>
-              <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                Your WEBTHREELEDGERBACKUP account utilizes CRYSTALS-Kyber, the NIST-approved quantum-resistant algorithm. This ensures your private keys cannot be broken by quantum computers.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-gutter-lg">
-              {/* Clickable Technology Tabs */}
-              <div
-                role="tablist"
-                aria-label="How Your Account Stays Quantum-Secure"
-                className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md"
-              >
-                {[
-                  {
-                    step: 1 as const,
-                    icon: 'encrypted',
-                    label: 'Layer 1',
-                    title: 'Post-Quantum Cryptography',
-                  },
-                  {
-                    step: 2 as const,
-                    icon: 'shuffle',
-                    label: 'Layer 2',
-                    title: 'Quantum Key Distribution',
-                  },
-                  {
-                    step: 3 as const,
-                    icon: 'hub',
-                    label: 'Layer 3',
-                    title: 'Multi-Party Computation',
-                  },
-                ].map((item) => {
-                  const selected = activeStep === item.step;
-                  return (
-                    <button
-                      key={item.step}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setActiveStep(item.step)}
-                      className={`flex items-center gap-gutter-md p-gutter-md rounded-md text-left transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vault-blue ${
-                        selected
-                          ? 'bg-surface border border-vault-blue shadow-sm'
-                          : 'bg-surface border border-border hover:border-vault-blue'
-                      }`}
-                    >
-                      <span
-                        className={`w-10 h-10 rounded inline-flex items-center justify-center shrink-0 ${
-                          selected
-                            ? 'bg-vault-blue text-on-vault-blue'
-                            : 'bg-surface-subtle text-on-surface-muted'
+                <div className="mt-7 flex flex-col gap-3 w-full max-w-md">
+                  {SECURITY_LAYERS.map((layer) => {
+                    const isSelected = activeLayerId === layer.id;
+                    return (
+                      <button
+                        key={layer.id}
+                        type="button"
+                        onClick={() => setActiveLayerId(layer.id)}
+                        className={`flex items-center gap-3 text-left rounded-xl px-3 py-2 transition-all duration-150 ${
+                          isSelected ? 'bg-white/15' : 'hover:bg-white/10'
                         }`}
-                        aria-hidden="true"
                       >
-                        <span className="material-symbols-outlined text-title-lg">{item.icon}</span>
-                      </span>
-                      <div className="flex flex-col">
-                        <span
-                          className={`font-label text-label-sm ${
-                            selected ? 'text-vault-blue' : 'text-on-surface-muted'
-                          }`}
-                        >
-                          {item.label}
+                        <span className="w-6 h-6 rounded-full bg-white/30 text-white inline-flex items-center justify-center shrink-0">
+                          <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
                         </span>
-                        <span
-                          className={`font-title text-title-md ${
-                            selected ? 'text-on-surface' : 'text-on-surface-muted'
-                          }`}
-                        >
-                          {item.title}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+                        <span className="text-sm sm:text-base font-medium text-white">{layer.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <AnimatePresence mode="wait">
-                {activeStep === 1 && (
-                  <motion.div
-                    key="step-1"
-                    role="tabpanel"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22 }}
-                    className="bg-surface border border-border rounded-md p-4 sm:p-gutter-lg lg:p-gutter-xl"
-                  >
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
-                      <div className="lg:col-span-5 flex flex-col gap-gutter-md">
-                        <div className="inline-flex items-center gap-1.5 text-emerald-ink">
-                          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                            lock
-                          </span>
-                          <span className="font-label text-label-md">NIST-approved algorithm</span>
-                        </div>
-                        <h3 className="font-headline text-headline-md text-on-surface">
-                          CRYSTALS-Kyber Post-Quantum Protection
-                        </h3>
-                        <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                          Your WEBTHREELEDGERBACKUP account utilizes CRYSTALS-Kyber, protecting XRP, XLM, Bitcoin, Ethereum, and 100+ digital assets so private keys cannot be broken by quantum computers.
-                        </p>
-                      </div>
-
-                      <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-on-surface-muted">Personal Account</span>
-                          <span className="font-mono text-mono-sm text-on-surface tabular-nums">
-                            {user && shortWalletAddress ? shortWalletAddress : 'Web3 Smart Account'}
-                          </span>
-                          <span className="font-body text-body-sm text-on-surface-muted">Quantum-secured address</span>
-                        </div>
-
-                        <div className="bg-canvas border border-vault-blue rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-vault-blue">Cipher Suite</span>
-                          <span className="font-mono text-mono-sm text-on-surface tabular-nums">CRYSTALS-Kyber</span>
-                          <span className="font-body text-body-sm text-on-surface-muted">NIST PQC standard</span>
-                        </div>
-
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-emerald-ink">Staking Yield</span>
-                          <span className="font-mono text-mono-sm text-emerald-ink tabular-nums">
-                            {vaults[0].apy.toFixed(1)}% APY
-                          </span>
-                          <span className="font-body text-body-sm text-on-surface-muted">Native validator rewards</span>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {activeStep === 2 && (
-                  <motion.div
-                    key="step-2"
-                    role="tabpanel"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22 }}
-                    className="bg-surface border border-border rounded-md p-4 sm:p-gutter-lg lg:p-gutter-xl"
-                  >
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
-                      <div className="lg:col-span-5 flex flex-col gap-gutter-md">
-                        <div className="inline-flex items-center gap-1.5 text-vault-blue">
-                          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                            shuffle
-                          </span>
-                          <span className="font-label text-label-md">True quantum entropy</span>
-                        </div>
-                        <h3 className="font-headline text-headline-md text-on-surface">
-                          Quantum Key Distribution
-                        </h3>
-                        <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                          When you create an account, your keys are generated using quantum entropy sources, providing true randomness that cannot be predicted or replicated—paired with full EVM tooling.
-                        </p>
-                      </div>
-
-                      <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-vault-blue">ETH Compatibility</span>
-                          <span className="font-title text-title-md text-on-surface">EVM &amp; DeFi Ready</span>
-                          <span className="font-body text-body-sm text-on-surface-muted">
-                            Connect MetaMask, Trust Wallet &amp; L2 dApps
-                          </span>
-                        </div>
-
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-emerald-ink">Scalability</span>
-                          <span className="font-title text-title-md text-on-surface">100+ Digital Assets</span>
-                          <span className="font-body text-body-sm text-on-surface-muted">
-                            XRP, XLM, BTC, ETH &amp; cross-chain rails
-                          </span>
-                        </div>
-
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-amber">Developer Experience</span>
-                          <span className="font-title text-title-md text-on-surface">Clean SDK &amp; APIs</span>
-                          <span className="font-body text-body-sm text-on-surface-muted">
-                            Deterministic EIP-55 &amp; QR routing
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {activeStep === 3 && (
-                  <motion.div
-                    key="step-3"
-                    role="tabpanel"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22 }}
-                    className="bg-surface border border-border rounded-md p-4 sm:p-gutter-lg lg:p-gutter-xl"
-                  >
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
-                      <div className="lg:col-span-5 flex flex-col gap-gutter-md">
-                        <div className="inline-flex items-center gap-1.5 text-emerald-ink">
-                          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                            hub
-                          </span>
-                          <span className="font-label text-label-md">Distributed enclaves</span>
-                        </div>
-                        <h3 className="font-headline text-headline-md text-on-surface">
-                          Multi-Party Computation
-                        </h3>
-                        <p className="font-body text-body-md text-on-surface-muted text-pretty">
-                          Your account&apos;s private keys are split into shards distributed across secure enclaves. No single entity ever has access to your complete key.
-                        </p>
-                        <div>
-                          <button
-                            type="button"
-                            onClick={() => (user ? navigate('dashboard') : enterPreviewMode('dashboard'))}
-                            className="min-h-[44px] px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90"
-                          >
-                            Explore Integrations
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-emerald-ink">Shard threshold</span>
-                          <span className="font-mono text-mono-lg text-emerald-ink tabular-nums">2-of-3 Quorum</span>
-                          <span className="font-body text-body-sm text-on-surface-muted">
-                            Device Enclave + ZK Cloud + Trusted Guardian
-                          </span>
-                        </div>
-
-                        <div className="bg-canvas border border-border rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
-                          <span className="font-label text-label-md text-vault-blue">Single-entity access</span>
-                          <span className="font-mono text-mono-lg text-on-surface tabular-nums">Zero (0%)</span>
-                          <span className="font-body text-body-sm text-on-surface-muted">
-                            Keys never reconstructed in one location
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-        </section>
-
-        {/* Customer Reviews with Human Portrait Above Each Review */}
-        <section id="reviews" className="bg-surface border-b border-border py-10 sm:py-12 lg:py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin flex flex-col gap-gutter-xl">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-gutter-md">
-              <div className="flex flex-col gap-gutter-sm max-w-2xl">
-                <span className="font-label text-label-lg text-emerald-ink">Trusted Worldwide</span>
-                <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance">
-                  Trusted by funds, security engineers, and global account holders
-                </h2>
-              </div>
-              <span className="font-mono text-mono-sm text-on-surface-muted whitespace-nowrap">
-                $184.2M protected · 99.98% uptime
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
-              {CUSTOMER_REVIEWS.map((review, index) => (
-                <motion.article
-                  key={review.id}
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.25 }}
-                  transition={{ duration: 0.36, delay: index * 0.08 }}
-                  whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-                  className="bg-canvas border border-border rounded-md overflow-hidden flex flex-col h-full"
-                >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-surface-subtle border-b border-border">
-                    <SafeImage
-                      src={review.portrait}
-                      alt={`${review.name}, ${review.role} at ${review.organization}`}
-                      fallbackLabel={review.initials}
-                      className="w-full h-full object-cover object-top"
+              {/* Right Holographic Cyber-Lock Showcase */}
+              <div className="lg:col-span-6 flex justify-center lg:justify-end">
+                <div className="relative w-full max-w-md rounded-2xl overflow-hidden border border-white/25 bg-[#090B14] shadow-[0_24px_70px_rgba(0,0,0,0.55)]">
+                  <div className="aspect-[16/10] w-full overflow-hidden relative">
+                    <img
+                      src={heroVaultImg}
+                      alt="Holographic post-quantum padlock securing Webthreeledgerbackup assets"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover opacity-85"
                     />
-                  </div>
-
-                  <div className="p-gutter-lg flex flex-col justify-between gap-gutter-md flex-1">
-                    <div className="flex flex-col gap-gutter-sm">
-                      <div className="flex flex-col">
-                        <h3 className="font-title text-title-md text-on-surface">{review.name}</h3>
-                        <p className="font-body text-body-sm text-on-surface-muted">
-                          {review.role} · {review.organization}
-                        </p>
-                      </div>
-
-                      <blockquote className="font-body text-body-md text-on-surface text-pretty">
-                        “{review.quote}”
-                      </blockquote>
+                    <div
+                      className="absolute inset-0 bg-gradient-to-tr from-[#05060C]/85 via-cyan-500/15 to-transparent"
+                      aria-hidden="true"
+                    />
+                    {/* Glowing padlock hologram focal overlay */}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <motion.div
+                        animate={shouldReduceMotion ? undefined : { scale: [1, 1.04, 1] }}
+                        transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+                        className="w-20 h-20 rounded-2xl bg-cyan-400/20 backdrop-blur-md border border-cyan-300/60 flex items-center justify-center shadow-[0_0_40px_rgba(34,211,238,0.45)]"
+                      >
+                        <Lock className="w-9 h-9 text-cyan-200" strokeWidth={1.75} />
+                      </motion.div>
                     </div>
-
-                    <footer className="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-sm">
-                      <span className="font-mono text-mono-sm text-emerald-ink">{review.metric}</span>
-                      <span className="material-symbols-outlined text-body-md text-emerald-ink" aria-hidden="true">
-                        verified
-                      </span>
-                    </footer>
                   </div>
-                </motion.article>
-              ))}
+
+                  {/* Interactive Detail Footer inside card */}
+                  <div className="p-4 border-t border-white/10 bg-[#070911]/95">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono text-cyan-300">{activeLayer.badge}</span>
+                      <span className="text-[11px] font-medium text-white/60">Active layer</span>
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-300 leading-relaxed">{activeLayer.detail}</p>
+                  </div>
+                </div>
+              </div>
             </div>
+          </motion.div>
+        </section>
+
+        {/* SECTION 5: Quantum Key Distribution (Silver -> Violet -> Pink -> Peach Gradient Card) */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-8 py-8 sm:py-10">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-[28px] overflow-hidden border border-white/15 p-7 sm:p-12 lg:p-14 animate-web3-gradient"
+            style={{
+              backgroundImage:
+                'linear-gradient(118deg, #C7D0DA 0%, #B8C4E0 28%, #9D8DF1 48%, #D946EF 72%, #F43F5E 86%, #FDBA74 100%)',
+            }}
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              {/* Left Dark WEB 3.0 Visual Frame */}
+              <div className="lg:col-span-6">
+                <div className="aspect-[16/10] w-full rounded-2xl overflow-hidden border border-white/20 shadow-[0_24px_60px_rgba(15,23,42,0.4)] bg-[#04060B]">
+                  <Web3DotGlobe compact reduceMotion={shouldReduceMotion} />
+                </div>
+              </div>
+
+              {/* Right Content */}
+              <div className="lg:col-span-6 flex flex-col items-start text-left">
+                <h3
+                  className="font-display font-bold tracking-tight text-white drop-shadow-sm"
+                  style={{ fontSize: 'clamp(1.75rem, 3.2vw, 2.5rem)', lineHeight: 1.15 }}
+                >
+                  Quantum Key Distribution
+                </h3>
+                <p className="mt-4 text-sm sm:text-base text-white/95 leading-relaxed max-w-lg">
+                  When you create an account, your keys are generated using quantum entropy sources, providing true
+                  randomness that cannot be predicted or replicated.
+                </p>
+
+                <ul className="mt-7 flex flex-col gap-3.5">
+                  {['ETH Compatibility', 'Scalability', 'Developer Experience'].map((label) => (
+                    <li key={label} className="flex items-center gap-3 text-sm sm:text-base font-medium text-white">
+                      <span className="w-6 h-6 rounded-full bg-white/30 text-white inline-flex items-center justify-center shrink-0">
+                        <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      </span>
+                      <span>{label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </motion.div>
+        </section>
+
+        {/* SECTION 6: Multi-Party Computation Asymmetric Split */}
+        <section id="integrations" className="max-w-6xl mx-auto px-4 sm:px-8 py-16 sm:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, x: -20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-5 flex flex-col items-start text-left"
+            >
+              <h2
+                className="font-display font-bold tracking-tight text-white text-balance"
+                style={{ fontSize: 'clamp(2.1rem, 4.2vw, 3.25rem)', lineHeight: 1.1 }}
+              >
+                Multi-Party Computation
+              </h2>
+              <p className="mt-5 text-sm sm:text-base text-zinc-400 leading-relaxed max-w-md">
+                Your account&apos;s private keys are split into shards distributed across secure enclaves. No single
+                entity ever has access to your complete key.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => (user ? navigate('wallet') : enterPreviewMode('wallet'))}
+                className="group mt-8 min-h-[48px] px-6 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold inline-flex items-center gap-2.5 transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.25)] active:scale-[0.98] whitespace-nowrap"
+              >
+                <span>Explore Integrations</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </button>
+            </motion.div>
+
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-7"
+            >
+              <MpcEnclaveVisual reduceMotion={shouldReduceMotion} />
+            </motion.div>
           </div>
         </section>
 
-        {/* Security & Audits Grid + Try Webthreeledgerbackup Conversion Band */}
-        <section id="security" className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin py-10 sm:py-12 lg:py-16">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
-            <article className="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
-              <header className="flex items-start justify-between gap-gutter-sm">
-                <div className="flex flex-col gap-1">
-                  <h3 className="font-title text-title-md text-on-surface">Quantum Protected</h3>
-                  <p className="font-body text-body-sm text-on-surface-muted">NIST CRYSTALS-Kyber</p>
-                </div>
-                <span className="inline-flex items-center gap-1 font-label text-label-md text-emerald-ink shrink-0">
-                  <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                    verified
-                  </span>
-                  <span>Passed</span>
-                </span>
-              </header>
-              <p className="font-body text-body-sm text-on-surface-muted">
-                Independent formal verification across post-quantum key generation, threshold MPC signatures, and timelock modules.
-              </p>
-            </article>
+        {/* SECTION 7: Try Webthreeledgerbackup! CTA Card */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-8 pb-20 sm:pb-24">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-[28px] overflow-hidden border border-white/15 px-6 py-14 sm:px-12 sm:py-20 text-center animate-web3-gradient"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle at 12% 85%, #BE123C 0%, transparent 45%), radial-gradient(circle at 90% 15%, #38BDF8 0%, transparent 45%), linear-gradient(115deg, #881337 0%, #4C1D95 52%, #1D4ED8 100%)',
+            }}
+          >
+            <h2
+              className="font-display font-bold tracking-tight text-white text-balance"
+              style={{ fontSize: 'clamp(2rem, 4.5vw, 3.25rem)', lineHeight: 1.12 }}
+            >
+              Try Webthreeledgerbackup!
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-white/85">
+              Your Web3-Protected Asset Account.
+            </p>
 
-            <article className="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
-              <header className="flex items-start justify-between gap-gutter-sm">
-                <div className="flex flex-col gap-1">
-                  <h3 className="font-title text-title-md text-on-surface">Global Access</h3>
-                  <p className="font-body text-body-sm text-on-surface-muted">24/7 Account Support</p>
-                </div>
-                <span className="inline-flex items-center gap-1 font-label text-label-md text-vault-blue shrink-0">
-                  <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                    public
-                  </span>
-                  <span>~2 min reply</span>
-                </span>
-              </header>
-              <p className="font-body text-body-sm text-on-surface-muted">
-                Unified access for XRP, XLM, Bitcoin, Ethereum, and 100+ assets from any device, backed by round-the-clock specialist support.
-              </p>
-            </article>
-
-            <article className="bg-surface border border-border rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md h-full">
-              <header className="flex items-start justify-between gap-gutter-sm">
-                <div className="flex flex-col gap-1">
-                  <h3 className="font-title text-title-md text-on-surface">Encryption &amp; Solvency</h3>
-                  <p className="font-body text-body-sm text-on-surface-muted">Distributed enclaves</p>
-                </div>
-                <span className="inline-flex items-center gap-1 font-label text-label-md text-emerald-ink shrink-0">
-                  <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                    encrypted
-                  </span>
-                  <span>On-chain</span>
-                </span>
-              </header>
-              <div className="flex items-baseline justify-between gap-gutter-sm">
-                <span className="font-mono text-mono-lg text-on-surface tabular-nums">$184.2M</span>
-                <span className="font-mono text-mono-sm text-emerald-ink tabular-nums">99.98% uptime</span>
-              </div>
-            </article>
-          </div>
-
-          {/* Try Webthreeledgerbackup Conversion Band */}
-          <div className="mt-12 bg-operator-canvas border border-operator-border rounded-lg p-4 sm:p-gutter-lg lg:p-gutter-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-gutter-lg">
-            <div className="flex flex-col gap-gutter-xs max-w-xl">
-              <span className="font-label text-label-md text-emerald">Try Webthreeledgerbackup!</span>
-              <h2 className="font-headline text-headline-md text-operator-on-surface text-balance">
-                Your Web3-Protected Asset Account.
-              </h2>
-              <p className="font-body text-body-sm text-operator-on-surface-muted">
-                Quantum Protected · Global Access · End-to-End Enclave Encryption
-              </p>
-            </div>
-
+            {/* Glassmorphic Pill Email Form */}
             <form
               onSubmit={handleLeadEmailSubmit}
-              className="w-full lg:w-auto flex flex-col gap-2 shrink-0"
+              className="mt-8 max-w-md mx-auto flex flex-col gap-2"
               noValidate
             >
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm">
+              <div className="flex items-center rounded-full bg-white/15 backdrop-blur-md border border-white/25 p-1.5 pl-5 focus-within:border-white/60 transition-colors">
                 <label htmlFor="landing-email-start" className="sr-only">
                   Enter your email
                 </label>
@@ -1182,89 +1114,95 @@ export const LandingView: React.FC = () => {
                     if (leadError) setLeadError('');
                   }}
                   placeholder="Enter your email"
-                  className="min-h-[44px] sm:w-64 rounded border border-operator-border bg-operator-surface text-operator-on-surface placeholder:text-operator-on-surface-muted px-3.5 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                  className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/75 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="min-h-[44px] px-5 py-2.5 rounded bg-emerald text-on-emerald font-label text-label-lg transition-colors duration-state-change hover:opacity-90 whitespace-nowrap"
+                  className="min-h-[42px] px-6 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
                   Start here
                 </button>
               </div>
-              {leadError && <span className="font-body text-body-sm text-alert-red">{leadError}</span>}
+              {leadError && <span className="text-xs text-rose-200 font-medium">{leadError}</span>}
             </form>
-          </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-6 text-xs sm:text-sm text-white/90">
+              {['Quantum Protected', 'Global Access', 'Encryption'].map((badge) => (
+                <div key={badge} className="inline-flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-white/25 inline-flex items-center justify-center">
+                    <Check className="w-3 h-3 text-white" strokeWidth={2.5} />
+                  </span>
+                  <span>{badge}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
         </section>
       </main>
 
-      {/* Structured Webthreeledgerbackup Footer */}
-      <footer className="bg-surface border-t border-border pb-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-gutter-lg lg:px-page-margin py-gutter-xl grid grid-cols-1 md:grid-cols-12 gap-gutter-lg">
-          <div className="md:col-span-6 flex flex-col gap-gutter-sm">
-            <div className="inline-flex items-center gap-gutter-sm">
-              <VaultLogo />
-              <span className="font-title text-title-lg text-on-surface">Webthreeledgerbackup</span>
-            </div>
-            <p className="font-body text-body-sm text-on-surface-muted max-w-md">
-              Post-quantum Web3 storage for XRP, XLM, Bitcoin, Ethereum, and 100+ digital assets using CRYSTALS-Kyber and multi-party computation.
-            </p>
-            <span className="font-body text-body-sm text-on-surface-muted pt-1">
-              Copyright: © Webthreeledgerbackup. All Rights Reserved.
-            </span>
+      {/* SECTION 8: Minimal Obsidian Footer (with bottom clearance for constant taskbar) */}
+      <footer className="border-t border-white/10 bg-[#05050A] pb-28">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-12 pb-10 grid grid-cols-1 md:grid-cols-12 gap-10">
+          <div className="md:col-span-5">
+            <span className="text-base font-medium text-zinc-400">Webthreeledgerbackup</span>
           </div>
 
-          <div className="md:col-span-3 flex flex-col gap-2">
-            <span className="font-label text-label-lg text-on-surface">About</span>
+          <div className="md:col-span-3 flex flex-col gap-3">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              About
+            </span>
             <button
               type="button"
               onClick={() => scrollTo('platforms')}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
               About us
             </button>
             <button
               type="button"
-              onClick={() => scrollTo('integrations')}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              onClick={() => scrollTo('features')}
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
               Our vision
             </button>
             <button
               type="button"
               onClick={() => navigate('recovery-walkthrough')}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
-              Recovery walkthrough
+              Careers
             </button>
           </div>
 
-          <div className="md:col-span-3 flex flex-col gap-2">
-            <span className="font-label text-label-lg text-on-surface">Support</span>
+          <div className="md:col-span-4 flex flex-col gap-3">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              Support
+            </span>
             <button
               type="button"
-              onClick={() => navigate('dashboard')}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              onClick={handleAccessWalletClick}
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
-              Support Center (24/7)
+              Support Center
             </button>
             <button
               type="button"
               onClick={() => setShowWhitepaper(true)}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
-              Terms of Service &amp; Architecture
+              Terms of Service
             </button>
             <button
               type="button"
               onClick={() => openProfileSection('activity')}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
-              Security &amp; Audits
+              Security
             </button>
             <button
               type="button"
-              onClick={() => scrollTo('simulator')}
-              className="text-left font-label text-label-md text-on-surface-muted hover:text-on-surface"
+              onClick={() => window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' })}
+              className="text-left text-sm text-zinc-400 hover:text-white transition-colors"
             >
               Sitemap
             </button>
@@ -1272,19 +1210,25 @@ export const LandingView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('admin-secops')}
-                className="text-left font-label text-label-md text-vault-blue hover:underline"
+                className="text-left text-sm text-cyan-400 hover:text-cyan-300 transition-colors"
               >
-                SecOps console
+                SecOps Console
               </button>
             )}
           </div>
         </div>
+
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 border-t border-white/[0.06]">
+          <p className="text-xs text-zinc-500">
+            Copyright: © Webthreeledgerbackup. All Rights Reserved.
+          </p>
+        </div>
       </footer>
 
-      {/* Constant Bottom Taskbar (Stationary across all pages & screen sizes: HOME, Wallet, SWAP, Qfs Card, Profile) */}
+      {/* Constant Bottom Taskbar (Fixed across scrolling & viewports: HOME, Wallet, SWAP, Qfs Card, Profile) */}
       <nav
         aria-label="Primary quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-border min-h-16 px-2 sm:px-4 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-2px_10px_rgba(15,23,42,0.08)]"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-[#090A12]/92 backdrop-blur-xl border-t border-white/10 min-h-16 px-2 sm:px-4 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-6px_28px_rgba(0,0,0,0.45)]"
       >
         <div className="max-w-2xl mx-auto w-full grid grid-cols-5 items-center">
           {(
@@ -1300,7 +1244,7 @@ export const LandingView: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => (user ? navigate(item.id) : enterPreviewMode(item.id))}
-              className="min-h-[50px] flex flex-col items-center justify-center gap-0.5 text-on-surface-muted hover:text-vault-blue transition-colors"
+              className="min-h-[50px] flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-white transition-colors"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 {item.icon}
@@ -1311,10 +1255,10 @@ export const LandingView: React.FC = () => {
         </div>
       </nav>
 
-      {/* Quantum Security Architecture Modal */}
+      {/* Quantum Security & Terms Modal */}
       {showWhitepaper && (
         <div
-          className="fixed inset-0 z-50 bg-on-surface/50 flex items-center justify-center p-gutter-md"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="whitepaper-title"
@@ -1322,44 +1266,51 @@ export const LandingView: React.FC = () => {
             if (e.target === e.currentTarget) setShowWhitepaper(false);
           }}
         >
-          <div className="bg-surface border border-border rounded-md max-w-xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-gutter-lg flex flex-col gap-gutter-md">
-            <header className="flex items-start justify-between gap-gutter-md pb-gutter-sm border-b border-border">
+          <div className="bg-[#0D0F18] border border-white/15 rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto overscroll-contain p-5 sm:p-7 flex flex-col gap-5 text-white">
+            <header className="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
               <div>
-                <h3 id="whitepaper-title" className="font-title text-title-lg text-on-surface">
-                  Webthreeledgerbackup Post-Quantum Architecture v2.4
+                <h3 id="whitepaper-title" className="text-lg font-semibold text-white">
+                  Webthreeledgerbackup Post-Quantum Architecture
                 </h3>
-                <p className="font-body text-body-sm text-on-surface-muted">
+                <p className="text-xs text-zinc-400 mt-1">
                   CRYSTALS-Kyber Post-Quantum Cryptography + Quantum Key Distribution + 2-of-3 MPC
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowWhitepaper(false)}
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded text-on-surface-muted hover:bg-surface-subtle hover:text-on-surface shrink-0"
-                aria-label="Close whitepaper"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white shrink-0"
+                aria-label="Close modal"
               >
-                <span className="material-symbols-outlined">close</span>
+                <X className="w-5 h-5" />
               </button>
             </header>
-            <div className="flex flex-col gap-gutter-sm font-body text-body-sm text-on-surface-muted">
+
+            <div className="flex flex-col gap-3 text-sm text-zinc-300 leading-relaxed">
               <p>
-                <strong className="text-on-surface">1. NIST CRYSTALS-Kyber Protection:</strong> Account keys leverage lattice-based post-quantum cryptography paired with quantum entropy sources so XRP, XLM, Bitcoin, Ethereum, and 100+ digital assets stay safe against future quantum computers.
+                <strong className="text-white">1. NIST CRYSTALS-Kyber Protection:</strong> Account keys leverage
+                lattice-based post-quantum cryptography paired with quantum entropy sources so XRP, XLM, Bitcoin,
+                Ethereum, and 100+ digital assets stay safe against future quantum computers.
               </p>
               <p>
-                <strong className="text-on-surface">2. Distributed Enclave MPC Sharding:</strong> Private keys are split into 2-of-3 shards across your Passkey enclave (SHARD-A1), zero-knowledge encrypted cloud backup (SHARD-B2), and trusted guardian or timelock (SHARD-C3)—no single entity holds the full key.
+                <strong className="text-white">2. Distributed Enclave MPC Sharding:</strong> Private keys are split
+                into 2-of-3 shards across your Passkey enclave (SHARD-A1), zero-knowledge encrypted cloud backup
+                (SHARD-B2), and trusted guardian or timelock (SHARD-C3)—no single entity holds the full key.
               </p>
               <p>
-                <strong className="text-on-surface">3. Isolated Asset &amp; Yield Accounts:</strong> Every account connects cleanly to audited staking pools and EVM integrations while preserving strict non-custodial ownership.
+                <strong className="text-white">3. Isolated Asset &amp; Yield Accounts:</strong> Every account connects
+                cleanly to EVM integrations and DeFi backups while preserving strict non-custodial ownership.
               </p>
             </div>
-            <footer className="pt-gutter-sm border-t border-border flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-gutter-sm">
+
+            <footer className="pt-4 border-t border-white/10 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setShowWhitepaper(false);
-                  showToast('Security specification downloaded', 'Webthreeledgerbackup_PQC_Whitepaper_v2.4.pdf', 'blue');
+                  showToast('Security specification downloaded', 'Webthreeledgerbackup_PQC_Architecture.pdf', 'blue');
                 }}
-                className="min-h-[44px] px-4 py-2 rounded bg-surface text-on-surface border border-border font-label text-label-md hover:bg-surface-subtle"
+                className="min-h-[42px] px-4 py-2 rounded-full border border-white/20 text-sm font-medium text-white hover:bg-white/10"
               >
                 Download PDF summary
               </button>
@@ -1367,9 +1318,9 @@ export const LandingView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setShowWhitepaper(false);
-                  navigate('dashboard');
+                  handleCreateWalletClick();
                 }}
-                className="min-h-[44px] px-4 py-2 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90"
+                className="min-h-[42px] px-5 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold hover:bg-zinc-100"
               >
                 {user ? 'Access Wallet' : 'Create Wallet'}
               </button>

@@ -1,42 +1,43 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-surface-subtle: #F1F5F9;
-  --color-on-surface: #0F172A;
-  --color-on-surface-muted: #475569;
-  --color-border: #E2E8F0;
-  --color-primary: #0F172A;
-  --color-on-primary: #FFFFFF;
+  --color-canvas: #05050A;
+  --color-surface: #0C0E18;
+  --color-surface-subtle: #131625;
+  --color-on-surface: #F8FAFC;
+  --color-on-surface-muted: #94A3B8;
+  --color-border: #1E2438;
+  --color-primary: #FFFFFF;
+  --color-on-primary: #05050A;
 
   --color-emerald: #10B981;
-  --color-on-emerald: #0F172A;
-  --color-emerald-ink: #006C49;
-  --color-emerald-container: #BEFFDB;
-  --color-on-emerald-container: #002113;
+  --color-on-emerald: #05050A;
+  --color-emerald-ink: #34D399;
+  --color-emerald-container: #063729;
+  --color-on-emerald-container: #A7F3D0;
 
-  --color-vault-blue: #2563EB;
-  --color-on-vault-blue: #FFFFFF;
-  --color-vault-blue-container: #EEF0FF;
-  --color-on-vault-blue-container: #00174B;
+  --color-vault-blue: #38BDF8;
+  --color-on-vault-blue: #05050A;
+  --color-vault-blue-container: #10203E;
+  --color-on-vault-blue-container: #BAE6FD;
 
   --color-amber: #F59E0B;
-  --color-on-amber: #0F172A;
-  --color-amber-container: #FFEEDE;
-  --color-on-amber-container: #2A1700;
+  --color-on-amber: #05050A;
+  --color-amber-ink: #FCD34D;
+  --color-amber-container: #3B2306;
+  --color-on-amber-container: #FDE68A;
 
-  --color-operator-canvas: #0F172A;
-  --color-operator-surface: #1E293B;
-  --color-operator-surface-subtle: #334155;
-  --color-operator-border: #334155;
+  --color-operator-canvas: #05050A;
+  --color-operator-surface: #0C0E18;
+  --color-operator-surface-subtle: #171B2C;
+  --color-operator-border: #1E2438;
   --color-operator-on-surface: #F8FAFC;
   --color-operator-on-surface-muted: #94A3B8;
 
-  --color-alert-red: #EF4444;
-  --color-on-alert-red: #0F172A;
-  --color-alert-red-container: #450A0A;
-  --color-on-alert-red-container: #FECACA;
+  --color-alert-red: #F43F5E;
+  --color-on-alert-red: #FFFFFF;
+  --color-alert-red-container: #4C0519;
+  --color-on-alert-red-container: #FECDD3;
 
   --radius-sm: 6px;
   --radius-DEFAULT: 8px;
@@ -157,3 +158,58 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes web3-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes web3-gradient-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes web3-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-web3-marquee {
+  animation: web3-marquee 34s linear infinite;
+}
+
+.animate-web3-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-web3-gradient {
+  background-size: 200% 200%;
+  animation: web3-gradient-shift 12s ease-in-out infinite;
+}
+
+.animate-web3-float {
+  animation: web3-float 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-web3-marquee,
+  .animate-web3-gradient,
+  .animate-web3-float {
+    animation: none !important;
+  }
+}
+

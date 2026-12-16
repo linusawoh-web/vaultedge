@@ -23,6 +23,31 @@ interface PriceCache {
 
 let priceCache: PriceCache | null = null;
 
+const COINGECKO_MAP: Record<string, string> = {
+  bitcoin: 'BTC',
+  ethereum: 'ETH',
+  solana: 'SOL',
+  'usd-coin': 'USDC',
+  tether: 'USDT',
+  binancecoin: 'BNB',
+  ripple: 'XRP',
+  stellar: 'XLM',
+  cardano: 'ADA',
+  dogecoin: 'DOGE',
+  'avalanche-2': 'AVAX',
+  tron: 'TRX',
+  polkadot: 'DOT',
+  chainlink: 'LINK',
+  litecoin: 'LTC',
+  'the-open-network': 'TON',
+  'shiba-inu': 'SHIB',
+  uniswap: 'UNI',
+  'matic-network': 'POL',
+  arbitrum: 'ARB',
+};
+
+const ALL_SYMBOLS = Object.values(COINGECKO_MAP);
+
 async function fetchJsonWithTimeout(url: string, timeoutMs = 5500): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -39,21 +64,17 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 5500): Promise<unkn
 }
 
 async function fetchLiveMarketQuotes(): Promise<{ source: string; prices: Record<string, CachedQuote> }> {
+  const prices: Record<string, CachedQuote> = {};
+  let primarySource = 'coingecko';
+
+  // 1. Primary: CoinGecko batch query for all 20 supported coins
   try {
+    const ids = Object.keys(COINGECKO_MAP).join(',');
     const cg = (await fetchJsonWithTimeout(
-      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,usd-coin,ripple,stellar,binancecoin&vs_currencies=usd&include_24hr_change=true'
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`
     )) as Record<string, { usd?: number; usd_24h_change?: number }>;
-    const map: Record<string, string> = {
-      bitcoin: 'BTC',
-      ethereum: 'ETH',
-      solana: 'SOL',
-      'usd-coin': 'USDC',
-      ripple: 'XRP',
-      stellar: 'XLM',
-      binancecoin: 'BNB',
-    };
-    const prices: Record<string, CachedQuote> = {};
-    for (const [id, sym] of Object.entries(map)) {
+
+    for (const [id, sym] of Object.entries(COINGECKO_MAP)) {
       const row = cg?.[id];
       if (row && typeof row.usd === 'number' && row.usd > 0) {
         prices[sym] = {
@@ -63,65 +84,84 @@ async function fetchLiveMarketQuotes(): Promise<{ source: string; prices: Record
         };
       }
     }
-    if (prices.BTC && prices.ETH && prices.SOL && prices.USDC && prices.XRP && prices.XLM) {
-      return { source: 'coingecko', prices };
-    }
   } catch {
-    // Fall through to Kraken + Coinbase
+    primarySource = 'kraken+coinbase';
   }
 
-  const [krakenRes, coinbaseRes] = await Promise.allSettled([
-    fetchJsonWithTimeout('https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,XRPUSD,XLMUSD'),
-    fetchJsonWithTimeout('https://api.coinbase.com/v2/exchange-rates?currency=USD'),
-  ]);
+  // 2. Fill any missing coins or refresh via Kraken + Coinbase concurrently
+  const missingCount = ALL_SYMBOLS.filter((s) => !prices[s]).length;
+  if (missingCount > 0) {
+    const [krakenRes, coinbaseRes] = await Promise.allSettled([
+      fetchJsonWithTimeout(
+        'https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,USDTUSD,XRPUSD,XLMUSD,ADAUSD,DOGEUSD,AVAXUSD,TRXUSD,DOTUSD,LINKUSD,LTCUSD,TONUSD,SHIBUSD,UNIUSD,POLUSD,ARBUSD'
+      ),
+      fetchJsonWithTimeout('https://api.coinbase.com/v2/exchange-rates?currency=USD'),
+    ]);
 
-  const prices: Record<string, CachedQuote> = {};
-  const krakenPairs: Record<string, string> = {
-    XXBTZUSD: 'BTC',
-    XBTUSD: 'BTC',
-    XETHZUSD: 'ETH',
-    ETHUSD: 'ETH',
-    SOLUSD: 'SOL',
-    USDCUSD: 'USDC',
-    XXRPZUSD: 'XRP',
-    XRPUSD: 'XRP',
-    XXLMZUSD: 'XLM',
-    XLMUSD: 'XLM',
-  };
+    const krakenPairs: Record<string, string> = {
+      XXBTZUSD: 'BTC',
+      XBTUSD: 'BTC',
+      XETHZUSD: 'ETH',
+      ETHUSD: 'ETH',
+      SOLUSD: 'SOL',
+      USDCUSD: 'USDC',
+      USDTZUSD: 'USDT',
+      USDTUSD: 'USDT',
+      XXRPZUSD: 'XRP',
+      XRPUSD: 'XRP',
+      XXLMZUSD: 'XLM',
+      XLMUSD: 'XLM',
+      ADAUSD: 'ADA',
+      XDGUSD: 'DOGE',
+      DOGEUSD: 'DOGE',
+      AVAXUSD: 'AVAX',
+      TRXUSD: 'TRX',
+      DOTUSD: 'DOT',
+      LINKUSD: 'LINK',
+      XLTCZUSD: 'LTC',
+      LTCUSD: 'LTC',
+      TONUSD: 'TON',
+      SHIBUSD: 'SHIB',
+      UNIUSD: 'UNI',
+      POLUSD: 'POL',
+      ARBUSD: 'ARB',
+    };
 
-  if (krakenRes.status === 'fulfilled') {
-    const kData = krakenRes.value as { result?: Record<string, { c?: [string, string]; o?: string }> };
-    for (const [pair, ticker] of Object.entries(kData?.result || {})) {
-      const sym = krakenPairs[pair];
-      if (!sym) continue;
-      const last = Number(ticker?.c?.[0]);
-      const open = Number(ticker?.o);
-      if (Number.isFinite(last) && last > 0) {
-        prices[sym] = {
-          symbol: sym,
-          usd: last,
-          change24hPct: Number.isFinite(open) && open > 0 ? ((last - open) / open) * 100 : null,
-        };
+    if (krakenRes.status === 'fulfilled') {
+      const kData = krakenRes.value as { result?: Record<string, { c?: [string, string]; o?: string }> };
+      for (const [pair, ticker] of Object.entries(kData?.result || {})) {
+        const sym = krakenPairs[pair];
+        if (!sym || prices[sym]) continue;
+        const last = Number(ticker?.c?.[0]);
+        const open = Number(ticker?.o);
+        if (Number.isFinite(last) && last > 0) {
+          prices[sym] = {
+            symbol: sym,
+            usd: last,
+            change24hPct: Number.isFinite(open) && open > 0 ? ((last - open) / open) * 100 : null,
+          };
+        }
+      }
+    }
+
+    if (coinbaseRes.status === 'fulfilled') {
+      const cbData = coinbaseRes.value as { data?: { rates?: Record<string, string> } };
+      const rates = cbData?.data?.rates || {};
+      for (const sym of ALL_SYMBOLS) {
+        const rateKey = sym === 'POL' && !rates.POL ? 'MATIC' : sym;
+        const inv = Number(rates[rateKey]);
+        if (Number.isFinite(inv) && inv > 0 && !prices[sym]) {
+          prices[sym] = { symbol: sym, usd: 1 / inv, change24hPct: null };
+        }
       }
     }
   }
 
-  if (coinbaseRes.status === 'fulfilled') {
-    const cbData = coinbaseRes.value as { data?: { rates?: Record<string, string> } };
-    const rates = cbData?.data?.rates || {};
-    for (const sym of ['BTC', 'ETH', 'SOL', 'USDC', 'XRP', 'XLM', 'BNB']) {
-      const inv = Number(rates[sym]);
-      if (Number.isFinite(inv) && inv > 0 && !prices[sym]) {
-        prices[sym] = { symbol: sym, usd: 1 / inv, change24hPct: null };
-      }
-    }
-  }
-
-  if (!prices.BTC || !prices.ETH || !prices.SOL || !prices.USDC || !prices.XRP || !prices.XLM) {
+  if (!prices.BTC || !prices.ETH || !prices.SOL || !prices.USDC) {
     throw new Error('Upstream crypto feeds unavailable');
   }
 
-  return { source: 'kraken+coinbase', prices };
+  return { source: primarySource, prices };
 }
 
 async function startServer() {
@@ -148,7 +188,7 @@ async function startServer() {
       const live = await fetchLiveMarketQuotes();
       const updatedAt = new Date().toISOString();
       priceCache = {
-        expiresAt: now + 20_000,
+        expiresAt: now + 8_000,
         source: live.source,
         updatedAt,
         prices: live.prices,

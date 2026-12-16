@@ -149,10 +149,26 @@ export function isValidSolanaAddress(addr: string): boolean {
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr.trim());
 }
 
-export function isValidRecipientAddress(symbol: 'ETH' | 'SOL' | 'USDC', addr: string): boolean {
+export function isValidRecipientAddress(symbol: string, addr: string): boolean {
   const cleaned = addr.trim();
+  if (!cleaned) return false;
   if (symbol === 'SOL') {
     return isValidSolanaAddress(cleaned) || isValidEvmAddress(cleaned);
+  }
+  if (symbol === 'BTC') {
+    return /^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/.test(cleaned) || isValidEvmAddress(cleaned);
+  }
+  if (symbol === 'XRP') {
+    return /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(cleaned) || isValidEvmAddress(cleaned);
+  }
+  if (symbol === 'XLM') {
+    return /^G[A-Z2-7]{55}$/.test(cleaned) || isValidEvmAddress(cleaned);
+  }
+  if (symbol === 'TRX') {
+    return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(cleaned) || isValidEvmAddress(cleaned);
+  }
+  if (['ADA', 'DOT', 'LTC', 'DOGE', 'TON'].includes(symbol)) {
+    return /^[a-zA-Z0-9:_-]{26,110}$/.test(cleaned);
   }
   return isValidEvmAddress(cleaned);
 }
