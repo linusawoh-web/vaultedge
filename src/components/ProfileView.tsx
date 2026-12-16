@@ -22,14 +22,11 @@ export const ProfileView: React.FC = () => {
     vaultReady,
     signOut,
     navigate,
-    openProfileSection,
     profileSectionRequest,
     clearProfileSectionRequest,
     previewMode,
     previewDisplayName,
     openAuthGate,
-    isAdmin,
-    openPlatformGuide,
     userCountry,
     userPhoneNumber,
   } = useVault();
@@ -1052,61 +1049,6 @@ export const ProfileView: React.FC = () => {
               </button>
             )}
           </article>
-        </motion.section>
-
-        {/* Quick Navigation to Account Resources */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.12 }}
-          aria-label="Account resources"
-          className="flex flex-col gap-3"
-        >
-          <h3 className="font-label text-label-lg text-slate-400 px-1">Account Resources</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <button
-              type="button"
-              onClick={() => openProfileSection('activity')}
-              className="min-h-[50px] px-4 py-2.5 rounded-xl bg-[#0B0D16]/90 border border-white/15 hover:border-cyan-400/40 flex items-center gap-2.5 text-left transition-colors"
-            >
-              <span className="material-symbols-outlined text-title-md text-cyan-300 shrink-0" aria-hidden="true">
-                receipt_long
-              </span>
-              <span className="font-label text-label-md text-white truncate">Activity &amp; Audits</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('landing')}
-              className="min-h-[50px] px-4 py-2.5 rounded-xl bg-[#0B0D16]/90 border border-white/15 hover:border-cyan-400/40 flex items-center gap-2.5 text-left transition-colors"
-            >
-              <span className="material-symbols-outlined text-title-md text-cyan-300 shrink-0" aria-hidden="true">
-                public
-              </span>
-              <span className="font-label text-label-md text-white truncate">Overview Site</span>
-            </button>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => navigate('admin-secops')}
-                className="min-h-[50px] px-4 py-2.5 rounded-xl bg-[#0B0D16]/90 border border-white/15 hover:border-emerald-400/40 flex items-center gap-2.5 text-left transition-colors"
-              >
-                <span className="material-symbols-outlined text-title-md text-emerald-400 shrink-0" aria-hidden="true">
-                  admin_panel_settings
-                </span>
-                <span className="font-label text-label-md text-white truncate">SecOps Console</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={openPlatformGuide}
-              className="min-h-[50px] px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 hover:bg-white/[0.12] flex items-center gap-2.5 text-left transition-colors"
-            >
-              <span className="material-symbols-outlined text-title-md text-cyan-300 shrink-0" aria-hidden="true">
-                menu_book
-              </span>
-              <span className="font-label text-label-md text-white truncate">Platform Guide</span>
-            </button>
-          </div>
         </motion.section>
       </main>
     </AppShell>
