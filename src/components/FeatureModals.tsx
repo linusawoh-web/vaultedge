@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CryptoAssetSymbol, useVault } from '../context/VaultContext';
 import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
+import { CoinPicker } from './CoinLogo';
 
 export const FeatureModals: React.FC = () => {
   const {
@@ -112,18 +113,13 @@ export const FeatureModals: React.FC = () => {
                     <label htmlFor="buy-crypto-asset" className="font-label text-label-md text-slate-200">
                       Select Cryptocurrency
                     </label>
-                    <select
+                    <CoinPicker
                       id="buy-crypto-asset"
+                      ariaLabel="Select Cryptocurrency"
                       value={buyAsset}
-                      onChange={(e) => setBuyAsset(e.target.value as CryptoAssetSymbol)}
-                      className="min-h-[46px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 font-label text-label-md text-white focus:border-cyan-400/60 focus:outline-none"
-                    >
-                      {cryptoCatalog.map((c) => (
-                        <option key={c.symbol} value={c.symbol}>
-                          {c.symbol} — {c.name} ({formatCoinUsdPrice(c.priceUsd)})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setBuyAsset}
+                      coins={cryptoCatalog}
+                    />
                   </div>
 
                   <div className="flex flex-col gap-1.5">

@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { CryptoAssetSymbol, useVault } from '../context/VaultContext';
 import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { AppShell } from './AppShell';
+import { CoinPicker } from './CoinLogo';
 
 export const SwapView: React.FC = () => {
   const {
@@ -108,21 +109,17 @@ export const SwapView: React.FC = () => {
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <select
-                    aria-label="From coin"
+                  <CoinPicker
+                    ariaLabel="From coin"
                     value={fromAsset}
-                    onChange={(e) => {
-                      setFromAsset(e.target.value as CryptoAssetSymbol);
+                    onChange={(sym) => {
+                      setFromAsset(sym);
                       setErrorMsg('');
                     }}
-                    className="sm:col-span-5 min-h-[46px] rounded-xl border border-white/15 bg-[#0B0D16] px-3 py-2 text-xs sm:text-sm text-white"
-                  >
-                    {cryptoCatalog.map((item) => (
-                      <option key={item.symbol} value={item.symbol}>
-                        {item.symbol} · {item.name} (${(assetAllocations[item.symbol] ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })})
-                      </option>
-                    ))}
-                  </select>
+                    coins={cryptoCatalog}
+                    balances={assetAllocations}
+                    className="sm:col-span-5"
+                  />
                   <div className="sm:col-span-7 relative flex items-center">
                     <span className="absolute left-3.5 font-mono text-sm text-zinc-400">$</span>
                     <input
@@ -169,21 +166,17 @@ export const SwapView: React.FC = () => {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                  <select
-                    aria-label="Receive coin"
+                  <CoinPicker
+                    ariaLabel="Receive coin"
                     value={toAsset}
-                    onChange={(e) => {
-                      setToAsset(e.target.value as CryptoAssetSymbol);
+                    onChange={(sym) => {
+                      setToAsset(sym);
                       setErrorMsg('');
                     }}
-                    className="sm:col-span-5 min-h-[46px] rounded-xl border border-white/15 bg-[#0B0D16] px-3 py-2 text-xs sm:text-sm text-white"
-                  >
-                    {cryptoCatalog.map((item) => (
-                      <option key={item.symbol} value={item.symbol}>
-                        {item.symbol} · {item.name} ({formatCoinUsdPrice(item.priceUsd)})
-                      </option>
-                    ))}
-                  </select>
+                    coins={cryptoCatalog}
+                    balances={assetAllocations}
+                    className="sm:col-span-5"
+                  />
                   <div className="sm:col-span-7 min-h-[46px] rounded-xl border border-white/15 bg-[#0B0D16] px-3.5 py-2 flex items-center justify-between">
                     <span className="font-mono text-sm text-emerald-400 tabular-nums">
                       {toMeta.priceUsd > 0 ? `${formatCoinAmount(estimatedReceiveCoins, toAsset)} ${toAsset}` : 'Syncing price...'}

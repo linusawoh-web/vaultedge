@@ -4,6 +4,7 @@ import { CryptoAssetSymbol, useVault } from '../context/VaultContext';
 import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { formatShortAddress, isValidRecipientAddress } from '../utils/wallet';
 import { getChainMeta, getWalletDeepLinks, SUPPORTED_CHAINS } from '../utils/web3Wallet';
+import { CoinLogo, CoinPicker } from './CoinLogo';
 import { QrScannerBox } from './QrScannerBox';
 
 export const WalletDrawer: React.FC = () => {
@@ -293,18 +294,13 @@ export const WalletDrawer: React.FC = () => {
                     <label htmlFor="wallet-deposit-coin" className="text-xs font-medium text-zinc-200">
                       Target Asset
                     </label>
-                    <select
+                    <CoinPicker
                       id="wallet-deposit-coin"
+                      ariaLabel="Target Asset"
                       value={depositCoin}
-                      onChange={(e) => setDepositCoin(e.target.value as CryptoAssetSymbol)}
-                      className="w-full min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] text-white text-xs px-3 py-2 focus:border-cyan-400 focus:outline-none"
-                    >
-                      {cryptoCatalog.map((c) => (
-                        <option key={c.symbol} value={c.symbol}>
-                          {c.symbol} · {c.name} ({formatCoinUsdPrice(c.priceUsd)})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setDepositCoin}
+                      coins={cryptoCatalog}
+                    />
                   </div>
                   <label htmlFor="wallet-deposit-amount" className="text-xs font-medium text-zinc-200">
                     Deposit Amount (USD)
@@ -535,21 +531,16 @@ export const WalletDrawer: React.FC = () => {
                       {formatCoinUsdPrice(selectedSendPrice)}
                     </span>
                   </div>
-                  <select
+                  <CoinPicker
                     id="send-coin-select"
+                    ariaLabel="Select cryptocurrency to send"
                     value={sendSymbol}
-                    onChange={(e) => {
-                      setSendSymbol(e.target.value as CryptoAssetSymbol);
+                    onChange={(sym) => {
+                      setSendSymbol(sym);
                       setSendError('');
                     }}
-                    className="w-full min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] text-white text-xs sm:text-sm px-3 py-2 focus:border-cyan-400 focus:outline-none"
-                  >
-                    {cryptoCatalog.map((c) => (
-                      <option key={c.symbol} value={c.symbol}>
-                        {c.symbol} — {c.name} ({formatCoinUsdPrice(c.priceUsd)})
-                      </option>
-                    ))}
-                  </select>
+                    coins={cryptoCatalog}
+                  />
                   <div className="grid grid-cols-3 gap-2">
                     {(['BTC', 'ETH', 'SOL', 'USDC', 'USDT', 'XRP'] as CryptoAssetSymbol[]).map((sym) => {
                       const active = sendSymbol === sym;
@@ -571,9 +562,12 @@ export const WalletDrawer: React.FC = () => {
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="font-semibold text-xs">{sym}</span>
+                            <span className="inline-flex items-center gap-1.5 min-w-0">
+                              <CoinLogo symbol={sym} size="xs" />
+                              <span className="font-semibold text-xs">{sym}</span>
+                            </span>
                             {active && (
-                              <span className="material-symbols-outlined text-body-sm text-emerald-400" aria-hidden="true">
+                              <span className="material-symbols-outlined text-body-sm text-emerald-400 shrink-0" aria-hidden="true">
                                 check_circle
                               </span>
                             )}
@@ -773,13 +767,16 @@ export const WalletDrawer: React.FC = () => {
                           key={wd.id}
                           className="bg-[#06070D] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                         >
-                          <div className="min-w-0">
-                            <span className="text-xs font-medium text-white block truncate">
-                              {formatCoinAmount(wd.coinAmount, wd.assetSymbol)} {wd.assetSymbol} → {formatShortAddress(wd.recipientAddress)}
-                            </span>
-                            <span className="font-mono text-[11px] text-zinc-400">
-                              ${wd.usdAmount.toFixed(2)}
-                            </span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CoinLogo symbol={wd.assetSymbol} size="xs" />
+                            <div className="min-w-0">
+                              <span className="text-xs font-medium text-white block truncate">
+                                {formatCoinAmount(wd.coinAmount, wd.assetSymbol)} {wd.assetSymbol} → {formatShortAddress(wd.recipientAddress)}
+                              </span>
+                              <span className="font-mono text-[11px] text-zinc-400">
+                                ${wd.usdAmount.toFixed(2)}
+                              </span>
+                            </div>
                           </div>
                           <span
                             className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
@@ -812,13 +809,16 @@ export const WalletDrawer: React.FC = () => {
                       key={dep.id}
                       className="bg-[#06070D] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                     >
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-xs font-medium text-white truncate">
-                          {dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Direct Deposit'} · {dep.assetSymbol}
-                        </span>
-                        <span className="font-mono text-[11px] text-zinc-400 truncate">
-                          {dep.txHash.slice(0, 14)}...
-                        </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CoinLogo symbol={dep.assetSymbol} size="xs" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs font-medium text-white truncate">
+                            {dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Direct Deposit'} · {dep.assetSymbol}
+                          </span>
+                          <span className="font-mono text-[11px] text-zinc-400 truncate">
+                            {dep.txHash.slice(0, 14)}...
+                          </span>
+                        </div>
                       </div>
                       <span className="font-mono text-xs text-emerald-400 shrink-0">
                         +${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

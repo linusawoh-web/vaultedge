@@ -10,6 +10,7 @@ import { ArrowRight, Check, Home, Lock, ShieldCheck, X } from 'lucide-react';
 import { useVault } from '../context/VaultContext';
 import { isValidEmailAddress } from '../utils/wallet';
 import heroVaultImg from '../assets/images/vault_mpc_hero_1797170583464.jpg';
+import { CoinLogo } from './CoinLogo';
 
 const HERO_ROTATING_WORDS = [
   'CRYSTALS-Kyber Protected',
@@ -754,6 +755,7 @@ export const LandingView: React.FC = () => {
                   key={`${item.key}-${idx}`}
                   className="inline-flex items-center gap-2.5 text-xs text-zinc-400 whitespace-nowrap"
                 >
+                  <CoinLogo symbol={item.symbol} size="xs" />
                   <span className="font-mono font-semibold text-white">{item.symbol}</span>
                   <span>{item.name}</span>
                   <span aria-hidden="true">·</span>
@@ -847,6 +849,11 @@ export const LandingView: React.FC = () => {
                 Manage XRP, XLM, Bitcoin, Ethereum and 100+ assets from a single quantum-secured account. No need for
                 multiple wallets.
               </p>
+              <div className="mt-4 flex items-center justify-center -space-x-2" aria-hidden="true">
+                {['BTC', 'ETH', 'SOL', 'XRP', 'XLM', 'USDC'].map((sym) => (
+                  <CoinLogo key={sym} symbol={sym} size="xs" className="ring-2 ring-[#05050A]" />
+                ))}
+              </div>
             </motion.article>
 
             {/* Pillar 3: Dedicated Account Support */}

@@ -4,6 +4,7 @@ import { useVault } from '../context/VaultContext';
 import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { formatShortAddress } from '../utils/wallet';
 import { AppShell } from './AppShell';
+import { CoinLogo } from './CoinLogo';
 
 export const WalletAssetsView: React.FC = () => {
   const {
@@ -142,11 +143,7 @@ export const WalletAssetsView: React.FC = () => {
                   className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-white/[0.03] transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <span
-                      className={`w-10 h-10 rounded-full inline-flex items-center justify-center font-mono text-[11px] font-bold shrink-0 ${asset.badgeClass}`}
-                    >
-                      {asset.badgeText}
-                    </span>
+                    <CoinLogo symbol={asset.symbol} size="md" />
                     <div className="flex flex-col min-w-0">
                       <span className="font-semibold text-sm sm:text-base text-white">{asset.name}</span>
                       <span className="font-mono text-xs text-zinc-400 tabular-nums">
@@ -196,13 +193,16 @@ export const WalletAssetsView: React.FC = () => {
             <div className="divide-y divide-white/10">
               {withdrawalRequests.slice(0, 6).map((wd) => (
                 <div key={wd.id} className="px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="text-xs sm:text-sm font-medium text-white block truncate">
-                      {formatCoinAmount(wd.coinAmount, wd.assetSymbol)} {wd.assetSymbol} → {formatShortAddress(wd.recipientAddress)}
-                    </span>
-                    <span className="font-mono text-xs text-zinc-400 block truncate">
-                      {wd.timestampUtc} · {wd.reviewNote || wd.riskReason}
-                    </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CoinLogo symbol={wd.assetSymbol} size="sm" />
+                    <div className="min-w-0">
+                      <span className="text-xs sm:text-sm font-medium text-white block truncate">
+                        {formatCoinAmount(wd.coinAmount, wd.assetSymbol)} {wd.assetSymbol} → {formatShortAddress(wd.recipientAddress)}
+                      </span>
+                      <span className="font-mono text-xs text-zinc-400 block truncate">
+                        {wd.timestampUtc} · {wd.reviewNote || wd.riskReason}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-sm text-white tabular-nums">
@@ -249,13 +249,16 @@ export const WalletAssetsView: React.FC = () => {
             <div className="divide-y divide-white/10">
               {treasuryDeposits.slice(0, 6).map((dep) => (
                 <div key={dep.id} className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="text-xs sm:text-sm font-medium text-white block truncate">
-                      {dep.assetSymbol} · {dep.networkLabel}
-                    </span>
-                    <span className="font-mono text-xs text-zinc-400 block truncate">
-                      {dep.timestampUtc} · {formatShortAddress(dep.txHash)}
-                    </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CoinLogo symbol={dep.assetSymbol} size="sm" />
+                    <div className="min-w-0">
+                      <span className="text-xs sm:text-sm font-medium text-white block truncate">
+                        {dep.assetSymbol} · {dep.networkLabel}
+                      </span>
+                      <span className="font-mono text-xs text-zinc-400 block truncate">
+                        {dep.timestampUtc} · {formatShortAddress(dep.txHash)}
+                      </span>
+                    </div>
                   </div>
                   <div className="text-right shrink-0">
                     <span className="font-mono text-sm font-semibold text-emerald-400 tabular-nums block">

@@ -4,8 +4,9 @@ import {
   CryptoAssetSymbol,
   useVault,
 } from '../context/VaultContext';
-import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
+import { formatCoinAmount } from '../utils/cryptoPrices';
 import { formatShortAddress } from '../utils/wallet';
+import { CoinLogo, CoinPicker } from './CoinLogo';
 import { VaultLogo } from './VaultLogo';
 
 export const AdminSecOpsView: React.FC = () => {
@@ -628,6 +629,7 @@ export const AdminSecOpsView: React.FC = () => {
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="flex flex-col gap-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
+                              <CoinLogo symbol={req.assetSymbol} size="xs" />
                               <span className="font-title text-title-md text-operator-on-surface">
                                 {formatCoinAmount(req.coinAmount, req.assetSymbol)} {req.assetSymbol}
                               </span>
@@ -800,18 +802,14 @@ export const AdminSecOpsView: React.FC = () => {
                     <label htmlFor="admin-fund-coin-select" className="font-label text-label-sm text-operator-on-surface">
                       Coin to Credit
                     </label>
-                    <select
+                    <CoinPicker
                       id="admin-fund-coin-select"
+                      ariaLabel="Coin to Credit"
                       value={fundCoinSymbol}
-                      onChange={(e) => setFundCoinSymbol(e.target.value as CryptoAssetSymbol)}
-                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
-                    >
-                      {cryptoCatalog.map((coin) => (
-                        <option key={coin.symbol} value={coin.symbol}>
-                          {coin.symbol} — {coin.name} ({coin.priceUsd > 0 ? formatCoinUsdPrice(coin.priceUsd) : 'Live'})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setFundCoinSymbol}
+                      coins={cryptoCatalog}
+                      variant="operator"
+                    />
                   </div>
 
                   <div className="md:col-span-2 flex flex-col gap-1">
@@ -1138,8 +1136,9 @@ export const AdminSecOpsView: React.FC = () => {
                       <div key={dep.id} className="bg-operator-canvas border border-operator-border rounded p-3 flex flex-col gap-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-body text-body-sm text-operator-on-surface truncate">{dep.ownerEmail}</span>
-                          <span className="font-mono text-mono-sm text-emerald shrink-0">
-                            ${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})
+                          <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-emerald shrink-0">
+                            <CoinLogo symbol={dep.assetSymbol} size="xs" />
+                            <span>${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})</span>
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-2 text-xs text-operator-on-surface-muted">
@@ -1178,7 +1177,10 @@ export const AdminSecOpsView: React.FC = () => {
                               {dep.treasuryAddress.slice(0, 6)}...{dep.treasuryAddress.slice(-4)}
                             </td>
                             <td className="px-4 py-2.5 font-mono text-mono-sm text-emerald tabular-nums">
-                              ${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})
+                              <span className="inline-flex items-center gap-1.5">
+                                <CoinLogo symbol={dep.assetSymbol} size="xs" />
+                                <span>${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})</span>
+                              </span>
                             </td>
                             <td className="px-4 py-2.5 text-right">
                               <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container font-label text-label-sm">
@@ -1354,11 +1356,14 @@ export const AdminSecOpsView: React.FC = () => {
                 {vaults.map((pool) => (
                   <div key={pool.symbol} className="bg-operator-canvas border border-operator-border rounded-md p-3.5 flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="font-title text-title-md text-operator-on-surface block">{pool.symbol} Vault</span>
-                        <span className="font-mono text-mono-sm text-operator-on-surface-muted">
-                          {pool.tvlLabel} · {pool.unbondingLabel}
-                        </span>
+                      <div className="flex items-center gap-2.5">
+                        <CoinLogo symbol={pool.symbol} size="sm" />
+                        <div>
+                          <span className="font-title text-title-md text-operator-on-surface block">{pool.symbol} Vault</span>
+                          <span className="font-mono text-mono-sm text-operator-on-surface-muted">
+                            {pool.tvlLabel} · {pool.unbondingLabel}
+                          </span>
+                        </div>
                       </div>
                       <span className="font-mono text-mono-sm text-operator-on-surface-muted">
                         Cap {pool.depositCapLabel}
@@ -1412,13 +1417,16 @@ export const AdminSecOpsView: React.FC = () => {
                     {vaults.map((pool) => (
                       <tr key={pool.symbol}>
                         <td className="pl-gutter-lg pr-gutter-sm py-gutter-md">
-                          <div className="flex flex-col">
-                            <span className="font-title text-title-md text-operator-on-surface">
-                              {pool.symbol} Vault
-                            </span>
-                            <span className="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">
-                              {pool.tvlLabel}
-                            </span>
+                          <div className="flex items-center gap-2.5">
+                            <CoinLogo symbol={pool.symbol} size="sm" />
+                            <div className="flex flex-col">
+                              <span className="font-title text-title-md text-operator-on-surface">
+                                {pool.symbol} Vault
+                              </span>
+                              <span className="font-mono text-mono-sm text-operator-on-surface-muted tabular-nums">
+                                {pool.tvlLabel}
+                              </span>
+                            </div>
                           </div>
                         </td>
                         <td className="px-gutter-sm py-gutter-md">

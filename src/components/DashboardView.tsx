@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useVault } from '../context/VaultContext';
 import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
 import { AppShell } from './AppShell';
+import { CoinLogo } from './CoinLogo';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -397,11 +398,7 @@ export const DashboardView: React.FC = () => {
                             onClick={() => openWalletDrawer('generated')}
                             className="flex items-center gap-3.5 min-w-0 text-left flex-1"
                           >
-                            <span
-                              className={`w-10 h-10 rounded-full inline-flex items-center justify-center font-mono text-[11px] font-bold shrink-0 ${asset.badgeClass}`}
-                            >
-                              {asset.badgeText}
-                            </span>
+                            <CoinLogo symbol={asset.symbol} size="md" />
                             <div className="flex flex-col min-w-0">
                               <div className="flex items-center gap-2">
                                 <span className="font-semibold text-sm sm:text-base text-white truncate">
