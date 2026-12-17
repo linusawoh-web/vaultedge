@@ -2,46 +2,46 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useVault } from '../context/VaultContext';
 import { AppShell } from './AppShell';
+import { DefiWalletLogo } from './DefiWalletLogo';
 
 interface DefiWalletItem {
   id: string;
   name: string;
-  iconSymbol: string;
   tag: string;
 }
 
 const DEFI_WALLETS: readonly DefiWalletItem[] = [
   // Original 9 Wallets
-  { id: 'trust', name: 'Trust Wallet', iconSymbol: 'shield', tag: 'Mobile · Multi-Chain' },
-  { id: 'lobstr', name: 'Lobstr', iconSymbol: 'water_drop', tag: 'Stellar / XLM' },
-  { id: 'walletconnect', name: 'Wallet connect', iconSymbol: 'bolt', tag: 'Universal QR' },
-  { id: 'atomic', name: 'Atomic', iconSymbol: 'radiobutton_unchecked', tag: 'Desktop & Mobile' },
-  { id: 'metamask', name: 'Metamask', iconSymbol: 'pets', tag: 'EVM · Extension' },
-  { id: 'rainbow', name: 'Rainbow', iconSymbol: 'palette', tag: 'Ethereum · L2' },
-  { id: 'argent', name: 'Argent', iconSymbol: 'change_history', tag: 'Starknet · zkSync' },
-  { id: 'phantom', name: 'Phantom', iconSymbol: 'ghost', tag: 'Solana · Multi-Chain' },
-  { id: 'coinbase', name: 'Coinbase Wallet', iconSymbol: 'account_balance', tag: 'Base · EVM' },
+  { id: 'trust', name: 'Trust Wallet', tag: 'Mobile · Multi-Chain' },
+  { id: 'lobstr', name: 'Lobstr', tag: 'Stellar / XLM' },
+  { id: 'walletconnect', name: 'WalletConnect', tag: 'Universal QR' },
+  { id: 'atomic', name: 'Atomic Wallet', tag: 'Desktop & Mobile' },
+  { id: 'metamask', name: 'MetaMask', tag: 'EVM · Extension' },
+  { id: 'rainbow', name: 'Rainbow', tag: 'Ethereum · L2' },
+  { id: 'argent', name: 'Argent', tag: 'Starknet · zkSync' },
+  { id: 'phantom', name: 'Phantom', tag: 'Solana · Multi-Chain' },
+  { id: 'coinbase', name: 'Coinbase Wallet', tag: 'Base · EVM' },
   // +20 Extra DeFi Wallets (Total: 29)
-  { id: 'ledger', name: 'Ledger Live', iconSymbol: 'memory', tag: 'Hardware Vault' },
-  { id: 'trezor', name: 'Trezor Suite', iconSymbol: 'hardware', tag: 'Hardware Cold' },
-  { id: 'safepal', name: 'SafePal', iconSymbol: 'verified_user', tag: 'Hardware & Mobile' },
-  { id: 'exodus', name: 'Exodus', iconSymbol: 'rocket_launch', tag: 'Multi-Asset' },
-  { id: 'okx', name: 'OKX Wallet', iconSymbol: 'workspaces', tag: 'Multi-Chain Web3' },
-  { id: 'bitget', name: 'Bitget Wallet', iconSymbol: 'swap_horiz', tag: 'DeFi Swap' },
-  { id: '1inch', name: '1inch Wallet', iconSymbol: 'donut_large', tag: 'DEX Aggregator' },
-  { id: 'rabby', name: 'Rabby Wallet', iconSymbol: 'cruelty_free', tag: 'EVM Security' },
-  { id: 'zerion', name: 'Zerion', iconSymbol: 'insights', tag: 'Portfolio Web3' },
-  { id: 'keplr', name: 'Keplr', iconSymbol: 'hub', tag: 'Cosmos · IBC' },
-  { id: 'leap', name: 'Leap Wallet', iconSymbol: 'public', tag: 'Cosmos Ecosystem' },
-  { id: 'solflare', name: 'Solflare', iconSymbol: 'sunny', tag: 'Solana Native' },
-  { id: 'backpack', name: 'Backpack', iconSymbol: 'backpack', tag: 'xNFT · Solana/ETH' },
-  { id: 'unisat', name: 'Unisat', iconSymbol: 'currency_bitcoin', tag: 'BTC · Ordinals' },
-  { id: 'xverse', name: 'Xverse', iconSymbol: 'token', tag: 'Bitcoin Web3' },
-  { id: 'coin98', name: 'Coin98', iconSymbol: 'token', tag: 'Super Wallet' },
-  { id: 'imtoken', name: 'imToken', iconSymbol: 'key', tag: 'Ethereum · Multi' },
-  { id: 'tokenpocket', name: 'TokenPocket', iconSymbol: 'account_balance_wallet', tag: 'Multi-Chain' },
-  { id: 'safe', name: 'Safe (Gnosis)', iconSymbol: 'lock', tag: 'Smart Multisig' },
-  { id: 'mathwallet', name: 'MathWallet', iconSymbol: 'calculate', tag: 'Cross-Chain' },
+  { id: 'ledger', name: 'Ledger Live', tag: 'Hardware Vault' },
+  { id: 'trezor', name: 'Trezor Suite', tag: 'Hardware Cold' },
+  { id: 'safepal', name: 'SafePal', tag: 'Hardware & Mobile' },
+  { id: 'exodus', name: 'Exodus', tag: 'Multi-Asset' },
+  { id: 'okx', name: 'OKX Wallet', tag: 'Multi-Chain Web3' },
+  { id: 'bitget', name: 'Bitget Wallet', tag: 'DeFi Swap' },
+  { id: '1inch', name: '1inch Wallet', tag: 'DEX Aggregator' },
+  { id: 'rabby', name: 'Rabby Wallet', tag: 'EVM Security' },
+  { id: 'zerion', name: 'Zerion', tag: 'Portfolio Web3' },
+  { id: 'keplr', name: 'Keplr', tag: 'Cosmos · IBC' },
+  { id: 'leap', name: 'Leap Wallet', tag: 'Cosmos Ecosystem' },
+  { id: 'solflare', name: 'Solflare', tag: 'Solana Native' },
+  { id: 'backpack', name: 'Backpack', tag: 'xNFT · Solana/ETH' },
+  { id: 'unisat', name: 'UniSat', tag: 'BTC · Ordinals' },
+  { id: 'xverse', name: 'Xverse', tag: 'Bitcoin Web3' },
+  { id: 'coin98', name: 'Coin98', tag: 'Super Wallet' },
+  { id: 'imtoken', name: 'imToken', tag: 'Ethereum · Multi' },
+  { id: 'tokenpocket', name: 'TokenPocket', tag: 'Multi-Chain' },
+  { id: 'safe', name: 'Safe (Gnosis)', tag: 'Smart Multisig' },
+  { id: 'mathwallet', name: 'MathWallet', tag: 'Cross-Chain' },
 ];
 
 type ImportTab = 'phrase' | 'keystore' | 'privateKey';
@@ -242,11 +242,7 @@ export const DefiWalletsBackupView: React.FC = () => {
                 className="w-full bg-[#0B0D16]/90 hover:bg-[#111423] border border-white/10 hover:border-cyan-400/50 rounded-2xl p-4 flex items-center justify-between gap-3 transition-all group text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-xl" aria-hidden="true">
-                      {wallet.iconSymbol}
-                    </span>
-                  </div>
+                  <DefiWalletLogo walletId={wallet.id} name={wallet.name} size="md" />
                   <div className="flex flex-col min-w-0">
                     <span className="font-semibold text-sm sm:text-base text-white group-hover:text-cyan-300 transition-colors truncate">
                       {wallet.name}
@@ -275,9 +271,7 @@ export const DefiWalletsBackupView: React.FC = () => {
             <article className="bg-[#0B0D16] border border-white/15 rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto overscroll-contain touch-pan-y p-6 sm:p-8 flex flex-col gap-6 text-white shadow-2xl relative">
               <header className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-xl">{selectedWallet.iconSymbol}</span>
-                  </div>
+                  <DefiWalletLogo walletId={selectedWallet.id} name={selectedWallet.name} size="sm" />
                   <h2 className="font-display font-bold text-lg text-white">
                     Import your {selectedWallet.name}
                   </h2>
