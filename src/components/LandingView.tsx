@@ -626,7 +626,7 @@ export const LandingView: React.FC = () => {
               onClick={handleCreateWalletClick}
               className="min-h-[42px] px-5 sm:px-6 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_24px_rgba(255,255,255,0.28)] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              Create Wallet
+              {user ? 'Dashboard' : 'Create Wallet'}
             </button>
           </div>
         </div>
@@ -722,28 +722,51 @@ export const LandingView: React.FC = () => {
             against future quantum computers.
           </motion.p>
 
-          {/* Hero Dual Pill CTAs */}
+          {/* Hero CTAs */}
           <motion.div
             initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
             className="mt-9 flex flex-wrap items-center justify-center gap-4"
           >
-            <button
-              type="button"
-              onClick={handleCreateWalletClick}
-              className="min-h-[48px] px-7 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.3)] active:scale-[0.98] whitespace-nowrap"
-            >
-              Create Wallet
-            </button>
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate('dashboard')}
+                  className="min-h-[48px] px-7 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.3)] active:scale-[0.98] whitespace-nowrap inline-flex items-center gap-2"
+                >
+                  <span>Dashboard</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
 
-            <button
-              type="button"
-              onClick={handleAccessWalletClick}
-              className="min-h-[48px] px-7 py-3 rounded-full border border-white/25 bg-white/[0.03] text-white text-sm font-semibold transition-all duration-200 hover:bg-white/[0.1] hover:border-white/50 active:scale-[0.98] whitespace-nowrap"
-            >
-              Access Wallet
-            </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('wallet')}
+                  className="min-h-[48px] px-7 py-3 rounded-full border border-white/25 bg-white/[0.03] text-white text-sm font-semibold transition-all duration-200 hover:bg-white/[0.1] hover:border-white/50 active:scale-[0.98] whitespace-nowrap"
+                >
+                  Open Wallet
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleCreateWalletClick}
+                  className="min-h-[48px] px-7 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.3)] active:scale-[0.98] whitespace-nowrap"
+                >
+                  Create Wallet
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAccessWalletClick}
+                  className="min-h-[48px] px-7 py-3 rounded-full border border-white/25 bg-white/[0.03] text-white text-sm font-semibold transition-all duration-200 hover:bg-white/[0.1] hover:border-white/50 active:scale-[0.98] whitespace-nowrap"
+                >
+                  Access Wallet
+                </button>
+              </>
+            )}
           </motion.div>
 
           {/* Continuous Web3 Market & Protocol Marquee */}
@@ -1101,36 +1124,49 @@ export const LandingView: React.FC = () => {
               Your Web3-Protected Asset Account.
             </p>
 
-            {/* Glassmorphic Pill Email Form */}
-            <form
-              onSubmit={handleLeadEmailSubmit}
-              className="mt-8 max-w-md mx-auto flex flex-col gap-2"
-              noValidate
-            >
-              <div className="flex items-center rounded-full bg-white/15 backdrop-blur-md border border-white/25 p-1.5 pl-5 focus-within:border-white/60 transition-colors">
-                <label htmlFor="landing-email-start" className="sr-only">
-                  Enter your email
-                </label>
-                <input
-                  id="landing-email-start"
-                  type="email"
-                  value={leadEmail}
-                  onChange={(e) => {
-                    setLeadEmail(e.target.value);
-                    if (leadError) setLeadError('');
-                  }}
-                  placeholder="Enter your email"
-                  className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/75 focus:outline-none"
-                />
+            {user ? (
+              <div className="mt-8 flex justify-center">
                 <button
-                  type="submit"
-                  className="min-h-[42px] px-6 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 active:scale-[0.98] whitespace-nowrap shrink-0"
+                  type="button"
+                  onClick={() => navigate('dashboard')}
+                  className="min-h-[48px] px-8 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.28)] active:scale-[0.98] whitespace-nowrap inline-flex items-center gap-2"
                 >
-                  Start here
+                  <span>Go to Dashboard</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
-              {leadError && <span className="text-xs text-rose-200 font-medium">{leadError}</span>}
-            </form>
+            ) : (
+              /* Glassmorphic Pill Email Form */
+              <form
+                onSubmit={handleLeadEmailSubmit}
+                className="mt-8 max-w-md mx-auto flex flex-col gap-2"
+                noValidate
+              >
+                <div className="flex items-center rounded-full bg-white/15 backdrop-blur-md border border-white/25 p-1.5 pl-5 focus-within:border-white/60 transition-colors">
+                  <label htmlFor="landing-email-start" className="sr-only">
+                    Enter your email
+                  </label>
+                  <input
+                    id="landing-email-start"
+                    type="email"
+                    value={leadEmail}
+                    onChange={(e) => {
+                      setLeadEmail(e.target.value);
+                      if (leadError) setLeadError('');
+                    }}
+                    placeholder="Enter your email"
+                    className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-white/75 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[42px] px-6 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold transition-all duration-200 hover:bg-zinc-100 active:scale-[0.98] whitespace-nowrap shrink-0"
+                  >
+                    Start here
+                  </button>
+                </div>
+                {leadError && <span className="text-xs text-rose-200 font-medium">{leadError}</span>}
+              </form>
+            )}
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-6 text-xs sm:text-sm text-white/90">
               {['Quantum Protected', 'Global Access', 'Encryption'].map((badge) => (
@@ -1298,7 +1334,7 @@ export const LandingView: React.FC = () => {
                 }}
                 className="min-h-[42px] px-5 py-2 rounded-full bg-white text-[#05050A] text-sm font-semibold hover:bg-zinc-100"
               >
-                {user ? 'Access Wallet' : 'Create Wallet'}
+                {user ? 'Dashboard' : 'Create Wallet'}
               </button>
             </footer>
           </div>

@@ -3438,11 +3438,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const targetInfo = adminUsers.find((u) => u.uid === targetUid);
       try {
         const [posSnap, actSnap, auditSnap, wdSnap, depSnap] = await Promise.all([
-          getDocs(collection(db, 'vaults', targetUid, 'positions')),
-          getDocs(collection(db, 'vaults', targetUid, 'activity')),
-          getDocs(collection(db, 'vaults', targetUid, 'auditLogs')),
-          getDocs(query(collection(db, 'withdrawalRequests'), where('ownerId', '==', targetUid))),
-          getDocs(query(collection(db, 'treasuryDeposits'), where('ownerId', '==', targetUid))),
+          getDocs(query(collection(db, 'vaults', targetUid, 'positions'), limit(10))),
+          getDocs(query(collection(db, 'vaults', targetUid, 'activity'), limit(100))),
+          getDocs(query(collection(db, 'vaults', targetUid, 'auditLogs'), limit(100))),
+          getDocs(query(collection(db, 'withdrawalRequests'), where('ownerId', '==', targetUid), limit(100))),
+          getDocs(query(collection(db, 'treasuryDeposits'), where('ownerId', '==', targetUid), limit(100))),
         ]);
 
         const batch = writeBatch(db);

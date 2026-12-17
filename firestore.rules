@@ -364,7 +364,7 @@ service cloud.firestore {
       // 2a. Staked Positions (Master Gate with atomic batch support)
       match /positions/{symbol} {
         allow get: if isValidId(userId) && isValidPoolSymbol(symbol) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow list: if isValidId(userId) && (isAdmin() || (isOwner(userId) && resource.data.ownerId == userId));
         allow create: if isValidId(userId)
           && isValidPoolSymbol(symbol)
           && isOwner(userId)
@@ -385,13 +385,13 @@ service cloud.firestore {
             isAdmin() ||
             (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['usdBalance', 'lockupStatus', 'lockupTone', 'updatedAt']))
           );
-        allow delete: if isValidId(userId) && isValidPoolSymbol(symbol) && isAdmin();
+        allow delete: if isValidId(userId) && isValidId(symbol) && isAdmin();
       }
 
       // 2b. User Activity Ledger (Owner or Admin append + Admin delete on user cleanup)
       match /activity/{logId} {
         allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow list: if isValidId(userId) && (isAdmin() || (isOwner(userId) && resource.data.ownerId == userId));
         allow create: if isValidId(userId)
           && isValidId(logId)
           && (isOwner(userId) || isAdmin())
@@ -406,7 +406,7 @@ service cloud.firestore {
       // 2c. Legacy auditLogs subcollection (read-only + Admin delete on user cleanup)
       match /auditLogs/{logId} {
         allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow list: if isValidId(userId) && (isAdmin() || (isOwner(userId) && resource.data.ownerId == userId));
         allow create, update: if false;
         allow delete: if isValidId(userId) && isValidId(logId) && isAdmin();
       }
