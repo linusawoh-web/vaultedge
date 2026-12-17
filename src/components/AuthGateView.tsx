@@ -29,7 +29,6 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
     pendingSimulatorPlan,
     pendingSignupEmail,
     showToast,
-    enterPreviewMode,
   } = useVault();
 
   const shouldReduceMotion = !!useReducedMotion();
@@ -220,18 +219,6 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
         </button>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => enterPreviewMode('dashboard')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[42px] rounded-full bg-white/10 border border-white/15 text-sm font-medium text-white hover:bg-white/15 transition-colors whitespace-nowrap"
-          >
-            <span className="material-symbols-outlined text-body-md text-cyan-300" aria-hidden="true">
-              visibility
-            </span>
-            <span className="hidden sm:inline">Preview Wallet</span>
-            <span className="sm:hidden">Preview</span>
-          </button>
-
           <button
             type="button"
             onClick={() => navigate('landing')}
@@ -837,17 +824,9 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
             )}
           </AnimatePresence>
 
-          <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span className="text-xs text-zinc-400">
-              Want to inspect the Home Wallet UI before creating an account?
-            </span>
-            <button
-              type="button"
-              onClick={() => enterPreviewMode('dashboard')}
-              className="min-h-[40px] px-4 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-cyan-300 hover:bg-white/15 whitespace-nowrap shrink-0"
-            >
-              Preview Home Page →
-            </button>
+          <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-2 text-xs text-zinc-400">
+            <span>Protected by CRYSTALS-Kyber MPC encryption</span>
+            <span className="text-cyan-300 font-medium">Account required for dashboard</span>
           </div>
         </motion.article>
       </main>

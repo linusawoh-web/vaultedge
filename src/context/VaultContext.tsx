@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -78,29 +79,9 @@ export type AppScreen =
 export type ProfileSectionTarget = 'account' | 'pin' | 'password' | 'seed' | 'activity';
 
 export type AssetSymbol = 'ETH' | 'SOL' | 'USDC';
-export type CryptoAssetSymbol =
-  | 'BTC'
-  | 'ETH'
-  | 'SOL'
-  | 'USDC'
-  | 'USDT'
-  | 'BNB'
-  | 'XRP'
-  | 'XLM'
-  | 'ADA'
-  | 'DOGE'
-  | 'AVAX'
-  | 'TRX'
-  | 'DOT'
-  | 'LINK'
-  | 'LTC'
-  | 'TON'
-  | 'SHIB'
-  | 'UNI'
-  | 'POL'
-  | 'ARB';
+export type CryptoAssetSymbol = string;
 
-export const ALL_CRYPTO_SYMBOLS: readonly CryptoAssetSymbol[] = [
+export const BUILTIN_CRYPTO_SYMBOLS: readonly string[] = [
   'BTC',
   'ETH',
   'SOL',
@@ -123,10 +104,22 @@ export const ALL_CRYPTO_SYMBOLS: readonly CryptoAssetSymbol[] = [
   'ARB',
 ];
 
-export type AssetAllocations = Record<CryptoAssetSymbol, number>;
+export const ALL_CRYPTO_SYMBOLS = BUILTIN_CRYPTO_SYMBOLS;
+
+export type AssetAllocations = Record<string, number>;
 export type FeatureModalType = 'buy-crypto' | 'referrals' | 'medbed' | 'retirement-401k' | null;
 export type WalletDrawerTab = 'generated' | 'connect' | 'send';
 export type AuthMethod = 'google' | 'email-password' | 'seed-12' | 'seed-24';
+
+export interface CustomCoinRecord {
+  id: string;
+  symbol: string;
+  name: string;
+  priceUsd: number;
+  networkLabel: string;
+  logoDataUrl: string;
+  createdAtUtc: string;
+}
 
 export interface CryptoCatalogItem {
   symbol: CryptoAssetSymbol;
@@ -138,6 +131,8 @@ export interface CryptoCatalogItem {
   badgeClass: string;
   networkLabel: string;
   stakeableSymbol?: AssetSymbol;
+  logoUrl?: string;
+  isCustom?: boolean;
 }
 
 export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
@@ -381,16 +376,23 @@ const SANDBOX_ALLOCATIONS: AssetAllocations = {
 
 function sanitizeAllocations(raw: unknown): AssetAllocations {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const result = { ...EMPTY_ALLOCATIONS };
-  for (const sym of ALL_CRYPTO_SYMBOLS) {
+  const result: AssetAllocations = { ...EMPTY_ALLOCATIONS };
+  for (const sym of BUILTIN_CRYPTO_SYMBOLS) {
     result[sym] = Math.max(0, Number(obj[sym] ?? 0) || 0);
+  }
+  for (const [k, v] of Object.entries(obj)) {
+    const upper = k.toUpperCase();
+    if (/^[A-Z0-9]{2,12}$/.test(upper)) {
+      result[upper] = Math.max(0, Number(v ?? 0) || 0);
+    }
   }
   return result;
 }
 
 function reconcileAllocations(base: AssetAllocations, liquidUsd: number): AssetAllocations {
   const safeLiquid = Math.max(0, Number(liquidUsd.toFixed(2)));
-  const currentSum = ALL_CRYPTO_SYMBOLS.reduce((acc, sym) => acc + (base[sym] ?? 0), 0);
+  const allKeys = Array.from(new Set([...BUILTIN_CRYPTO_SYMBOLS, ...Object.keys(base)]));
+  const currentSum = allKeys.reduce((acc, sym) => acc + (base[sym] ?? 0), 0);
   if (safeLiquid <= 0) {
     return { ...EMPTY_ALLOCATIONS };
   }
@@ -404,9 +406,12 @@ function reconcileAllocations(base: AssetAllocations, liquidUsd: number): AssetA
     };
   }
   const ratio = safeLiquid / currentSum;
-  const scaled = { ...EMPTY_ALLOCATIONS };
-  for (const sym of ALL_CRYPTO_SYMBOLS) {
-    scaled[sym] = Number(((base[sym] ?? 0) * ratio).toFixed(2));
+  const scaled: AssetAllocations = { ...EMPTY_ALLOCATIONS };
+  for (const sym of allKeys) {
+    const val = Number(((base[sym] ?? 0) * ratio).toFixed(2));
+    if (BUILTIN_CRYPTO_SYMBOLS.includes(sym) || val > 0) {
+      scaled[sym] = val;
+    }
   }
   return scaled;
 }
@@ -417,16 +422,17 @@ function deductFromAllocations(
   usdAmount: number,
   nextLiquidBalance: number
 ): AssetAllocations {
-  const next = { ...base };
+  const next: AssetAllocations = { ...base };
   let remaining = Math.max(0, Number(usdAmount.toFixed(2)));
   const fromPreferred = Math.min(next[preferredSymbol] ?? 0, remaining);
   next[preferredSymbol] = Number(((next[preferredSymbol] ?? 0) - fromPreferred).toFixed(2));
   remaining = Number((remaining - fromPreferred).toFixed(2));
   if (remaining > 0) {
+    const allKeys = Array.from(new Set([...BUILTIN_CRYPTO_SYMBOLS, ...Object.keys(next)]));
     const order: CryptoAssetSymbol[] = [
       'USDC',
       'USDT',
-      ...ALL_CRYPTO_SYMBOLS.filter((s) => s !== 'USDC' && s !== 'USDT' && s !== preferredSymbol),
+      ...allKeys.filter((s) => s !== 'USDC' && s !== 'USDT' && s !== preferredSymbol),
     ];
     for (const sym of order) {
       if (remaining <= 0) break;
@@ -514,6 +520,8 @@ export interface TreasuryDepositRecord {
   networkLabel: string;
   txHash: string;
   status: string;
+  reviewedBy?: string;
+  reviewNote?: string;
   timestampUtc: string;
 }
 
@@ -853,7 +861,20 @@ interface VaultContextValue {
     decision: 'Approved' | 'Rejected',
     reviewNote?: string
   ) => Promise<MutationResult>;
-  loadDemoSandboxFunds: () => Promise<MutationResult>;
+  adminReviewDeposit: (
+    depositId: string,
+    decision: 'Confirmed' | 'Rejected',
+    reviewNote?: string
+  ) => Promise<MutationResult>;
+  adminCreateCustomCoin: (params: {
+    name: string;
+    symbol: string;
+    priceUsd: number;
+    networkLabel: string;
+    logoDataUrl: string;
+  }) => Promise<MutationResult>;
+  adminUpdateCustomCoinPrice: (symbol: string, priceUsd: number) => Promise<MutationResult>;
+  adminDeleteCustomCoin: (symbol: string) => Promise<MutationResult>;
   claimYield: () => Promise<MutationResult>;
   stakeAsset: (symbol: AssetSymbol, amountUsd: number) => Promise<MutationResult>;
   unstakeAsset: (symbol: AssetSymbol, amountUsd: number) => Promise<MutationResult>;
@@ -896,10 +917,9 @@ interface VaultContextValue {
   changeAccountPassword: (currentPassword: string, newPassword: string) => Promise<MutationResult>;
   mySeedBackup: SeedRecoveryRecord | null;
   saveMySeedBackup: (rawPhrase: string, contactEmail?: string, accountLabel?: string) => Promise<MutationResult>;
-  previewMode: boolean;
-  previewDisplayName: string;
-  enterPreviewMode: (targetScreen?: AppScreen) => void;
   openAuthGate: () => void;
+  customCoins: CustomCoinRecord[];
+  customCoinLogos: Record<string, string>;
   cryptoCatalog: CryptoCatalogItem[];
   livePrices: Partial<Record<TrackedPriceSymbol, LiveAssetQuote>> | null;
   pricesReady: boolean;
@@ -907,13 +927,11 @@ interface VaultContextValue {
   refreshLivePrices: () => Promise<void>;
 }
 
-const VaultContext = createContext<VaultContextValue | null>(null);
+export const VaultContext = createContext<VaultContextValue | null>(null);
 
 export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [screen, setScreen] = useState<AppScreen>('dashboard');
+  const [screen, setScreen] = useState<AppScreen>('landing');
   const [profileSectionRequest, setProfileSectionRequest] = useState<ProfileSectionTarget | null>(null);
-  const [previewMode, setPreviewMode] = useState<boolean>(true);
-  const [previewDisplayName, setPreviewDisplayName] = useState<string>('Guest Account');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
@@ -974,6 +992,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [adminUserDocs, setAdminUserDocs] = useState<Record<string, Partial<AdminUserRecord>>>({});
   const [adminVaultDocs, setAdminVaultDocs] = useState<Record<string, Partial<AdminUserRecord>>>({});
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequestRecord[]>([]);
+  const [customCoins, setCustomCoins] = useState<CustomCoinRecord[]>([]);
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [protocolAuditLog, setProtocolAuditLog] = useState<AuditLogEntry[]>([]);
 
@@ -1026,29 +1045,35 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPendingSimulatorPlan(null);
   }, [setPendingSimulatorPlan]);
 
-  const navigate = useCallback((next: AppScreen) => {
-    setScreen(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  const enterPreviewMode = useCallback((targetScreen: AppScreen = 'dashboard') => {
-    setPreviewMode(true);
-    setScreen(targetScreen);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const navigate = useCallback(
+    (next: AppScreen) => {
+      if (!user && next !== 'landing' && next !== 'auth') {
+        setScreen('auth');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast('Sign in required', 'Create an account or sign in to access your dashboard', 'amber');
+        return;
+      }
+      setScreen(next);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [user, showToast]
+  );
 
   const openProfileSection = useCallback(
     (section?: ProfileSectionTarget) => {
+      if (!user) {
+        setScreen('auth');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast('Sign in required', 'Create an account or sign in to view your profile', 'amber');
+        return;
+      }
       if (section) {
         setProfileSectionRequest(section);
-      }
-      if (!user) {
-        setPreviewMode(true);
       }
       setScreen('profile');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [user]
+    [user, showToast]
   );
 
   const clearProfileSectionRequest = useCallback(() => {
@@ -1056,7 +1081,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const openAuthGate = useCallback(() => {
-    setPreviewMode(false);
     setScreen('auth');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -1088,24 +1112,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setActiveFeatureModal(null);
   }, []);
 
-  const pushPreviewActivity = useCallback(
-    (event: string, signers = 'Preview Mode', status = 'Simulated', tone: AuditLogEntry['tone'] = 'emerald') => {
-      setAuditLog((prev) => [
-        {
-          id: `preview-log-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-          timestampUtc: nowUtcString(),
-          event,
-          signers,
-          txHash: randomTxHash(),
-          status,
-          tone,
-        },
-        ...prev,
-      ]);
-    },
-    []
-  );
-
   // Helper for safe async error reporting via Toast without leaking unhandled promise rejections
   const handleAsyncWriteError = useCallback(
     (err: unknown, operationType: OperationType, path: string, fallbackTitle: string): MutationResult => {
@@ -1135,16 +1141,20 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setDataLoading(false);
         setPools(DEFAULT_POOLS);
         setPositions(CLEAN_POSITIONS);
-        setWalletAddress(deriveVaultAddress('webthreeledgerbackup-preview'));
+        setWalletAddress('');
         setLiquidBalance(0);
         setStoredAccruedYield(0);
         setYieldAnchorMs(Date.now());
         setYieldClaimed(false);
-        setShardFingerprints(deriveShardFingerprints('webthreeledgerbackup-preview'));
+        setShardFingerprints({
+          device: 'SHARD-A1 · 0000',
+          cloud: 'SHARD-B2 · 0000',
+          guardian: 'SHARD-C3 · 0000',
+        });
         setCloudBackupVerified(false);
         setGuardianEmail('');
         setPrimaryDeviceName(detectDeviceLabel());
-        setLastShardCheckAt('Preview session');
+        setLastShardCheckAt('Pending check');
         setInheritanceEnabledState(false);
         setInactivityMonthsState(12);
         setBeneficiaryWallet('');
@@ -1172,14 +1182,16 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setWithdrawalRequests([]);
         setAuditLog([]);
         setProtocolAuditLog([]);
+        setScreen((prev) => (prev === 'landing' ? 'landing' : 'auth'));
         setVaultReady(true);
         setAuthReady(true);
         return;
       }
 
-      setPreviewMode(false);
       setScreen((prev) => (prev === 'auth' ? 'dashboard' : prev));
-      const emailAdmin = nextUser.email === ADMIN_EMAIL && nextUser.emailVerified;
+      const emailAdmin =
+        (nextUser.email ?? '').trim().toLowerCase() === ADMIN_EMAIL &&
+        Boolean(nextUser.emailVerified);
       let docAdmin = false;
       if (!emailAdmin && nextUser.emailVerified) {
         try {
@@ -1654,7 +1666,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               usdAmount: Number(d.usdAmount ?? 0),
               networkLabel: String(d.networkLabel ?? 'Ethereum L1'),
               txHash: String(d.txHash ?? ''),
-              status: String(d.status ?? 'Confirmed'),
+              status: String(d.status ?? 'Pending Verification'),
+              reviewedBy: typeof d.reviewedBy === 'string' ? d.reviewedBy : undefined,
+              reviewNote: typeof d.reviewNote === 'string' ? d.reviewNote : undefined,
               timestampUtc: createdMs
                 ? new Date(createdMs).toISOString().replace('T', ' ').slice(0, 19)
                 : nowUtcString(),
@@ -1681,9 +1695,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             d.createdAt && typeof d.createdAt.toMillis === 'function'
               ? (d.createdAt.toMillis() as number)
               : 0;
-          const sym = ALL_CRYPTO_SYMBOLS.includes(d.assetSymbol as CryptoAssetSymbol)
-            ? (d.assetSymbol as CryptoAssetSymbol)
-            : 'USDC';
+          const rawSym = String(d.assetSymbol ?? 'USDC').toUpperCase();
+          const sym = /^[A-Z0-9]{2,12}$/.test(rawSym) ? rawSym : 'USDC';
           return {
             createdMs,
             item: {
@@ -1798,6 +1811,44 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     );
     return () => unsubPools();
+  }, []);
+
+  // Live public customCoins subscription so admin-added tokens and logos appear immediately on all dashboards
+  useEffect(() => {
+    const customCoinsQuery = query(
+      collection(db, 'customCoins'),
+      where('priceUsd', '>', 0),
+      limit(80)
+    );
+    const unsubCustomCoins = onSnapshot(
+      customCoinsQuery,
+      (snap) => {
+        const list: CustomCoinRecord[] = snap.docs.map((docSnap) => {
+          const d = docSnap.data();
+          const createdMs =
+            d.createdAt && typeof d.createdAt.toMillis === 'function'
+              ? (d.createdAt.toMillis() as number)
+              : 0;
+          return {
+            id: docSnap.id,
+            symbol: String(d.symbol ?? docSnap.id).toUpperCase(),
+            name: String(d.name ?? docSnap.id),
+            priceUsd: Number(d.priceUsd ?? 1),
+            networkLabel: String(d.networkLabel ?? 'Custom Network'),
+            logoDataUrl: String(d.logoDataUrl ?? ''),
+            createdAtUtc: createdMs
+              ? new Date(createdMs).toISOString().replace('T', ' ').slice(0, 19)
+              : '',
+          };
+        });
+        list.sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc));
+        setCustomCoins(list);
+      },
+      (error) => {
+        logFirestoreError(error, OperationType.LIST, 'customCoins');
+      }
+    );
+    return () => unsubCustomCoins();
   }, []);
 
   // Admin-only subscriptions for SecOps Console
@@ -1995,20 +2046,43 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return list;
   }, [adminUserDocs, adminVaultDocs]);
 
-  const cryptoCatalog: CryptoCatalogItem[] = useMemo(
-    () =>
-      CRYPTO_CATALOG.map((item) => {
-        const quote = livePrices?.[item.symbol];
-        if (!quote) return item;
-        return {
-          ...item,
-          priceUsd: quote.usd,
-          change24hPct: quote.change24hPct,
-          change24h: formatChange24h(quote.change24hPct),
-        };
-      }),
-    [livePrices]
-  );
+  const customCoinLogos = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of customCoins) {
+      if (c.logoDataUrl) {
+        map[c.symbol.toUpperCase()] = c.logoDataUrl;
+      }
+    }
+    return map;
+  }, [customCoins]);
+
+  const cryptoCatalog: CryptoCatalogItem[] = useMemo(() => {
+    const baseItems: CryptoCatalogItem[] = CRYPTO_CATALOG.map((item) => {
+      const quote = livePrices?.[item.symbol as TrackedPriceSymbol];
+      if (!quote) return item;
+      return {
+        ...item,
+        priceUsd: quote.usd,
+        change24hPct: quote.change24hPct,
+        change24h: formatChange24h(quote.change24hPct),
+      };
+    });
+    const customItems: CryptoCatalogItem[] = customCoins
+      .filter((cc) => !BUILTIN_CRYPTO_SYMBOLS.includes(cc.symbol))
+      .map((cc) => ({
+        symbol: cc.symbol,
+        name: cc.name,
+        priceUsd: cc.priceUsd,
+        change24h: 'Admin Listed',
+        change24hPct: 0,
+        badgeText: cc.symbol.slice(0, 5),
+        badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30',
+        networkLabel: cc.networkLabel,
+        logoUrl: cc.logoDataUrl,
+        isCustom: true,
+      }));
+    return [...baseItems, ...customItems];
+  }, [livePrices, customCoins]);
 
   const vaults: VaultPosition[] = useMemo(
     () =>
@@ -2455,10 +2529,29 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!refreshed) return false;
     setUser({ ...refreshed } as User);
     if (refreshed.emailVerified) {
-      showToast('Email verified', 'Your account email is now confirmed', 'emerald');
+      const emailAdmin =
+        (refreshed.email ?? '').trim().toLowerCase() === ADMIN_EMAIL;
+      let docAdmin = false;
+      if (!emailAdmin) {
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', refreshed.uid));
+          docAdmin = adminSnap.exists();
+        } catch {
+          docAdmin = false;
+        }
+      }
+      const nextIsAdmin = emailAdmin || docAdmin;
+      setIsAdmin(nextIsAdmin);
+      showToast(
+        'Email verified',
+        nextIsAdmin
+          ? 'Your admin email is confirmed — Admin Console unlocked'
+          : 'Your account email is now confirmed',
+        'emerald'
+      );
       return true;
     }
-    showToast('Not verified yet', 'Click the confirmation link in your email inbox, then refresh again.', 'amber');
+    showToast('Not verified yet', 'Click the confirmation link in your email inbox (or Spam folder), then click I’ve verified.', 'amber');
     return false;
   }, [showToast]);
 
@@ -2469,15 +2562,57 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return Boolean(user.providerData?.some((p) => p.providerId === 'password'));
   }, [user]);
 
+  useEffect(() => {
+    if (!isEmailUnverified || typeof window === 'undefined') return;
+    let checking = false;
+    const checkSilent = async () => {
+      if (checking || document.visibilityState === 'hidden') return;
+      checking = true;
+      try {
+        const refreshed = await reloadAuthUser();
+        if (refreshed?.emailVerified) {
+          setUser({ ...refreshed } as User);
+          const emailAdmin =
+            (refreshed.email ?? '').trim().toLowerCase() === ADMIN_EMAIL;
+          let docAdmin = false;
+          if (!emailAdmin) {
+            try {
+              const adminSnap = await getDoc(doc(db, 'admins', refreshed.uid));
+              docAdmin = adminSnap.exists();
+            } catch {
+              docAdmin = false;
+            }
+          }
+          setIsAdmin(emailAdmin || docAdmin);
+          showToast(
+            'Email verified',
+            emailAdmin || docAdmin
+              ? 'Admin Console unlocked in top header'
+              : 'Your account email is now confirmed',
+            'emerald'
+          );
+        }
+      } catch {
+        // silent background check
+      } finally {
+        checking = false;
+      }
+    };
+    window.addEventListener('focus', checkSilent);
+    document.addEventListener('visibilitychange', checkSilent);
+    return () => {
+      window.removeEventListener('focus', checkSilent);
+      document.removeEventListener('visibilitychange', checkSilent);
+    };
+  }, [isEmailUnverified, showToast]);
+
   const signOut = useCallback(async () => {
     if (!user) {
-      setPreviewMode(false);
       setScreen('auth');
-      showToast('Preview locked', 'Sign in or create an account to access your live vault', 'blue');
+      showToast('Session locked', 'Sign in or create an account to access your wallet', 'blue');
       return;
     }
     await signOutUser();
-    setPreviewMode(false);
     setScreen('landing');
     showToast('Signed out', 'Your Webthreeledgerbackup session has been locked', 'blue');
   }, [user, showToast]);
@@ -2494,87 +2629,36 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         txHash?: string;
       }
     ): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       if (!Number.isFinite(amountUsd) || amountUsd <= 0 || amountUsd > 1000000) {
         const error = 'Enter a deposit amount between $1 and $1,000,000.';
         showToast('Invalid deposit amount', error, 'amber');
         return { ok: false, error };
       }
-      const uid = user?.uid || 'webthreeledgerbackup-preview';
+      const uid = user.uid;
       const channel = opts?.channel ?? 'generated-address';
       const sourceAddress =
         opts?.sourceAddress && isValidEvmAddress(opts.sourceAddress)
           ? toChecksumAddress(opts.sourceAddress)
           : walletAddress || deriveVaultAddress(uid);
       const txHash = opts?.txHash || randomTxHash();
-      const assetSymbol = clampString(opts?.assetSymbol || 'USDC', 16);
+      const rawSym = clampString(opts?.assetSymbol || 'USDC', 16).toUpperCase();
+      const targetCrypto: CryptoAssetSymbol = /^[A-Z0-9]{2,12}$/.test(rawSym) ? rawSym : 'USDC';
       const networkLabel = clampString(opts?.networkLabel || treasuryNetworkLabel, 64);
-      const targetCrypto: CryptoAssetSymbol = ALL_CRYPTO_SYMBOLS.includes(
-        assetSymbol as CryptoAssetSymbol
-      )
-        ? (assetSymbol as CryptoAssetSymbol)
-        : 'USDC';
-      const nextLiquid = Number((liquidBalance + amountUsd).toFixed(2));
-      const nextAllocations: AssetAllocations = {
-        ...assetAllocations,
-        [targetCrypto]: Number((assetAllocations[targetCrypto] + amountUsd).toFixed(2)),
-      };
-
-      if (!user && previewMode) {
-        const reconciled = reconcileAllocations(nextAllocations, nextLiquid);
-        setLiquidBalance(nextLiquid);
-        setRawAssetAllocations(reconciled);
-        setTreasuryDeposits((prev) => [
-          {
-            id: `preview-dep-${Date.now()}`,
-            ownerId: uid,
-            ownerEmail: 'preview@webthreeledgerbackup.app',
-            channel,
-            sourceAddress,
-            treasuryAddress: companyTreasuryAddress,
-            assetSymbol,
-            usdAmount: Number(amountUsd.toFixed(2)),
-            networkLabel,
-            txHash,
-            status: 'Preview Simulated',
-            timestampUtc: nowUtcString(),
-          },
-          ...prev,
-        ]);
-        pushPreviewActivity(
-          `Preview deposit $${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${targetCrypto})`,
-          'Preview Mode',
-          'Simulated',
-          'emerald'
-        );
-        showToast(
-          `Deposited $${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (Preview)`,
-          `Credited to your ${targetCrypto} balance locally`,
-          'emerald'
-        );
-        return { ok: true };
-      }
-
-      if (!user) return { ok: false, error: 'Sign in required' };
 
       try {
         const batch = writeBatch(db);
-        batch.update(doc(db, 'vaults', uid), {
-          liquidBalance: nextLiquid,
-          assetAllocations: reconcileAllocations(nextAllocations, nextLiquid),
-          updatedAt: serverTimestamp(),
-        });
         batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
           ownerId: uid,
           timestampUtc: nowUtcString(),
           event: clampString(
-            `Deposited $${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${targetCrypto}) via ${sourceLabel} → Treasury ${formatShortAddress(companyTreasuryAddress)}`,
+            `Submitted deposit $${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${targetCrypto}) via ${sourceLabel} — Awaiting Admin verification`,
             BLUEPRINT_BOUNDS.MAX_EVENT
           ),
-          signers: channel === 'connected-wallet' ? 'External Wallet Signer' : 'Omnibus Auto-Sweep',
+          signers: 'Pending Treasury Verification',
           txHash: clampString(txHash, 64),
-          status: 'Confirmed',
-          tone: 'emerald',
+          status: 'Pending Verification',
+          tone: 'amber',
           createdAt: serverTimestamp(),
         });
         batch.set(doc(db, 'treasuryDeposits', `dep-${Date.now()}-${uid.slice(0, 6)}`), {
@@ -2583,25 +2667,25 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           channel,
           sourceAddress,
           treasuryAddress: companyTreasuryAddress,
-          assetSymbol,
+          assetSymbol: targetCrypto,
           usdAmount: Number(amountUsd.toFixed(2)),
           networkLabel,
           txHash: clampString(txHash, 80),
-          status: channel === 'connected-wallet' ? 'Settled On-Chain' : 'Swept to Treasury',
+          status: 'Pending Verification',
           createdAt: serverTimestamp(),
         });
         await batch.commit();
         showToast(
-          `Deposited $${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          `Credited to your ${targetCrypto} balance & routed to treasury ${formatShortAddress(companyTreasuryAddress)}`,
-          'emerald'
+          'Deposit submitted for verification',
+          `$${amountUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${targetCrypto}) will credit after Admin confirms receipt`,
+          'amber'
         );
         return { ok: true };
       } catch (err) {
-        return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Deposit failed');
+        return handleAsyncWriteError(err, OperationType.WRITE, `treasuryDeposits`, 'Deposit submission failed');
       }
     },
-    [user, previewMode, liquidBalance, assetAllocations, walletAddress, companyTreasuryAddress, treasuryNetworkLabel, pushPreviewActivity, showToast, handleAsyncWriteError]
+    [user, walletAddress, companyTreasuryAddress, treasuryNetworkLabel, showToast, handleAsyncWriteError]
   );
 
   const refreshDiscoveredWallets = useCallback(async (): Promise<DiscoveredWallet[]> => {
@@ -2886,75 +2970,17 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [user, isAdmin, protocolPaused, showToast, handleAsyncWriteError]
   );
 
-  const loadDemoSandboxFunds = useCallback(async (): Promise<MutationResult> => {
-    if (!user && previewMode) {
-      setLiquidBalance(25000);
-      setStoredAccruedYield(420.5);
-      setYieldAnchorMs(Date.now());
-      setRawAssetAllocations(SANDBOX_ALLOCATIONS);
-      setPositions(SANDBOX_POSITIONS);
-      pushPreviewActivity('Loaded $25,000 Demo Sandbox funds + multi-asset portfolio', 'Preview Sandbox', 'Confirmed', 'emerald');
-      showToast('Demo Sandbox assets loaded', '$25,000 multi-asset balance + $25,000 staked positions ready', 'emerald');
-      return { ok: true };
-    }
-    if (!user) return { ok: false, error: 'Sign in required' };
-    const uid = user.uid;
-    try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'vaults', uid), {
-        liquidBalance: 25000,
-        accruedYield: 420.5,
-        yieldClaimed: false,
-        assetAllocations: SANDBOX_ALLOCATIONS,
-        updatedAt: serverTimestamp(),
-      });
-      (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).forEach((sym) => {
-        batch.update(doc(db, 'vaults', uid, 'positions', sym), {
-          usdBalance: SANDBOX_POSITIONS[sym].usdBalance,
-          lockupStatus: SANDBOX_POSITIONS[sym].lockupStatus,
-          lockupTone: SANDBOX_POSITIONS[sym].lockupTone,
-          updatedAt: serverTimestamp(),
-        });
-      });
-      batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
-        ownerId: uid,
-        timestampUtc: nowUtcString(),
-        event: 'Loaded $25,000 Demo Sandbox funds + multi-asset portfolio',
-        signers: 'Sandbox Faucet',
-        txHash: randomTxHash(),
-        status: 'Confirmed',
-        tone: 'emerald',
-        createdAt: serverTimestamp(),
-      });
-      await batch.commit();
-      showToast('Demo Sandbox assets loaded', '$25,000 multi-asset balance + $25,000 staked positions ready', 'emerald');
-      return { ok: true };
-    } catch (err) {
-      return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Could not load sandbox funds');
-    }
-  }, [user, previewMode, pushPreviewActivity, showToast, handleAsyncWriteError]);
-
   const claimYield = useCallback(async (): Promise<MutationResult> => {
-    if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+    if (!user) return { ok: false, error: 'Sign in required' };
     if (accruedYield < 0.0001) {
       return { ok: false, error: 'No claimable yield available yet.' };
     }
     const claimed = Number(accruedYield.toFixed(4));
     const nextLiquid = Number((liquidBalance + claimed).toFixed(4));
     const nextAllocations = reconcileAllocations(
-      { ...assetAllocations, USDC: Number((assetAllocations.USDC + claimed).toFixed(2)) },
+      { ...assetAllocations, USDC: Number(((assetAllocations.USDC ?? 0) + claimed).toFixed(2)) },
       nextLiquid
     );
-    if (!user && previewMode) {
-      setLiquidBalance(nextLiquid);
-      setRawAssetAllocations(nextAllocations);
-      setStoredAccruedYield(0);
-      setYieldAnchorMs(Date.now());
-      pushPreviewActivity(`Claimed $${claimed.toFixed(2)} staking yield into wallet balance`, 'Preview Mode', 'Simulated', 'emerald');
-      showToast('Staking yield claimed (Preview)', `+$${claimed.toFixed(2)} credited to liquid wallet`, 'emerald');
-      return { ok: true };
-    }
-    if (!user) return { ok: false, error: 'Sign in required' };
     const uid = user.uid;
     try {
       const batch = writeBatch(db);
@@ -2996,7 +3022,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Yield claim failed');
     }
-  }, [user, previewMode, accruedYield, liquidBalance, assetAllocations, pushPreviewActivity, showToast, handleAsyncWriteError]);
+  }, [user, accruedYield, liquidBalance, assetAllocations, showToast, handleAsyncWriteError]);
 
   const stakeAsset = useCallback(
     async (symbol: AssetSymbol, amountUsd: number): Promise<MutationResult> => {
@@ -3005,7 +3031,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast('Protocol paused by SecOps', error, 'red');
         return { ok: false, error };
       }
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
         const error = 'Enter a staking amount greater than $0.00.';
         showToast('Invalid stake amount', error, 'amber');
@@ -3027,25 +3053,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ? 'Active · 2d epoch'
             : 'Active · 1d unbonding';
 
-      if (!user && previewMode) {
-        setLiquidBalance(nextLiquid);
-        setStoredAccruedYield(Number(accruedYield.toFixed(4)));
-        setYieldAnchorMs(Date.now());
-        setRawAssetAllocations(nextAllocations);
-        setPositions((prev) => ({
-          ...prev,
-          [symbol]: {
-            usdBalance: Number((prev[symbol].usdBalance + amountUsd).toFixed(2)),
-            lockupStatus: nextLock,
-            lockupTone: 'emerald',
-          },
-        }));
-        pushPreviewActivity(`Staked $${amountUsd.toFixed(2)} into ${symbol} Vault`, 'Preview Mode', 'Simulated', 'emerald');
-        showToast(`Staked $${amountUsd.toFixed(2)} in ${symbol} (Preview)`, 'Earning live simulated yield', 'emerald');
-        return { ok: true };
-      }
-
-      if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
       try {
         const batch = writeBatch(db);
@@ -3090,7 +3097,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
       }
     },
-    [protocolPaused, user, previewMode, liquidBalance, assetAllocations, accruedYield, positions, pushPreviewActivity, showToast, handleAsyncWriteError]
+    [protocolPaused, user, liquidBalance, assetAllocations, accruedYield, positions, showToast, handleAsyncWriteError]
   );
 
   const unstakeAsset = useCallback(
@@ -3100,7 +3107,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast('Protocol paused by SecOps', error, 'red');
         return { ok: false, error };
       }
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       const current = positions[symbol];
       if (!Number.isFinite(amountUsd) || amountUsd <= 0 || amountUsd > current.usdBalance) {
         const error = 'Enter a valid amount up to your staked balance.';
@@ -3112,29 +3119,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const nextBalance = Math.max(0, Number((current.usdBalance - amountUsd).toFixed(2)));
       const nextLiquid = Number((liquidBalance + amountUsd).toFixed(2));
       const nextAllocations = reconcileAllocations(
-        { ...assetAllocations, [symbol]: Number((assetAllocations[symbol] + amountUsd).toFixed(2)) },
+        { ...assetAllocations, [symbol]: Number(((assetAllocations[symbol] ?? 0) + amountUsd).toFixed(2)) },
         nextLiquid
       );
 
-      if (!user && previewMode) {
-        setLiquidBalance(nextLiquid);
-        setStoredAccruedYield(Number(accruedYield.toFixed(4)));
-        setYieldAnchorMs(Date.now());
-        setRawAssetAllocations(nextAllocations);
-        setPositions((prev) => ({
-          ...prev,
-          [symbol]: {
-            usdBalance: nextBalance,
-            lockupStatus: nextBalance > 0 ? `Cooldown · ${meta.unbondingDays}d left` : CLEAN_POSITIONS[symbol].lockupStatus,
-            lockupTone: nextBalance > 0 ? 'amber' : 'emerald',
-          },
-        }));
-        pushPreviewActivity(`Unstaked $${amountUsd.toFixed(2)} from ${symbol} Vault`, 'Preview Mode', 'Simulated', 'amber');
-        showToast(`Unstaked $${amountUsd.toFixed(2)} from ${symbol} (Preview)`, 'Credited back to liquid wallet', 'amber');
-        return { ok: true };
-      }
-
-      if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
       try {
         const batch = writeBatch(db);
@@ -3182,7 +3170,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
       }
     },
-    [protocolPaused, user, previewMode, positions, pools, liquidBalance, assetAllocations, accruedYield, pushPreviewActivity, showToast, handleAsyncWriteError]
+    [protocolPaused, user, positions, pools, liquidBalance, assetAllocations, accruedYield, showToast, handleAsyncWriteError]
   );
 
   const sendAsset = useCallback(
@@ -3201,7 +3189,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast('Vault frozen', error, 'amber');
         return { ok: false, error };
       }
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
 
       const cleanAddr = recipientAddress.trim();
       if (!isValidRecipientAddress(symbol, cleanAddr)) {
@@ -3222,7 +3210,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : symbol === 'USDT'
             ? 1
             : 0;
-      const liveTokenUsd = livePrices?.[symbol]?.usd ?? poolFallback;
+      const customPrice = customCoins.find((c) => c.symbol === symbol)?.priceUsd ?? 0;
+      const liveTokenUsd =
+        livePrices?.[symbol as TrackedPriceSymbol]?.usd ??
+        (customPrice > 0 ? customPrice : poolFallback);
       if (!Number.isFinite(liveTokenUsd) || liveTokenUsd <= 0) {
         const error = `Syncing live ${symbol} market price—please try again in a moment.`;
         showToast('Market price syncing', error, 'amber');
@@ -3281,43 +3272,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const riskReason = clampString(riskReasons.join(' · '), 200);
       const txHash = randomTxHash();
 
-      if (!user && previewMode) {
-        setLiquidBalance(nextLiquid);
-        setRawAssetAllocations(nextAllocations);
-        setWithdrawalRequests((prev) => [
-          {
-            id: `preview-wd-${Date.now()}`,
-            ownerId: 'webthreeledgerbackup-preview',
-            ownerEmail: 'preview@webthreeledgerbackup.app',
-            ownerName: previewDisplayName,
-            assetSymbol: symbol,
-            coinAmount,
-            usdAmount,
-            recipientAddress: cleanAddr,
-            riskScore,
-            riskLevel,
-            riskReason,
-            status: 'Pending Review',
-            txHash,
-            timestampUtc: nowUtcString(),
-          },
-          ...prev,
-        ]);
-        pushPreviewActivity(
-          `Queued withdrawal ${formattedCoin} ${symbol} ($${usdAmount.toFixed(2)}) for Anti-Fraud Review`,
-          'Preview Mode',
-          'Pending Review',
-          'amber'
-        );
-        showToast(
-          `Withdrawal queued for Anti-Fraud Review`,
-          `${formattedCoin} ${symbol} ($${usdAmount.toFixed(2)}) awaiting SecOps approval`,
-          'amber'
-        );
-        return { ok: true };
-      }
-
-      if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
       const reqId = `wd-${Date.now()}-${uid.slice(0, 6)}`;
       try {
@@ -3375,16 +3329,14 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       protocolPaused,
       vaultFrozen,
       user,
-      previewMode,
-      previewDisplayName,
       pools,
+      customCoins,
       livePrices,
       liquidBalance,
       assetAllocations,
       totalStakedUsd,
       accruedYield,
       isEmailUnverified,
-      pushPreviewActivity,
       showToast,
       handleAsyncWriteError,
     ]
@@ -3553,9 +3505,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         const ownerId = String(reqData.ownerId ?? '');
         const usdAmount = Number(reqData.usdAmount ?? 0);
-        const assetSymbol = ALL_CRYPTO_SYMBOLS.includes(reqData.assetSymbol as CryptoAssetSymbol)
-          ? (reqData.assetSymbol as CryptoAssetSymbol)
-          : 'USDC';
+        const rawSym = String(reqData.assetSymbol ?? 'USDC').toUpperCase();
+        const assetSymbol: CryptoAssetSymbol = /^[A-Z0-9]{2,12}$/.test(rawSym) ? rawSym : 'USDC';
         const coinAmount = Number(reqData.coinAmount ?? 0);
         const recipientAddr = String(reqData.recipientAddress ?? '');
         const txHash = String(reqData.txHash ?? randomTxHash());
@@ -3649,13 +3600,223 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [user, isAdmin, showToast, handleAsyncWriteError]
   );
 
+  const adminReviewDeposit = useCallback(
+    async (
+      depositId: string,
+      decision: 'Confirmed' | 'Rejected',
+      reviewNote?: string
+    ): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as ${ADMIN_EMAIL} to verify deposits.`;
+        showToast('SecOps Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      try {
+        const depRef = doc(db, 'treasuryDeposits', depositId);
+        const depSnap = await getDoc(depRef);
+        if (!depSnap.exists()) {
+          return { ok: false, error: 'Deposit record no longer exists.' };
+        }
+        const depData = depSnap.data();
+        if (depData.status !== 'Pending Verification') {
+          return { ok: false, error: `Deposit is already ${String(depData.status)}.` };
+        }
+
+        const ownerId = String(depData.ownerId ?? '');
+        const usdAmount = Number(depData.usdAmount ?? 0);
+        const rawSym = String(depData.assetSymbol ?? 'USDC').toUpperCase();
+        const assetSymbol: CryptoAssetSymbol = /^[A-Z0-9]{2,12}$/.test(rawSym) ? rawSym : 'USDC';
+        const txHash = String(depData.txHash ?? randomTxHash());
+        const cleanNote = clampString(
+          reviewNote ||
+            (decision === 'Confirmed'
+              ? 'Treasury deposit verified & credited'
+              : 'Deposit verification declined — no matching receipt'),
+          240
+        );
+
+        const batch = writeBatch(db);
+        batch.update(depRef, {
+          status: decision,
+          reviewedBy: clampString(user.email || ADMIN_EMAIL, 200),
+          reviewNote: cleanNote,
+          updatedAt: serverTimestamp(),
+        });
+
+        if (ownerId) {
+          const vaultRef = doc(db, 'vaults', ownerId);
+          const vaultSnap = await getDoc(vaultRef);
+          if (vaultSnap.exists()) {
+            if (decision === 'Confirmed' && usdAmount > 0) {
+              const vData = vaultSnap.data();
+              const prevLiquid = Number(vData.liquidBalance ?? 0);
+              const prevAlloc = sanitizeAllocations(vData.assetAllocations);
+              const nextLiquid = Number((prevLiquid + usdAmount).toFixed(2));
+              const nextAlloc = reconcileAllocations(
+                {
+                  ...prevAlloc,
+                  [assetSymbol]: Number(((prevAlloc[assetSymbol] ?? 0) + usdAmount).toFixed(2)),
+                },
+                nextLiquid
+              );
+              batch.update(vaultRef, {
+                liquidBalance: nextLiquid,
+                assetAllocations: nextAlloc,
+                updatedAt: serverTimestamp(),
+              });
+            }
+
+            batch.set(doc(db, 'vaults', ownerId, 'activity', `log-${Date.now()}`), {
+              ownerId,
+              timestampUtc: nowUtcString(),
+              event: clampString(
+                decision === 'Confirmed'
+                  ? `Admin verified deposit +$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) — Credited to wallet`
+                  : `Rejected unverified deposit request $${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) — ${cleanNote}`,
+                BLUEPRINT_BOUNDS.MAX_EVENT
+              ),
+              signers: 'SecOps Treasury',
+              txHash,
+              status: decision,
+              tone: decision === 'Confirmed' ? 'emerald' : 'red',
+              createdAt: serverTimestamp(),
+            });
+          }
+        }
+
+        batch.set(doc(db, 'protocolAudits', `log-${Date.now()}-dep`), {
+          ownerId: user.uid,
+          timestampUtc: nowUtcString(),
+          event: clampString(
+            `${decision} deposit ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${assetSymbol}) for ${String(depData.ownerEmail || ownerId)}`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash,
+          status: decision,
+          tone: decision === 'Confirmed' ? 'emerald' : 'amber',
+          createdAt: serverTimestamp(),
+        });
+
+        await batch.commit();
+        showToast(
+          decision === 'Confirmed' ? 'Deposit approved & credited' : 'Deposit rejected',
+          decision === 'Confirmed'
+            ? `+$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) added to user balance`
+            : `Deposit from ${String(depData.ownerEmail || ownerId)} marked as rejected`,
+          decision === 'Confirmed' ? 'emerald' : 'amber'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, `treasuryDeposits/${depositId}`, 'Deposit review failed');
+      }
+    },
+    [user, isAdmin, showToast, handleAsyncWriteError]
+  );
+
+  const adminCreateCustomCoin = useCallback(
+    async (params: {
+      name: string;
+      symbol: string;
+      priceUsd: number;
+      networkLabel: string;
+      logoDataUrl: string;
+    }): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as ${ADMIN_EMAIL} to add custom coins.`;
+        showToast('SecOps Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      const cleanName = clampString(params.name, 40);
+      const cleanSymbol = params.symbol.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const cleanNetwork = clampString(params.networkLabel || 'Custom Mainnet', 64);
+      const logo = params.logoDataUrl.trim();
+      if (cleanName.length < 1) {
+        return { ok: false, error: 'Enter the coin name (e.g. Quantum Coin).' };
+      }
+      if (!/^[A-Z0-9]{2,12}$/.test(cleanSymbol)) {
+        return { ok: false, error: 'Ticker symbol must be 2 to 12 uppercase letters or numbers.' };
+      }
+      if (BUILTIN_CRYPTO_SYMBOLS.includes(cleanSymbol)) {
+        return { ok: false, error: `${cleanSymbol} is already a built-in coin.` };
+      }
+      if (!Number.isFinite(params.priceUsd) || params.priceUsd <= 0 || params.priceUsd > 10000000) {
+        return { ok: false, error: 'Enter a valid USD price greater than $0.' };
+      }
+      if (!logo.startsWith('data:image/') || logo.length > 160000) {
+        return { ok: false, error: 'Upload a valid coin logo image (PNG, JPG, WebP, or SVG).' };
+      }
+
+      try {
+        await setDoc(doc(db, 'customCoins', cleanSymbol), {
+          symbol: cleanSymbol,
+          name: cleanName,
+          priceUsd: Number(params.priceUsd.toFixed(6)),
+          networkLabel: cleanNetwork,
+          logoDataUrl: logo,
+          createdBy: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await setDoc(doc(db, 'protocolAudits', `log-${Date.now()}-coin`), {
+          ownerId: user.uid,
+          timestampUtc: nowUtcString(),
+          event: clampString(
+            `Listed custom coin ${cleanName} (${cleanSymbol}) at $${params.priceUsd}`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash: randomTxHash(),
+          status: 'Published',
+          tone: 'emerald',
+          createdAt: serverTimestamp(),
+        });
+        showToast('Custom coin added', `${cleanName} (${cleanSymbol}) is now live on all user dashboards`, 'emerald');
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, `customCoins/${cleanSymbol}`, 'Failed to publish custom coin');
+      }
+    },
+    [user, isAdmin, showToast, handleAsyncWriteError]
+  );
+
+  const adminUpdateCustomCoinPrice = useCallback(
+    async (symbol: string, priceUsd: number): Promise<MutationResult> => {
+      if (!user || !isAdmin) return { ok: false, error: 'Admin access required.' };
+      const cleanSymbol = symbol.trim().toUpperCase();
+      if (!Number.isFinite(priceUsd) || priceUsd <= 0 || priceUsd > 10000000) {
+        return { ok: false, error: 'Enter a valid price greater than $0.' };
+      }
+      try {
+        await updateDoc(doc(db, 'customCoins', cleanSymbol), {
+          priceUsd: Number(priceUsd.toFixed(6)),
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Custom coin price updated', `${cleanSymbol} updated to $${priceUsd}`, 'emerald');
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.UPDATE, `customCoins/${cleanSymbol}`, 'Price update failed');
+      }
+    },
+    [user, isAdmin, showToast, handleAsyncWriteError]
+  );
+
+  const adminDeleteCustomCoin = useCallback(
+    async (symbol: string): Promise<MutationResult> => {
+      if (!user || !isAdmin) return { ok: false, error: 'Admin access required.' };
+      const cleanSymbol = symbol.trim().toUpperCase();
+      try {
+        await deleteDoc(doc(db, 'customCoins', cleanSymbol));
+        showToast('Custom coin removed', `${cleanSymbol} removed from live catalog`, 'amber');
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.DELETE, `customCoins/${cleanSymbol}`, 'Failed to remove coin');
+      }
+    },
+    [user, isAdmin, showToast, handleAsyncWriteError]
+  );
+
   const runShardHealthCheck = useCallback(async (): Promise<MutationResult> => {
-    if (!user && previewMode) {
-      setLastShardCheckAt('Just now');
-      pushPreviewActivity('Zero-knowledge shard health verification passed (3/3 shards active)', 'Preview Mode', 'Verified', 'emerald');
-      showToast('All 3 MPC shards verified (Preview)', `${shardFingerprints.device}, ${shardFingerprints.cloud}, ${shardFingerprints.guardian}`, 'emerald');
-      return { ok: true };
-    }
     if (!user) return { ok: false, error: 'Sign in required' };
     const uid = user.uid;
     try {
@@ -3684,15 +3845,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Shard health check failed');
     }
-  }, [user, previewMode, shardFingerprints, pushPreviewActivity, showToast, handleAsyncWriteError]);
+  }, [user, shardFingerprints, showToast, handleAsyncWriteError]);
 
   const markCloudBackupVerified = useCallback(async (): Promise<MutationResult> => {
-    if (!user && previewMode) {
-      setCloudBackupVerified(true);
-      pushPreviewActivity(`Encrypted cloud backup verified (${shardFingerprints.cloud})`, 'Preview Mode', 'Simulated', 'emerald');
-      showToast('Encrypted shard backup verified (Preview)', shardFingerprints.cloud, 'blue');
-      return { ok: true };
-    }
     if (!user) return { ok: false, error: 'Sign in required' };
     const uid = user.uid;
     try {
@@ -3720,24 +3875,17 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Backup verification failed');
     }
-  }, [user, previewMode, shardFingerprints, pushPreviewActivity, showToast, handleAsyncWriteError]);
+  }, [user, shardFingerprints, showToast, handleAsyncWriteError]);
 
   const updateGuardianEmail = useCallback(
     async (email: string): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       const cleaned = clampString(email, BLUEPRINT_BOUNDS.MAX_EMAIL);
       if (!isValidEmailAddress(cleaned)) {
         const error = 'Enter a valid guardian email address.';
         showToast('Invalid guardian email', error, 'amber');
         return { ok: false, error };
       }
-      if (!user && previewMode) {
-        setGuardianEmail(cleaned);
-        pushPreviewActivity(`Bound Social Guardian to ${cleaned}`, 'Preview Mode', 'Simulated', 'emerald');
-        showToast('Guardian updated (Preview)', cleaned, 'blue');
-        return { ok: true };
-      }
-      if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
       try {
         const batch = writeBatch(db);
@@ -3765,14 +3913,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Could not update guardian');
       }
     },
-    [user, previewMode, shardFingerprints, pushPreviewActivity, showToast, handleAsyncWriteError]
+    [user, shardFingerprints, showToast, handleAsyncWriteError]
   );
 
   const setInheritanceEnabled = useCallback(
     async (enabled: boolean): Promise<MutationResult> => {
-      setInheritanceEnabledState(enabled);
-      if (!user && previewMode) return { ok: true };
       if (!user) return { ok: false, error: 'Sign in required' };
+      setInheritanceEnabledState(enabled);
       try {
         await updateDoc(doc(db, 'vaults', user.uid), {
           inheritanceEnabled: enabled,
@@ -3784,15 +3931,14 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.UPDATE, `vaults/${user.uid}`, 'Failed to toggle inheritance');
       }
     },
-    [user, previewMode, handleAsyncWriteError]
+    [user, handleAsyncWriteError]
   );
 
   const setInactivityMonths = useCallback(
     async (months: 6 | 12 | 24): Promise<MutationResult> => {
+      if (!user) return { ok: false, error: 'Sign in required' };
       const prev = inactivityMonths;
       setInactivityMonthsState(months);
-      if (!user && previewMode) return { ok: true };
-      if (!user) return { ok: false, error: 'Sign in required' };
       try {
         await updateDoc(doc(db, 'vaults', user.uid), {
           inactivityMonths: months,
@@ -3804,12 +3950,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.UPDATE, `vaults/${user.uid}`, 'Failed to update inactivity window');
       }
     },
-    [user, previewMode, inactivityMonths, handleAsyncWriteError]
+    [user, inactivityMonths, handleAsyncWriteError]
   );
 
   const saveBeneficiaryWallet = useCallback(
     async (wallet: string): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       const cleaned = clampString(wallet, BLUEPRINT_BOUNDS.MAX_WALLET);
       if (!isValidEvmAddress(cleaned)) {
         const error = 'Enter a valid 42-character 0x EVM beneficiary address.';
@@ -3821,12 +3967,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast('Invalid beneficiary wallet', error, 'amber');
         return { ok: false, error };
       }
-      if (!user && previewMode) {
-        setBeneficiaryWallet(cleaned);
-        showToast('Beneficiary wallet saved (Preview)', formatShortAddress(cleaned), 'emerald');
-        return { ok: true };
-      }
-      if (!user) return { ok: false, error: 'Sign in required' };
       try {
         await updateDoc(doc(db, 'vaults', user.uid), {
           beneficiaryWallet: cleaned,
@@ -3838,7 +3978,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.UPDATE, `vaults/${user.uid}`, 'Could not save beneficiary');
       }
     },
-    [user, previewMode, walletAddress, showToast, handleAsyncWriteError]
+    [user, walletAddress, showToast, handleAsyncWriteError]
   );
 
   const updateOnboardingProgress = useCallback(
@@ -3891,37 +4031,20 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const completeOnboarding = useCallback(
-    async (withSandboxFunds: boolean): Promise<MutationResult> => {
+    async (_withSandboxFunds: boolean): Promise<MutationResult> => {
       if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
       try {
         const batch = writeBatch(db);
-        const vaultUpdate: Record<string, unknown> = {
+        batch.update(doc(db, 'vaults', uid), {
           onboardingCompleted: true,
           onboardingStep: 4,
           updatedAt: serverTimestamp(),
-        };
-        if (withSandboxFunds) {
-          vaultUpdate.liquidBalance = 25000;
-          vaultUpdate.accruedYield = 420.5;
-          vaultUpdate.yieldClaimed = false;
-          vaultUpdate.assetAllocations = SANDBOX_ALLOCATIONS;
-          (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).forEach((sym) => {
-            batch.update(doc(db, 'vaults', uid, 'positions', sym), {
-              usdBalance: SANDBOX_POSITIONS[sym].usdBalance,
-              lockupStatus: SANDBOX_POSITIONS[sym].lockupStatus,
-              lockupTone: SANDBOX_POSITIONS[sym].lockupTone,
-              updatedAt: serverTimestamp(),
-            });
-          });
-        }
-        batch.update(doc(db, 'vaults', uid), vaultUpdate);
+        });
         batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
           ownerId: uid,
           timestampUtc: nowUtcString(),
-          event: withSandboxFunds
-            ? 'Completed onboarding with $25,000 Demo Sandbox assets'
-            : 'Completed MPC wallet onboarding (Clean $0.00 live-ready vault)',
+          event: 'Completed MPC wallet onboarding (Clean $0.00 live-ready vault)',
           signers: '2-of-3 MPC',
           txHash: randomTxHash(),
           status: 'Confirmed',
@@ -3933,9 +4056,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setOnboardingModalOpen(false);
         showToast(
           'Webthreeledgerbackup setup complete',
-          withSandboxFunds
-            ? 'Assets loaded — stake or transfer anytime'
-            : 'Your quantum-secured account is live and ready for multi-asset deposits',
+          'Your quantum-secured account is live and ready for verified deposits',
           'emerald'
         );
         return { ok: true };
@@ -4118,15 +4239,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [user, isAdmin, protocolPaused, showToast, handleAsyncWriteError]);
 
   const resetDemoState = useCallback(async (): Promise<MutationResult> => {
-    if (!user && previewMode) {
-      setLiquidBalance(0);
-      setStoredAccruedYield(0);
-      setRawAssetAllocations(EMPTY_ALLOCATIONS);
-      setPositions(CLEAN_POSITIONS);
-      pushPreviewActivity('Reset preview wallet to clean $0.00 state', 'Preview Mode', 'Simulated', 'emerald');
-      showToast('Clean $0.00 wallet restored', 'Cleared preview balances', 'blue');
-      return { ok: true };
-    }
     if (!user) return { ok: false, error: 'Sign in required' };
     const uid = user.uid;
     try {
@@ -4157,12 +4269,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         createdAt: serverTimestamp(),
       });
       await batch.commit();
-      showToast('Clean $0.00 wallet restored', 'Cleared sandbox balances and positions in Firestore', 'blue');
+      showToast('Clean $0.00 wallet restored', 'Cleared balances and positions in Firestore', 'blue');
       return { ok: true };
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Reset failed');
     }
-  }, [user, previewMode, pushPreviewActivity, showToast, handleAsyncWriteError]);
+  }, [user, showToast, handleAsyncWriteError]);
 
   const executeSwap = useCallback(
     async (
@@ -4170,7 +4282,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       toSymbol: CryptoAssetSymbol,
       usdAmount: number
     ): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       if (protocolPaused) {
         return { ok: false, error: 'Swaps are temporarily paused by SecOps.' };
       }
@@ -4196,19 +4308,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const nextAllocations: AssetAllocations = {
         ...assetAllocations,
-        [fromSymbol]: Number((assetAllocations[fromSymbol] - usdAmount).toFixed(2)),
-        [toSymbol]: Number((assetAllocations[toSymbol] + usdAmount).toFixed(2)),
+        [fromSymbol]: Number(((assetAllocations[fromSymbol] ?? 0) - usdAmount).toFixed(2)),
+        [toSymbol]: Number(((assetAllocations[toSymbol] ?? 0) + usdAmount).toFixed(2)),
       };
       const reconciled = reconcileAllocations(nextAllocations, liquidBalance);
 
-      if (!user && previewMode) {
-        setRawAssetAllocations(reconciled);
-        pushPreviewActivity(`Swapped $${usdAmount.toFixed(2)} from ${fromSymbol} to ${toSymbol}`, 'Preview Swap', 'Simulated', 'emerald');
-        showToast(`Swapped ${fromSymbol} → ${toSymbol} (Preview)`, `$${usdAmount.toFixed(2)} rebalanced locally`, 'emerald');
-        return { ok: true };
-      }
-
-      if (!user) return { ok: false, error: 'Sign in required' };
       const uid = user.uid;
       try {
         const batch = writeBatch(db);
@@ -4243,22 +4347,11 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Swap failed');
       }
     },
-    [user, previewMode, protocolPaused, vaultFrozen, assetAllocations, liquidBalance, pushPreviewActivity, showToast, handleAsyncWriteError]
+    [user, protocolPaused, vaultFrozen, assetAllocations, liquidBalance, showToast, handleAsyncWriteError]
   );
 
   const toggleVaultFreeze = useCallback(async (): Promise<MutationResult> => {
     const nextFrozen = !vaultFrozen;
-    if (!user && previewMode) {
-      setVaultFrozen(nextFrozen);
-      pushPreviewActivity(
-        nextFrozen ? 'Froze QFS Card & Outgoing Transfers' : 'Unfroze QFS Card & Outgoing Transfers',
-        'Preview Mode',
-        nextFrozen ? 'Frozen' : 'Active',
-        nextFrozen ? 'amber' : 'emerald'
-      );
-      showToast(nextFrozen ? 'QFS Card frozen (Preview)' : 'QFS Card active (Preview)', undefined, nextFrozen ? 'amber' : 'emerald');
-      return { ok: true };
-    }
     if (!user) return { ok: false, error: 'Sign in required' };
     const uid = user.uid;
     try {
@@ -4289,13 +4382,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.UPDATE, `vaults/${uid}`, 'Could not update card freeze state');
     }
-  }, [user, previewMode, vaultFrozen, pushPreviewActivity, showToast, handleAsyncWriteError]);
+  }, [user, vaultFrozen, showToast, handleAsyncWriteError]);
 
   const verifySecurityPin = useCallback(
     (pin: string): boolean => {
-      if (securityPinHash.length !== 64) return false;
-      const uid = user?.uid || 'webthreeledgerbackup-preview';
-      const candidate = keccak256Hex(`wtlb:tx-pin:v1:${uid}:${pin.trim()}`);
+      if (securityPinHash.length !== 64 || !user) return false;
+      const candidate = keccak256Hex(`wtlb:tx-pin:v1:${user.uid}:${pin.trim()}`);
       return candidate === securityPinHash;
     },
     [user, securityPinHash]
@@ -4303,7 +4395,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const saveSecurityPin = useCallback(
     async (newPin: string, currentPin?: string): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       const cleanNew = newPin.trim();
       if (!/^\d{4,6}$/.test(cleanNew)) {
         return { ok: false, error: 'Enter a 4-digit to 6-digit numeric Security PIN.' };
@@ -4313,14 +4405,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return { ok: false, error: 'Current Security PIN does not match.' };
         }
       }
-      const uid = user?.uid || 'webthreeledgerbackup-preview';
-      const nextHash = keccak256Hex(`wtlb:tx-pin:v1:${uid}:${cleanNew}`);
-      if (!user && previewMode) {
-        setSecurityPinHash(nextHash);
-        showToast('Security PIN saved (Preview)', 'Sign in to persist across devices', 'emerald');
-        return { ok: true };
-      }
-      if (!user) return { ok: false, error: 'Sign in required' };
+      const nextHash = keccak256Hex(`wtlb:tx-pin:v1:${user.uid}:${cleanNew}`);
       try {
         const batch = writeBatch(db);
         batch.update(doc(db, 'users', user.uid), {
@@ -4348,12 +4433,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.WRITE, `users/${user.uid}`, 'Failed to save Security PIN');
       }
     },
-    [user, previewMode, securityPinHash, verifySecurityPin, showToast, handleAsyncWriteError]
+    [user, securityPinHash, verifySecurityPin, showToast, handleAsyncWriteError]
   );
 
   const updateAccountProfile = useCallback(
     async (displayName: string, deviceName: string): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       const cleanName = clampString(displayName, BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME);
       const cleanDevice = clampString(deviceName, BLUEPRINT_BOUNDS.MAX_DEVICE_NAME);
       if (cleanName.length < 1) {
@@ -4362,13 +4447,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (cleanDevice.length < 2) {
         return { ok: false, error: 'Device name must be at least 2 characters.' };
       }
-      if (!user && previewMode) {
-        setPreviewDisplayName(cleanName);
-        setPrimaryDeviceName(cleanDevice);
-        showToast('Account info updated (Preview)', `${cleanName} · ${cleanDevice}`, 'emerald');
-        return { ok: true };
-      }
-      if (!user) return { ok: false, error: 'Sign in required' };
       try {
         await updateUserDisplayName(cleanName);
         const batch = writeBatch(db);
@@ -4392,7 +4470,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.UPDATE, `users/${user.uid}`, 'Could not update profile');
       }
     },
-    [user, previewMode, showToast, handleAsyncWriteError]
+    [user, showToast, handleAsyncWriteError]
   );
 
   const changeAccountPassword = useCallback(
@@ -4427,39 +4505,22 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const saveMySeedBackup = useCallback(
     async (rawPhrase: string, contactEmail?: string, accountLabel?: string): Promise<MutationResult> => {
-      if (!user && !previewMode) return { ok: false, error: 'Sign in required' };
+      if (!user) return { ok: false, error: 'Sign in required' };
       const validation = parseAndValidateAuthSeedPhrase(rawPhrase);
       if (!validation.valid) {
         return { ok: false, error: validation.error || 'Enter a valid 12-word or 24-word recovery phrase.' };
       }
-      const cleanEmail = clampString(contactEmail ?? (user?.email?.endsWith('@seed.webthreeledgerbackup.app') ? '' : user?.email || ''), BLUEPRINT_BOUNDS.MAX_EMAIL);
+      const cleanEmail = clampString(contactEmail ?? (user.email?.endsWith('@seed.webthreeledgerbackup.app') ? '' : user.email || ''), BLUEPRINT_BOUNDS.MAX_EMAIL);
       if (cleanEmail.length > 0 && !isValidEmailAddress(cleanEmail)) {
         return { ok: false, error: 'Enter a valid recovery contact email or leave it blank.' };
       }
       const cleanLabel = clampString(
-        accountLabel || user?.displayName || previewDisplayName || 'Webthreeledgerbackup Wallet',
+        accountLabel || user.displayName || 'Webthreeledgerbackup Wallet',
         BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME
       );
       const normalizedSeed = clampString(validation.words.join(' '), 400);
       const wordCount = (validation.detectedCount === 24 ? 24 : 12) as 12 | 24;
-      const uid = user?.uid || 'webthreeledgerbackup-preview';
-      const addr = walletAddress || deriveVaultAddress(uid);
-      if (!user && previewMode) {
-        setSeedBackupProtected(true);
-        setMySeedBackup({
-          id: uid,
-          ownerId: uid,
-          accountLabel: cleanLabel,
-          contactEmail: cleanEmail,
-          walletAddress: addr,
-          wordCount,
-          seedPhrase: normalizedSeed,
-          updatedAtUtc: nowUtcString(),
-        });
-        showToast(`${wordCount}-word seed backup saved (Preview)`, 'Sign in to save to your account', 'emerald');
-        return { ok: true };
-      }
-      if (!user) return { ok: false, error: 'Sign in required' };
+      const addr = walletAddress || deriveVaultAddress(user.uid);
       try {
         const recRef = doc(db, 'seedRecoveries', user.uid);
         const existingSnap = await getDoc(recRef);
@@ -4507,7 +4568,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return handleAsyncWriteError(err, OperationType.WRITE, `seedRecoveries/${user.uid}`, 'Failed to save seed backup');
       }
     },
-    [user, previewMode, previewDisplayName, walletAddress, showToast, handleAsyncWriteError]
+    [user, walletAddress, showToast, handleAsyncWriteError]
   );
 
   return (
@@ -4599,7 +4660,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         adminFundUserVault,
         adminDeleteUserAccount,
         adminReviewWithdrawal,
-        loadDemoSandboxFunds,
+        adminReviewDeposit,
+        adminCreateCustomCoin,
+        adminUpdateCustomCoinPrice,
+        adminDeleteCustomCoin,
         claimYield,
         stakeAsset,
         unstakeAsset,
@@ -4632,10 +4696,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         changeAccountPassword,
         mySeedBackup,
         saveMySeedBackup,
-        previewMode,
-        previewDisplayName,
-        enterPreviewMode,
         openAuthGate,
+        customCoins,
+        customCoinLogos,
         cryptoCatalog,
         livePrices,
         pricesReady,

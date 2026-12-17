@@ -170,7 +170,7 @@ export function isValidRecipientAddress(symbol: string, addr: string): boolean {
   if (['ADA', 'DOT', 'LTC', 'DOGE', 'TON'].includes(symbol)) {
     return /^[a-zA-Z0-9:_-]{26,110}$/.test(cleaned);
   }
-  return isValidEvmAddress(cleaned);
+  return isValidEvmAddress(cleaned) || /^[a-zA-Z0-9:_-]{24,110}$/.test(cleaned);
 }
 
 export function extractAddressFromQrPayload(raw: string): string {

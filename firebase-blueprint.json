@@ -415,7 +415,19 @@
           "minLength": 2,
           "maxLength": 40
         },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 240
+        },
         "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
@@ -432,6 +444,60 @@
         "txHash",
         "status",
         "createdAt"
+      ]
+    },
+    "CustomCoin": {
+      "title": "CustomCoin",
+      "description": "Admin-defined cryptocurrency asset with custom name, ticker symbol, USD price, and uploaded logo reflected on user dashboards.",
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]{2,12}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "networkLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 160000
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "symbol",
+        "name",
+        "priceUsd",
+        "networkLabel",
+        "logoDataUrl",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "RecoveryMonitorItem": {
@@ -664,6 +730,10 @@
     "/seedRecoveries/{userId}": {
       "schema": { "$ref": "#/entities/SeedRecoveryBackup" },
       "description": "User-uploaded 12/24-word seed phrase recovery backups readable by the account owner and verified SecOps Admins."
+    },
+    "/customCoins/{coinId}": {
+      "schema": { "$ref": "#/entities/CustomCoin" },
+      "description": "Admin-managed custom cryptocurrency tokens and uploaded image logos reflected across all user dashboards."
     }
   }
 }

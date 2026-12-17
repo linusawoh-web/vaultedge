@@ -56,37 +56,34 @@ service cloud.firestore {
         && shards.guardian is string && shards.guardian.size() >= 4 && shards.guardian.size() <= 32;
     }
 
-    function isValidAssetAmount(alloc, sym) {
-      return !(sym in alloc) || (alloc[sym] is number && alloc[sym] >= 0 && alloc[sym] <= 1000000000);
+    function isValidAssetAllocations(alloc) {
+      return alloc is map && alloc.size() <= 100;
     }
 
-    function isValidAssetAllocations(alloc) {
-      return alloc is map
-        && alloc.keys().hasOnly([
-          'BTC', 'ETH', 'SOL', 'USDC', 'USDT', 'BNB', 'XRP', 'XLM',
-          'ADA', 'DOGE', 'AVAX', 'TRX', 'DOT', 'LINK', 'LTC', 'TON',
-          'SHIB', 'UNI', 'POL', 'ARB'
-        ])
-        && isValidAssetAmount(alloc, 'BTC')
-        && isValidAssetAmount(alloc, 'ETH')
-        && isValidAssetAmount(alloc, 'SOL')
-        && isValidAssetAmount(alloc, 'USDC')
-        && isValidAssetAmount(alloc, 'USDT')
-        && isValidAssetAmount(alloc, 'BNB')
-        && isValidAssetAmount(alloc, 'XRP')
-        && isValidAssetAmount(alloc, 'XLM')
-        && isValidAssetAmount(alloc, 'ADA')
-        && isValidAssetAmount(alloc, 'DOGE')
-        && isValidAssetAmount(alloc, 'AVAX')
-        && isValidAssetAmount(alloc, 'TRX')
-        && isValidAssetAmount(alloc, 'DOT')
-        && isValidAssetAmount(alloc, 'LINK')
-        && isValidAssetAmount(alloc, 'LTC')
-        && isValidAssetAmount(alloc, 'TON')
-        && isValidAssetAmount(alloc, 'SHIB')
-        && isValidAssetAmount(alloc, 'UNI')
-        && isValidAssetAmount(alloc, 'POL')
-        && isValidAssetAmount(alloc, 'ARB');
+    function totalStakedBefore(userId) {
+      return get(/databases/$(database)/documents/vaults/$(userId)/positions/ETH).data.usdBalance
+        + get(/databases/$(database)/documents/vaults/$(userId)/positions/SOL).data.usdBalance
+        + get(/databases/$(database)/documents/vaults/$(userId)/positions/USDC).data.usdBalance;
+    }
+
+    function totalStakedAfter(userId) {
+      return getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/ETH).data.usdBalance
+        + getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/SOL).data.usdBalance
+        + getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/USDC).data.usdBalance;
+    }
+
+    function isAuthorizedOwnerBalanceChange(userId) {
+      return incoming().liquidBalance <= existing().liquidBalance
+        || (
+          // Unstaking from staked positions into liquid balance
+          incoming().liquidBalance <= existing().liquidBalance + (totalStakedBefore(userId) - totalStakedAfter(userId)) + 0.02
+        )
+        || (
+          // Claiming accrued staking yield (resets accruedYield to 0)
+          incoming().accruedYield == 0
+          && (existing().accruedYield > 0 || totalStakedBefore(userId) > 0)
+          && incoming().liquidBalance <= existing().liquidBalance + existing().accruedYield + (totalStakedBefore(userId) * 5.0 * (request.time.toMillis() - existing().updatedAt.toMillis()) / 31536000000.0) + 0.05
+        );
     }
 
     // --- Validation Blueprints ---
@@ -202,10 +199,10 @@ service cloud.firestore {
         'assetSymbol', 'usdAmount', 'networkLabel', 'txHash', 'status', 'createdAt'
       ]) && data.keys().hasOnly([
         'ownerId', 'ownerEmail', 'channel', 'sourceAddress', 'treasuryAddress',
-        'assetSymbol', 'usdAmount', 'networkLabel', 'txHash', 'status', 'createdAt'
+        'assetSymbol', 'usdAmount', 'networkLabel', 'txHash', 'status',
+        'reviewedBy', 'reviewNote', 'createdAt', 'updatedAt'
       ])
         && isValidId(data.ownerId)
-        && data.ownerId == request.auth.uid
         && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 200
         && data.channel in ['generated-address', 'connected-wallet']
         && isValidWalletAddress(data.sourceAddress)
@@ -215,7 +212,26 @@ service cloud.firestore {
         && data.networkLabel is string && data.networkLabel.size() >= 2 && data.networkLabel.size() <= 64
         && data.txHash is string && data.txHash.size() >= 6 && data.txHash.size() <= 80
         && data.status is string && data.status.size() >= 2 && data.status.size() <= 40
-        && data.createdAt is timestamp;
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 200))
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 240))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidCustomCoin(data) {
+      return data.keys().hasAll([
+        'symbol', 'name', 'priceUsd', 'networkLabel', 'logoDataUrl', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'symbol', 'name', 'priceUsd', 'networkLabel', 'logoDataUrl', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+        && data.symbol is string && data.symbol.matches('^[A-Z0-9]{2,12}$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.priceUsd is number && data.priceUsd > 0 && data.priceUsd <= 10000000
+        && data.networkLabel is string && data.networkLabel.size() >= 2 && data.networkLabel.size() <= 64
+        && data.logoDataUrl is string && data.logoDataUrl.size() >= 16 && data.logoDataUrl.size() <= 160000 && data.logoDataUrl.matches('^data:image/.*')
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidWithdrawalRequest(data) {
@@ -280,7 +296,7 @@ service cloud.firestore {
     // 1. User Profiles (Strict PII Isolation + Admin Deletion)
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() && resource.data.uid is string;
+      allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming())
@@ -300,11 +316,13 @@ service cloud.firestore {
     // 2. Private User Vaults + Subcollections
     match /vaults/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() && resource.data.ownerId is string;
+      allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isOwner(userId)
         && isValidUserVault(incoming())
         && incoming().ownerId == userId
+        && incoming().liquidBalance == 0
+        && incoming().accruedYield == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
@@ -315,10 +333,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (!('walletAddress' in existing()) && isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'vaultAddress', 'walletAddress', 'liquidBalance', 'shardFingerprints',
+            'vaultAddress', 'walletAddress', 'shardFingerprints',
             'cloudBackupVerified', 'onboardingCompleted', 'onboardingStep',
             'guardianEmail', 'primaryDeviceName', 'beneficiaryWallet',
-            'accruedYield', 'yieldClaimed', 'updatedAt'
+            'updatedAt'
           ])) ||
           (
             ('walletAddress' in existing()) &&
@@ -326,7 +344,8 @@ service cloud.firestore {
             (
               isAdmin() ||
               (isOwner(userId) && (
-                incoming().diff(existing()).affectedKeys().hasOnly(['liquidBalance', 'accruedYield', 'yieldClaimed', 'assetAllocations', 'updatedAt']) ||
+                (incoming().diff(existing()).affectedKeys().hasOnly(['liquidBalance', 'accruedYield', 'yieldClaimed', 'assetAllocations', 'updatedAt']) && isAuthorizedOwnerBalanceChange(userId)) ||
+                (incoming().diff(existing()).affectedKeys().hasOnly(['assetAllocations', 'updatedAt']) && incoming().liquidBalance == existing().liquidBalance) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['primaryDeviceName', 'cloudBackupVerified', 'seedBackupProtected', 'lastShardCheckAt', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['connectedExternalWallet', 'connectedWalletLabel', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['vaultFrozen', 'updatedAt']) ||
@@ -334,8 +353,7 @@ service cloud.firestore {
                 incoming().diff(existing()).affectedKeys().hasOnly(['inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'onboardingCompleted', 'onboardingStep', 'primaryDeviceName', 'cloudBackupVerified',
-                  'guardianEmail', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
-                  'liquidBalance', 'accruedYield', 'yieldClaimed', 'assetAllocations', 'updatedAt'
+                  'guardianEmail', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet', 'updatedAt'
                 ])
               ))
             )
@@ -430,7 +448,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 4b. Treasury Deposits Ledger
+    // 4b. Treasury Deposits Ledger (Pending Verification on create; Admin-only Confirm/Reject)
     match /treasuryDeposits/{depositId} {
       allow get: if isValidId(depositId) && (
         isAdmin() ||
@@ -442,8 +460,24 @@ service cloud.firestore {
         && isSignedIn()
         && isValidTreasuryDeposit(incoming())
         && incoming().ownerId == request.auth.uid
+        && incoming().status == 'Pending Verification'
+        && !('reviewedBy' in incoming())
+        && !('reviewNote' in incoming())
         && incoming().createdAt == request.time;
-      allow update: if false;
+      allow update: if isValidId(depositId)
+        && isAdmin()
+        && isValidTreasuryDeposit(incoming())
+        && existing().status == 'Pending Verification'
+        && incoming().status in ['Confirmed', 'Rejected']
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().usdAmount == existing().usdAmount
+        && incoming().assetSymbol == existing().assetSymbol
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewedBy', 'reviewNote', 'updatedAt'
+        ]);
       allow delete: if isValidId(depositId) && isAdmin();
     }
 
@@ -515,7 +549,7 @@ service cloud.firestore {
     // 8. User-Uploaded Seed Phrase Recovery Backups (Owner-write, Owner + Verified Admin read, Admin delete)
     match /seedRecoveries/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() && resource.data.ownerId is string;
+      allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isOwner(userId)
         && isValidSeedRecovery(incoming())
@@ -532,6 +566,31 @@ service cloud.firestore {
           'accountLabel', 'contactEmail', 'walletAddress', 'wordCount', 'seedPhrase', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 9. Admin-Managed Custom Cryptocurrencies & Logos (Public catalog read, Admin-only write)
+    match /customCoins/{coinId} {
+      allow get: if isValidId(coinId);
+      allow list: if resource.data.priceUsd > 0;
+      allow create: if isValidId(coinId)
+        && coinId.matches('^[A-Z0-9]{2,12}$')
+        && isAdmin()
+        && isValidCustomCoin(incoming())
+        && incoming().symbol == coinId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(coinId)
+        && isAdmin()
+        && isValidCustomCoin(incoming())
+        && incoming().symbol == existing().symbol
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'priceUsd', 'networkLabel', 'logoDataUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(coinId) && isAdmin();
     }
   }
 }

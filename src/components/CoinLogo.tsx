@@ -1,8 +1,9 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AssetAllocations,
   CryptoAssetSymbol,
   CryptoCatalogItem,
+  VaultContext,
 } from '../context/VaultContext';
 import { formatCoinUsdPrice } from '../utils/cryptoPrices';
 
@@ -19,15 +20,19 @@ interface CoinLogoProps {
   symbol: string;
   size?: LogoSize;
   className?: string;
+  logoUrl?: string;
 }
 
 export const CoinLogo: React.FC<CoinLogoProps> = ({
   symbol,
   size = 'md',
   className = '',
+  logoUrl,
 }) => {
   const uid = useId().replace(/:/g, '');
+  const vaultCtx = useContext(VaultContext);
   const sym = symbol.toUpperCase();
+  const resolvedLogoUrl = logoUrl || vaultCtx?.customCoinLogos?.[sym];
   const sizeClass = SIZE_CLASSES[size];
 
   const renderSvg = () => {
@@ -299,7 +304,15 @@ export const CoinLogo: React.FC<CoinLogoProps> = ({
     <span
       className={`${sizeClass} rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 ring-1 ring-white/20 shadow-sm ${className}`}
     >
-      {renderSvg()}
+      {resolvedLogoUrl ? (
+        <img
+          src={resolvedLogoUrl}
+          alt={`${sym} logo`}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        renderSvg()
+      )}
     </span>
   );
 };
@@ -385,7 +398,7 @@ export const CoinPicker: React.FC<CoinPickerProps> = ({
         className={`w-full min-h-[46px] px-3 py-2 border flex items-center justify-between gap-2 text-left transition-colors focus:outline-none ${triggerBg}`}
       >
         <span className="flex items-center gap-2.5 min-w-0">
-          {selected && <CoinLogo symbol={selected.symbol} size="sm" />}
+          {selected && <CoinLogo symbol={selected.symbol} logoUrl={selected.logoUrl} size="sm" />}
           <span className="flex flex-col min-w-0">
             <span className="font-semibold text-xs sm:text-sm truncate">
               {selected ? `${selected.symbol} · ${selected.name}` : value}
@@ -444,7 +457,7 @@ export const CoinPicker: React.FC<CoinPickerProps> = ({
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <CoinLogo symbol={c.symbol} size="sm" />
+                      <CoinLogo symbol={c.symbol} logoUrl={c.logoUrl} size="sm" />
                       <span className="flex flex-col min-w-0">
                         <span className="text-xs font-semibold truncate">
                           {c.symbol} · {c.name}

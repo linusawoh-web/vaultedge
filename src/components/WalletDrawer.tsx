@@ -281,10 +281,10 @@ export const WalletDrawer: React.FC = () => {
                 <div className="bg-gradient-to-br from-violet-950/60 via-[#0C1020] to-cyan-950/50 border border-white/15 rounded-2xl p-4 flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-cyan-300">Quantum Treasury Settlement</span>
-                    <span className="text-[11px] font-medium text-emerald-400">Active</span>
+                    <span className="text-[11px] font-medium text-amber-300">Admin Verified</span>
                   </div>
                   <p className="text-xs text-zinc-300 leading-relaxed">
-                    Fund your Webthreeledgerbackup account directly or connect an external Web3 wallet for instant on-chain settlement.
+                    Submit a treasury deposit request or transfer from an external Web3 wallet. Funds are credited to your balance once verified by Admin SecOps.
                   </p>
                 </div>
 
@@ -343,7 +343,7 @@ export const WalletDrawer: React.FC = () => {
                     disabled={submitting}
                     className="w-full min-h-[48px] py-2.5 px-5 rounded-full bg-white text-[#05050A] text-sm font-semibold hover:bg-zinc-100 disabled:opacity-60 transition-all"
                   >
-                    {submitting ? 'Confirming deposit...' : 'Confirm Deposit'}
+                    {submitting ? 'Submitting for verification...' : 'Submit Deposit for Verification'}
                   </button>
                 </form>
 
@@ -439,7 +439,7 @@ export const WalletDrawer: React.FC = () => {
                       >
                         {submitting
                           ? 'Awaiting wallet confirmation...'
-                          : `Deposit ${parsedNative || 0} ${connectedWalletSession.nativeSymbol} to Platform`}
+                          : `Submit ${parsedNative || 0} ${connectedWalletSession.nativeSymbol} Deposit Request`}
                       </button>
                     </form>
                   </div>
@@ -820,9 +820,30 @@ export const WalletDrawer: React.FC = () => {
                           </span>
                         </div>
                       </div>
-                      <span className="font-mono text-xs text-emerald-400 shrink-0">
-                        +${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
+                      <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
+                        <span
+                          className={`font-mono text-xs ${
+                            dep.status === 'Confirmed'
+                              ? 'text-emerald-400'
+                              : dep.status === 'Rejected'
+                                ? 'text-rose-400 line-through'
+                                : 'text-amber-300'
+                          }`}
+                        >
+                          +${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                        <span
+                          className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                            dep.status === 'Confirmed'
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : dep.status === 'Rejected'
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : 'bg-amber-500/15 text-amber-300'
+                          }`}
+                        >
+                          {dep.status}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

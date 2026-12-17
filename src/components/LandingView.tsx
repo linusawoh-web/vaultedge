@@ -464,7 +464,6 @@ export const LandingView: React.FC = () => {
     cryptoCatalog,
     navigate,
     openProfileSection,
-    enterPreviewMode,
     openAuthGate,
     setPendingSignupEmail,
     showToast,
@@ -522,7 +521,7 @@ export const LandingView: React.FC = () => {
     if (user) {
       navigate('dashboard');
     } else {
-      enterPreviewMode('dashboard');
+      openAuthGate();
     }
   };
 
@@ -1059,7 +1058,7 @@ export const LandingView: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => (user ? navigate('wallet') : enterPreviewMode('wallet'))}
+                onClick={() => (user ? navigate('wallet') : openAuthGate())}
                 className="group mt-8 min-h-[48px] px-6 py-3 rounded-full bg-white text-[#05050A] text-sm font-semibold inline-flex items-center gap-2.5 transition-all duration-200 hover:bg-zinc-100 hover:shadow-[0_0_28px_rgba(255,255,255,0.25)] active:scale-[0.98] whitespace-nowrap"
               >
                 <span>Explore Integrations</span>
@@ -1147,8 +1146,8 @@ export const LandingView: React.FC = () => {
         </section>
       </main>
 
-      {/* SECTION 8: Minimal Obsidian Footer (with bottom clearance for constant taskbar) */}
-      <footer className="border-t border-white/10 bg-[#05050A] pb-28">
+      {/* SECTION 8: Minimal Obsidian Footer */}
+      <footer className="border-t border-white/10 bg-[#05050A] pb-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-12 pb-10 grid grid-cols-1 md:grid-cols-12 gap-10">
           <div className="md:col-span-5">
             <span className="text-base font-medium text-zinc-400">Webthreeledgerbackup</span>
@@ -1231,36 +1230,6 @@ export const LandingView: React.FC = () => {
           </p>
         </div>
       </footer>
-
-      {/* Constant Bottom Taskbar (Fixed across scrolling & viewports: HOME, Wallet, SWAP, Qfs Card, Profile) */}
-      <nav
-        aria-label="Primary quick navigation"
-        className="fixed bottom-0 left-0 right-0 z-50 bg-[#090A12]/92 backdrop-blur-xl border-t border-white/10 min-h-16 px-2 sm:px-4 pt-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-6px_28px_rgba(0,0,0,0.45)]"
-      >
-        <div className="max-w-2xl mx-auto w-full grid grid-cols-5 items-center">
-          {(
-            [
-              { id: 'dashboard', label: 'HOME', icon: 'home' },
-              { id: 'wallet', label: 'Wallet', icon: 'account_balance_wallet' },
-              { id: 'swap', label: 'SWAP', icon: 'swap_horiz' },
-              { id: 'qfs-card', label: 'Qfs Card', icon: 'credit_card' },
-              { id: 'profile', label: 'Profile', icon: 'person' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => (user ? navigate(item.id) : enterPreviewMode(item.id))}
-              className="min-h-[50px] flex flex-col items-center justify-center gap-0.5 text-zinc-400 hover:text-white transition-colors"
-            >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                {item.icon}
-              </span>
-              <span className="font-label text-label-sm whitespace-nowrap">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
 
       {/* Quantum Security & Terms Modal */}
       {showWhitepaper && (

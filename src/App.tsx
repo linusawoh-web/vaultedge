@@ -22,7 +22,7 @@ import { WalletAssetsView } from './components/WalletAssetsView';
 import { FeatureModals } from './components/FeatureModals';
 
 const VaultRouter: React.FC = () => {
-  const { screen, user, authReady, previewMode } = useVault();
+  const { screen, user, authReady } = useVault();
 
   if (screen === 'landing') {
     return (
@@ -33,7 +33,7 @@ const VaultRouter: React.FC = () => {
     );
   }
 
-  if (!authReady && !previewMode) {
+  if (!authReady) {
     return (
       <div className="min-h-screen bg-canvas text-on-surface flex items-center justify-center p-gutter-lg">
         <div className="bg-surface border border-border rounded-md px-gutter-xl py-gutter-lg flex items-center gap-gutter-md">
@@ -46,7 +46,7 @@ const VaultRouter: React.FC = () => {
     );
   }
 
-  if (screen === 'auth' || (!user && !previewMode)) {
+  if (screen === 'auth' || !user) {
     return (
       <>
         <AuthGateView />

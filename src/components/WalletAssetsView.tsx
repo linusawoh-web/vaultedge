@@ -260,11 +260,29 @@ export const WalletAssetsView: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-mono text-sm font-semibold text-emerald-400 tabular-nums block">
+                  <div className="text-right shrink-0 flex flex-col items-end gap-0.5">
+                    <span
+                      className={`font-mono text-sm font-semibold tabular-nums block ${
+                        dep.status === 'Confirmed'
+                          ? 'text-emerald-400'
+                          : dep.status === 'Rejected'
+                            ? 'text-rose-400 line-through'
+                            : 'text-amber-300'
+                      }`}
+                    >
                       +${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
-                    <span className="text-xs text-zinc-400">{dep.status}</span>
+                    <span
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                        dep.status === 'Confirmed'
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : dep.status === 'Rejected'
+                            ? 'bg-rose-500/15 text-rose-300'
+                            : 'bg-amber-500/15 text-amber-300'
+                      }`}
+                    >
+                      {dep.status}
+                    </span>
                   </div>
                 </div>
               ))}

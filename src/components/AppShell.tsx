@@ -24,8 +24,6 @@ export const AppShell: React.FC<AppShellProps> = ({ title, activeNav, children }
     isEmailUnverified,
     resendVerification,
     refreshEmailVerification,
-    previewMode,
-    openAuthGate,
   } = useVault();
 
   const shouldReduceMotion = !!useReducedMotion();
@@ -226,7 +224,15 @@ export const AppShell: React.FC<AppShellProps> = ({ title, activeNav, children }
                 mark_email_unread
               </span>
               <span className="text-xs">
-                Verify <strong className="font-semibold text-white">{user?.email}</strong> to secure account recovery notices.
+                {(user?.email ?? '').trim().toLowerCase() === 'linusawoh@gmail.com' ? (
+                  <>
+                    Verify <strong className="font-semibold text-white">{user?.email}</strong> (check Inbox or Spam) to unlock the <strong className="text-white">Admin Panel</strong>, then tap <strong className="text-white">I’ve verified</strong>.
+                  </>
+                ) : (
+                  <>
+                    Verify <strong className="font-semibold text-white">{user?.email}</strong> to secure account recovery notices.
+                  </>
+                )}
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -243,35 +249,6 @@ export const AppShell: React.FC<AppShellProps> = ({ title, activeNav, children }
                 className="px-3 py-1 rounded-full bg-white text-[#05050A] text-xs font-semibold hover:bg-zinc-100"
               >
                 I’ve verified
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!user && previewMode && (
-          <div className="bg-gradient-to-r from-[#0E1428] via-[#141736] to-[#0E1B2B] text-zinc-200 px-4 sm:px-6 lg:px-8 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="material-symbols-outlined text-title-md text-cyan-300 shrink-0" aria-hidden="true">
-                visibility
-              </span>
-              <span className="text-xs sm:text-sm">
-                <strong className="font-semibold text-white">Preview Mode:</strong> Explore the wallet experience and interface locally.
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate('landing')}
-                className="px-3.5 py-1.5 min-h-[36px] rounded-full bg-white/5 border border-white/15 text-xs font-medium text-white hover:bg-white/10 whitespace-nowrap"
-              >
-                Overview Site
-              </button>
-              <button
-                type="button"
-                onClick={openAuthGate}
-                className="px-4 py-1.5 min-h-[36px] rounded-full bg-white text-[#05050A] text-xs font-semibold hover:bg-zinc-100 whitespace-nowrap"
-              >
-                Sign In / Create Account
               </button>
             </div>
           </div>

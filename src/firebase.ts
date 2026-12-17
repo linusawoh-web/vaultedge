@@ -146,6 +146,9 @@ export async function resendVerificationEmail() {
 export async function reloadAuthUser() {
   if (!auth.currentUser) return null;
   await auth.currentUser.reload();
+  if (auth.currentUser.emailVerified) {
+    await auth.currentUser.getIdToken(true);
+  }
   return auth.currentUser;
 }
 

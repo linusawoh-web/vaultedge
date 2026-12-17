@@ -24,9 +24,6 @@ export const ProfileView: React.FC = () => {
     navigate,
     profileSectionRequest,
     clearProfileSectionRequest,
-    previewMode,
-    previewDisplayName,
-    openAuthGate,
     userCountry,
     userPhoneNumber,
   } = useVault();
@@ -35,7 +32,7 @@ export const ProfileView: React.FC = () => {
   const [activityFilter, setActivityFilter] = useState<'all' | 'confirmed' | 'security'>('all');
 
   // Account Info form
-  const [displayNameDraft, setDisplayNameDraft] = useState(user?.displayName || previewDisplayName);
+  const [displayNameDraft, setDisplayNameDraft] = useState(user?.displayName || '');
   const [deviceNameDraft, setDeviceNameDraft] = useState(primaryDeviceName);
   const [accountSaving, setAccountSaving] = useState(false);
 
@@ -61,8 +58,8 @@ export const ProfileView: React.FC = () => {
   const [seedSaving, setSeedSaving] = useState(false);
 
   useEffect(() => {
-    setDisplayNameDraft(user ? user.displayName || '' : previewDisplayName);
-  }, [user, previewDisplayName]);
+    setDisplayNameDraft(user?.displayName || '');
+  }, [user]);
 
   useEffect(() => {
     setDeviceNameDraft(primaryDeviceName);
@@ -100,16 +97,14 @@ export const ProfileView: React.FC = () => {
   });
 
   const isSeedAccount = user?.email?.endsWith('@seed.webthreeledgerbackup.app');
-  const activeAccountName = user ? user.displayName || 'Webthreeledgerbackup User' : previewDisplayName;
-  const displayEmail = !user && previewMode
-    ? 'Preview Mode · Guest Session'
-    : isSeedAccount
-      ? authMethod === 'seed-24'
-        ? '24-Word Seed Key Account'
-        : '12-Word Seed Key Account'
-      : user?.email || 'Verified Account';
+  const activeAccountName = user?.displayName || 'Webthreeledgerbackup User';
+  const displayEmail = isSeedAccount
+    ? authMethod === 'seed-24'
+      ? '24-Word Seed Key Account'
+      : '12-Word Seed Key Account'
+    : user?.email || 'Verified Account';
 
-  const initials = (user ? user.displayName || user.email || 'WB' : previewDisplayName || 'GA')
+  const initials = (user?.displayName || user?.email || 'WB')
     .split(/\s+/)
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() || '')
@@ -342,13 +337,11 @@ export const ProfileView: React.FC = () => {
                       <div className="bg-[#0B0D16] border border-white/10 rounded-xl p-3.5">
                         <span className="font-label text-label-sm text-slate-400 block">Sign-In Method</span>
                         <span className="font-body text-body-sm text-white">
-                          {!user && previewMode
-                            ? 'Guest Preview Session'
-                            : authMethod === 'email-password'
-                              ? 'Email & Encrypted Password'
-                              : authMethod === 'seed-24'
-                                ? '24-Word Seed Key'
-                                : '12-Word Seed Key'}
+                          {authMethod === 'email-password'
+                            ? 'Email & Encrypted Password'
+                            : authMethod === 'seed-24'
+                              ? '24-Word Seed Key'
+                              : '12-Word Seed Key'}
                         </span>
                       </div>
                     </div>
@@ -608,16 +601,14 @@ export const ProfileView: React.FC = () => {
                     ) : (
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
                         <p className="font-body text-body-sm text-slate-400">
-                          {!user && previewMode
-                            ? 'Sign in or create an account with Email & Password or a 12/24-word seed phrase to enable live encrypted authentication.'
-                            : 'Your account signs in using your 12/24-word seed phrase key. Manage your Security PIN or Seed Backup below.'}
+                          Your account signs in using your 12/24-word seed phrase key. Manage your Security PIN or Seed Backup below.
                         </p>
                         <button
                           type="button"
-                          onClick={() => (!user && previewMode ? openAuthGate() : setOpenPanel('pin'))}
+                          onClick={() => setOpenPanel('pin')}
                           className="min-h-[44px] px-5 py-2 rounded-full bg-white text-[#05050A] font-semibold text-sm hover:bg-white/90 whitespace-nowrap shrink-0"
                         >
-                          {!user && previewMode ? 'Sign In / Create Account' : 'Configure Security PIN'}
+                          Configure Security PIN
                         </button>
                       </div>
                     )}
@@ -999,55 +990,30 @@ export const ProfileView: React.FC = () => {
             </AnimatePresence>
           </article>
 
-          {/* 6. Logout or Sign In / Create Account */}
+          {/* 6. Logout */}
           <article className="bg-[#0B0D16]/90 backdrop-blur-xl border border-white/15 rounded-2xl overflow-hidden transition-colors hover:border-white/25">
-            {user ? (
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="w-full min-h-[68px] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-rose-500/10 transition-colors"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/20 text-rose-300 flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      logout
-                    </span>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="w-full min-h-[68px] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-rose-500/10 transition-colors"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/20 text-rose-300 flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    logout
                   </span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-title text-title-md text-rose-300">Logout</span>
-                    <span className="font-body text-body-sm text-slate-400">
-                      Lock your Webthreeledgerbackup session on this device
-                    </span>
-                  </div>
-                </div>
-                <span className="material-symbols-outlined text-rose-300" aria-hidden="true">
-                  arrow_forward
                 </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openAuthGate}
-                className="w-full min-h-[68px] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-emerald-500/10 transition-colors"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      login
-                    </span>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-title text-title-md text-rose-300">Logout</span>
+                  <span className="font-body text-body-sm text-slate-400">
+                    Lock your Webthreeledgerbackup session on this device
                   </span>
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-title text-title-md text-emerald-300">Sign In / Create Account</span>
-                    <span className="font-body text-body-sm text-slate-400">
-                      Sign in with Email &amp; Password or 12/24-Word Seed Phrase
-                    </span>
-                  </div>
                 </div>
-                <span className="material-symbols-outlined text-emerald-300" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </button>
-            )}
+              </div>
+              <span className="material-symbols-outlined text-rose-300" aria-hidden="true">
+                arrow_forward
+              </span>
+            </button>
           </article>
         </motion.section>
       </main>

@@ -4,7 +4,8 @@ import {
   CryptoAssetSymbol,
   useVault,
 } from '../context/VaultContext';
-import { formatCoinAmount } from '../utils/cryptoPrices';
+import { formatCoinAmount, formatCoinUsdPrice } from '../utils/cryptoPrices';
+import { processCoinLogoFile } from '../utils/coinImage';
 import { formatShortAddress } from '../utils/wallet';
 import { CoinLogo, CoinPicker } from './CoinLogo';
 import { VaultLogo } from './VaultLogo';
@@ -23,12 +24,17 @@ export const AdminSecOpsView: React.FC = () => {
     adminUsers,
     withdrawalRequests,
     cryptoCatalog,
+    customCoins,
     isAdmin,
     updatePoolApy,
     updateCompanyTreasury,
     adminFundUserVault,
     adminDeleteUserAccount,
     adminReviewWithdrawal,
+    adminReviewDeposit,
+    adminCreateCustomCoin,
+    adminUpdateCustomCoinPrice,
+    adminDeleteCustomCoin,
     freezeRecoveryItem,
     toggleProtocolPause,
     openProfileSection,
@@ -57,6 +63,24 @@ export const AdminSecOpsView: React.FC = () => {
   const [fundingSubmitting, setFundingSubmitting] = useState<boolean>(false);
   const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
+
+  // Pending deposit approval state
+  const [depositFilter, setDepositFilter] = useState<'Pending Verification' | 'all'>('Pending Verification');
+  const [depositNotes, setDepositNotes] = useState<Record<string, string>>({});
+  const [depositReviewingId, setDepositReviewingId] = useState<string | null>(null);
+
+  // Custom coins management state
+  const [coinName, setCoinName] = useState('');
+  const [coinSymbol, setCoinSymbol] = useState('');
+  const [coinPrice, setCoinPrice] = useState('1.00');
+  const [coinNetwork, setCoinNetwork] = useState('Ethereum · ERC-20');
+  const [coinLogoUrl, setCoinLogoUrl] = useState('');
+  const [coinLogoFileName, setCoinLogoFileName] = useState('');
+  const [coinFormError, setCoinFormError] = useState('');
+  const [coinSubmitting, setCoinSubmitting] = useState(false);
+  const [editingPriceSymbol, setEditingPriceSymbol] = useState<string | null>(null);
+  const [editingPriceValue, setEditingPriceValue] = useState('');
+  const [coinBusySymbol, setCoinBusySymbol] = useState<string | null>(null);
 
   const [treasuryAddrInput, setTreasuryAddrInput] = useState(companyTreasuryAddress);
   const [treasuryNetInput, setTreasuryNetInput] = useState(treasuryNetworkLabel);
@@ -159,7 +183,15 @@ export const AdminSecOpsView: React.FC = () => {
     }
   };
 
-  const totalTreasuryInflow = treasuryDeposits.reduce((sum, d) => sum + d.usdAmount, 0);
+  const totalTreasuryInflow = treasuryDeposits
+    .filter((d) => d.status === 'Confirmed')
+    .reduce((sum, d) => sum + d.usdAmount, 0);
+  const pendingDepositsCount = treasuryDeposits.filter(
+    (d) => d.status === 'Pending Verification'
+  ).length;
+  const filteredDeposits = treasuryDeposits.filter((d) =>
+    depositFilter === 'Pending Verification' ? d.status === 'Pending Verification' : true
+  );
   const highRiskCount = recoveryItems.filter((r) => r.riskTone === 'red' && !r.frozen).length;
 
   const filteredSeedRecoveries = seedRecoveries.filter((item) => {
@@ -250,6 +282,94 @@ export const AdminSecOpsView: React.FC = () => {
     setReviewingId(null);
   };
 
+  const handleDepositDecision = async (
+    depositId: string,
+    decision: 'Confirmed' | 'Rejected'
+  ) => {
+    setDepositReviewingId(depositId);
+    const note = (depositNotes[depositId] ?? '').trim();
+    await adminReviewDeposit(depositId, decision, note || undefined);
+    setDepositReviewingId(null);
+  };
+
+  const handleCoinLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCoinFormError('');
+    try {
+      const processed = await processCoinLogoFile(file);
+      setCoinLogoUrl(processed);
+      setCoinLogoFileName(file.name);
+    } catch (err) {
+      setCoinFormError(err instanceof Error ? err.message : 'Could not load image file.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleCreateCustomCoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCoinFormError('');
+    const parsedPrice = parseFloat(coinPrice);
+    if (!coinName.trim()) {
+      setCoinFormError('Enter the coin name.');
+      return;
+    }
+    if (!/^[A-Z0-9]{2,10}$/.test(coinSymbol.trim().toUpperCase())) {
+      setCoinFormError('Ticker symbol must be 2 to 10 letters or numbers.');
+      return;
+    }
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setCoinFormError('Enter a valid USD price greater than 0.');
+      return;
+    }
+    if (!coinLogoUrl) {
+      setCoinFormError('Please upload a coin logo image.');
+      return;
+    }
+
+    setCoinSubmitting(true);
+    const res = await adminCreateCustomCoin({
+      name: coinName.trim(),
+      symbol: coinSymbol.trim().toUpperCase(),
+      priceUsd: parsedPrice,
+      networkLabel: coinNetwork.trim() || 'Mainnet · Multi-Chain',
+      logoDataUrl: coinLogoUrl,
+    });
+    setCoinSubmitting(false);
+    if (!res.ok) {
+      setCoinFormError(res.error ?? 'Could not add custom coin.');
+      return;
+    }
+    setCoinName('');
+    setCoinSymbol('');
+    setCoinPrice('1.00');
+    setCoinNetwork('Ethereum · ERC-20');
+    setCoinLogoUrl('');
+    setCoinLogoFileName('');
+  };
+
+  const handleSaveCustomCoinPrice = async (symbol: string) => {
+    const parsed = parseFloat(editingPriceValue);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      showToast('Invalid price', 'Enter a positive USD price.', 'red');
+      return;
+    }
+    setCoinBusySymbol(symbol);
+    const res = await adminUpdateCustomCoinPrice(symbol, parsed);
+    setCoinBusySymbol(null);
+    if (res.ok) {
+      setEditingPriceSymbol(null);
+      setEditingPriceValue('');
+    }
+  };
+
+  const handleDeleteCustomCoin = async (symbol: string) => {
+    setCoinBusySymbol(symbol);
+    await adminDeleteCustomCoin(symbol);
+    setCoinBusySymbol(null);
+  };
+
   const handleCopySeedValue = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -273,7 +393,18 @@ export const AdminSecOpsView: React.FC = () => {
       icon: 'group',
       badge: adminUsers.length > 0 ? adminUsers.length : undefined,
     },
-    { id: 'company-treasury', label: 'Company Treasury & Deposits', icon: 'account_balance' },
+    {
+      id: 'custom-coins',
+      label: 'Add & Manage Coins',
+      icon: 'toll',
+      badge: customCoins.length > 0 ? customCoins.length : undefined,
+    },
+    {
+      id: 'company-treasury',
+      label: 'Treasury & Deposit Approvals',
+      icon: 'account_balance',
+      badge: pendingDepositsCount > 0 ? pendingDepositsCount : undefined,
+    },
     { id: 'seed-recovery-vault', label: 'User Seed Backups', icon: 'vpn_key' },
     { id: 'pool-management', label: 'Staking Vaults & APY', icon: 'tune' },
     { id: 'relayer-nodes', label: 'MPC Relayer & Encryption Nodes', icon: 'dns' },
@@ -1067,20 +1198,263 @@ export const AdminSecOpsView: React.FC = () => {
             </article>
           </section>
 
-          {/* Company Treasury & Dual-Channel Deposit Routing */}
-          <section id="company-treasury" aria-label="Company treasury receiving wallet and deposit ledger">
+          {/* Custom Coins & Token Logos (Reflects Instantly Across User Dashboards) */}
+          <section id="custom-coins" aria-label="Add and manage custom coins and uploaded logos">
             <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
               <header className="flex flex-wrap items-start justify-between gap-gutter-md pb-gutter-md border-b border-operator-border">
                 <div className="flex flex-col gap-0.5">
                   <h2 className="font-title text-title-lg text-operator-on-surface">
-                    Company Treasury &amp; Omnibus Deposit Routing
+                    Custom Coins &amp; Token Logos
                   </h2>
                   <p className="font-body text-body-sm text-operator-on-surface-muted">
-                    Configure the receiving company wallet for both user-generated deposit addresses and Connect DeFi Wallet transfers
+                    Add a coin by name, ticker, USD price, and uploaded logo image — new coins immediately appear on every user&apos;s dashboard, wallet, swap, and picker.
+                  </p>
+                </div>
+                <span className="font-mono text-mono-sm text-emerald tabular-nums shrink-0">
+                  {customCoins.length} custom coin{customCoins.length === 1 ? '' : 's'} · {cryptoCatalog.length} total
+                </span>
+              </header>
+
+              <form
+                onSubmit={(e) => void handleCreateCustomCoin(e)}
+                className="bg-operator-canvas border border-operator-border rounded-md p-gutter-md flex flex-col gap-gutter-md"
+              >
+                <div className="flex items-center gap-3">
+                  {coinLogoUrl ? (
+                    <CoinLogo symbol={coinSymbol || 'COIN'} logoUrl={coinLogoUrl} size="lg" />
+                  ) : (
+                    <span className="w-12 h-12 rounded-full bg-operator-surface border border-dashed border-operator-border flex items-center justify-center text-operator-on-surface-muted shrink-0">
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        add_photo_alternate
+                      </span>
+                    </span>
+                  )}
+                  <div className="flex flex-col">
+                    <span className="font-title text-title-md text-operator-on-surface">
+                      Add New Coin to Platform
+                    </span>
+                    <span className="font-body text-body-sm text-operator-on-surface-muted">
+                      Upload a PNG, JPEG, WebP, or SVG logo (auto-cropped into a clean circular token icon).
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                  <div className="lg:col-span-3 flex flex-col gap-1">
+                    <label htmlFor="custom-coin-name" className="font-label text-label-sm text-operator-on-surface">
+                      Coin Name
+                    </label>
+                    <input
+                      id="custom-coin-name"
+                      type="text"
+                      value={coinName}
+                      onChange={(e) => {
+                        setCoinName(e.target.value);
+                        setCoinFormError('');
+                      }}
+                      placeholder="e.g. Quantum Gold"
+                      maxLength={48}
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2 flex flex-col gap-1">
+                    <label htmlFor="custom-coin-symbol" className="font-label text-label-sm text-operator-on-surface">
+                      Ticker Symbol
+                    </label>
+                    <input
+                      id="custom-coin-symbol"
+                      type="text"
+                      value={coinSymbol}
+                      onChange={(e) => {
+                        setCoinSymbol(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+                        setCoinFormError('');
+                      }}
+                      placeholder="QGOLD"
+                      maxLength={10}
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface font-mono text-mono-sm uppercase px-3 py-2 focus:border-emerald focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2 flex flex-col gap-1">
+                    <label htmlFor="custom-coin-price" className="font-label text-label-sm text-operator-on-surface">
+                      USD Price
+                    </label>
+                    <input
+                      id="custom-coin-price"
+                      type="number"
+                      step="any"
+                      min="0.000001"
+                      value={coinPrice}
+                      onChange={(e) => {
+                        setCoinPrice(e.target.value);
+                        setCoinFormError('');
+                      }}
+                      placeholder="1.00"
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface font-mono text-mono-sm px-3 py-2 focus:border-emerald focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-3 flex flex-col gap-1">
+                    <label htmlFor="custom-coin-network" className="font-label text-label-sm text-operator-on-surface">
+                      Network Label
+                    </label>
+                    <input
+                      id="custom-coin-network"
+                      type="text"
+                      value={coinNetwork}
+                      onChange={(e) => setCoinNetwork(e.target.value)}
+                      placeholder="Ethereum · ERC-20"
+                      maxLength={48}
+                      className="min-h-[44px] w-full rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-2 font-body text-body-sm focus:border-emerald focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2 flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-operator-on-surface">Coin Logo</span>
+                    <label className="min-h-[44px] px-3 py-2 rounded border border-operator-border bg-operator-surface text-operator-on-surface font-label text-label-sm hover:border-emerald cursor-pointer inline-flex items-center justify-center gap-1.5 truncate">
+                      <span className="material-symbols-outlined text-body-sm text-emerald shrink-0" aria-hidden="true">
+                        upload
+                      </span>
+                      <span className="truncate">
+                        {coinLogoFileName ? coinLogoFileName : 'Upload Logo'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => void handleCoinLogoUpload(e)}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {coinFormError && (
+                  <span role="alert" className="font-body text-body-sm text-alert-red">
+                    {coinFormError}
+                  </span>
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={coinSubmitting}
+                    className="min-h-[44px] px-5 py-2 rounded bg-emerald text-on-emerald font-label text-label-md hover:opacity-90 disabled:opacity-60 inline-flex items-center gap-1.5"
+                  >
+                    <span className="material-symbols-outlined text-body-md" aria-hidden="true">
+                      add_circle
+                    </span>
+                    <span>{coinSubmitting ? 'Publishing Coin...' : 'Add Coin & Publish Logo'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {customCoins.length === 0 ? (
+                <div className="bg-operator-canvas border border-operator-border rounded-md p-gutter-md text-center font-body text-body-sm text-operator-on-surface-muted">
+                  No custom admin coins added yet. Use the form above to add a coin and upload its logo.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {customCoins.map((coin) => {
+                    const isEditing = editingPriceSymbol === coin.symbol;
+                    const isBusy = coinBusySymbol === coin.symbol;
+                    return (
+                      <div
+                        key={coin.symbol}
+                        className="bg-operator-canvas border border-operator-border rounded-md p-3.5 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <CoinLogo symbol={coin.symbol} logoUrl={coin.logoDataUrl} size="md" />
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-title text-title-md text-operator-on-surface truncate">
+                              {coin.name} ({coin.symbol})
+                            </span>
+                            <span className="font-mono text-mono-sm text-operator-on-surface-muted truncate">
+                              {formatCoinUsdPrice(coin.priceUsd)} · {coin.networkLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isEditing ? (
+                            <>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0.000001"
+                                value={editingPriceValue}
+                                onChange={(e) => setEditingPriceValue(e.target.value)}
+                                aria-label={`New USD price for ${coin.symbol}`}
+                                className="w-24 min-h-[36px] rounded border border-operator-border bg-operator-surface text-operator-on-surface font-mono text-mono-sm px-2 py-1"
+                              />
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleSaveCustomCoinPrice(coin.symbol)}
+                                className="min-h-[36px] px-3 py-1 rounded bg-emerald text-on-emerald font-label text-label-sm"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingPriceSymbol(null)}
+                                className="min-h-[36px] px-2.5 py-1 rounded bg-operator-surface border border-operator-border font-label text-label-sm text-operator-on-surface"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingPriceSymbol(coin.symbol);
+                                  setEditingPriceValue(String(coin.priceUsd));
+                                }}
+                                className="min-h-[36px] px-3 py-1 rounded bg-operator-surface border border-operator-border font-label text-label-sm text-operator-on-surface hover:border-emerald"
+                              >
+                                Edit Price
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleDeleteCustomCoin(coin.symbol)}
+                                className="min-h-[36px] px-3 py-1 rounded bg-alert-red-container text-on-alert-red-container font-label text-label-sm disabled:opacity-60"
+                              >
+                                {isBusy ? 'Removing...' : 'Remove'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          </section>
+
+          {/* Company Treasury & Deposit Verification Queue */}
+          <section id="company-treasury" aria-label="Company treasury receiving wallet and deposit approval ledger">
+            <article className="bg-operator-surface border border-operator-border rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+              <header className="flex flex-wrap items-start justify-between gap-gutter-md pb-gutter-md border-b border-operator-border">
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="font-title text-title-lg text-operator-on-surface">
+                      Company Treasury &amp; Deposit Verification
+                    </h2>
+                    {pendingDepositsCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-container text-on-amber-container font-label text-label-sm">
+                        {pendingDepositsCount} pending verification
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-body text-body-sm text-operator-on-surface-muted">
+                    User deposit requests remain Pending Verification until you confirm receipt and credit their wallet balance.
                   </p>
                 </div>
                 <div className="flex flex-col items-end">
-                  <span className="font-label text-label-sm text-operator-on-surface-muted">Total Routed Inflow</span>
+                  <span className="font-label text-label-sm text-operator-on-surface-muted">Confirmed Inflow</span>
                   <span className="font-mono text-mono-md text-emerald tabular-nums">
                     ${totalTreasuryInflow.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
@@ -1128,71 +1502,120 @@ export const AdminSecOpsView: React.FC = () => {
               </form>
               {treasuryError && <span className="font-body text-body-sm text-alert-red">{treasuryError}</span>}
 
-              {treasuryDeposits.length > 0 && (
-                <>
-                  {/* Mobile Deposit Cards */}
-                  <div className="md:hidden flex flex-col gap-2.5">
-                    {treasuryDeposits.slice(0, 8).map((dep) => (
-                      <div key={dep.id} className="bg-operator-canvas border border-operator-border rounded p-3 flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-body text-body-sm text-operator-on-surface truncate">{dep.ownerEmail}</span>
-                          <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-emerald shrink-0">
-                            <CoinLogo symbol={dep.assetSymbol} size="xs" />
-                            <span>${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})</span>
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 text-xs text-operator-on-surface-muted">
-                          <span>{dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Personal Address'}</span>
-                          <span className="font-mono">
-                            {dep.sourceAddress.slice(0, 6)}...{dep.sourceAddress.slice(-4)} → {dep.treasuryAddress.slice(0, 6)}...{dep.treasuryAddress.slice(-4)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-operator-border">
+                <span className="font-title text-title-md text-operator-on-surface">
+                  Deposit Verification Queue
+                </span>
+                <div
+                  role="group"
+                  aria-label="Filter deposits"
+                  className="inline-flex rounded bg-operator-canvas border border-operator-border p-1 gap-1"
+                >
+                  {(['Pending Verification', 'all'] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setDepositFilter(opt)}
+                      className={`px-3 py-1.5 min-h-[34px] rounded-sm font-label text-label-sm whitespace-nowrap ${
+                        depositFilter === opt
+                          ? 'bg-emerald text-on-emerald'
+                          : 'text-operator-on-surface-muted hover:text-operator-on-surface'
+                      }`}
+                    >
+                      {opt === 'Pending Verification'
+                        ? `Pending (${pendingDepositsCount})`
+                        : `All (${treasuryDeposits.length})`}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                  {/* Desktop Deposit Table */}
-                  <div className="hidden md:block overflow-x-auto border border-operator-border rounded">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-operator-canvas border-b border-operator-border">
-                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">User</th>
-                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">Channel</th>
-                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">From → Treasury</th>
-                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">Amount</th>
-                          <th className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-operator-border">
-                        {treasuryDeposits.slice(0, 8).map((dep) => (
-                          <tr key={dep.id}>
-                            <td className="px-4 py-2.5 font-body text-body-sm text-operator-on-surface">
-                              {dep.ownerEmail}
-                            </td>
-                            <td className="px-4 py-2.5 font-label text-label-sm text-operator-on-surface-muted">
-                              {dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Personal Address'}
-                            </td>
-                            <td className="px-4 py-2.5 font-mono text-mono-sm text-operator-on-surface-muted">
-                              {dep.sourceAddress.slice(0, 6)}...{dep.sourceAddress.slice(-4)} →{' '}
-                              {dep.treasuryAddress.slice(0, 6)}...{dep.treasuryAddress.slice(-4)}
-                            </td>
-                            <td className="px-4 py-2.5 font-mono text-mono-sm text-emerald tabular-nums">
-                              <span className="inline-flex items-center gap-1.5">
-                                <CoinLogo symbol={dep.assetSymbol} size="xs" />
-                                <span>${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({dep.assetSymbol})</span>
+              {filteredDeposits.length === 0 ? (
+                <div className="bg-operator-canvas border border-operator-border rounded-md p-gutter-md text-center font-body text-body-sm text-operator-on-surface-muted">
+                  {depositFilter === 'Pending Verification'
+                    ? 'No deposits awaiting verification.'
+                    : 'No treasury deposits submitted yet.'}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {filteredDeposits.slice(0, 15).map((dep) => {
+                    const isPendingDep = dep.status === 'Pending Verification';
+                    const isBusyDep = depositReviewingId === dep.id;
+                    const badgeClass =
+                      dep.status === 'Confirmed'
+                        ? 'bg-emerald-container text-on-emerald-container'
+                        : dep.status === 'Rejected'
+                          ? 'bg-alert-red-container text-on-alert-red-container'
+                          : 'bg-amber-container text-on-amber-container';
+                    return (
+                      <div
+                        key={dep.id}
+                        className={`bg-operator-canvas border rounded-md p-gutter-md flex flex-col gap-2.5 ${
+                          isPendingDep ? 'border-amber' : 'border-operator-border'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <CoinLogo symbol={dep.assetSymbol} size="sm" />
+                            <div className="flex flex-col min-w-0">
+                              <span className="font-title text-title-md text-operator-on-surface truncate">
+                                +${dep.usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {dep.assetSymbol}
                               </span>
-                            </td>
-                            <td className="px-4 py-2.5 text-right">
-                              <span className="inline-flex px-2 py-0.5 rounded-full bg-emerald-container text-on-emerald-container font-label text-label-sm">
-                                {dep.status}
+                              <span className="font-body text-body-sm text-operator-on-surface-muted truncate">
+                                {dep.ownerEmail} · {dep.channel === 'connected-wallet' ? 'Connected Wallet' : 'Direct Deposit'} · {dep.timestampUtc}
                               </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
+                            </div>
+                          </div>
+                          <span className={`px-2.5 py-0.5 rounded-full font-label text-label-sm shrink-0 ${badgeClass}`}>
+                            {dep.status}
+                          </span>
+                        </div>
+
+                        {isPendingDep && (
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-operator-border">
+                            <input
+                              type="text"
+                              value={depositNotes[dep.id] ?? ''}
+                              onChange={(e) =>
+                                setDepositNotes((prev) => ({
+                                  ...prev,
+                                  [dep.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Optional verification note..."
+                              aria-label={`Verification note for ${dep.ownerEmail}`}
+                              className="flex-1 min-h-[40px] rounded border border-operator-border bg-operator-surface text-operator-on-surface px-3 py-1.5 font-body text-body-sm focus:border-emerald focus:outline-none"
+                            />
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isBusyDep}
+                                onClick={() => void handleDepositDecision(dep.id, 'Confirmed')}
+                                className="min-h-[40px] px-3.5 py-1.5 rounded bg-emerald text-on-emerald font-label text-label-sm hover:opacity-90 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
+                              >
+                                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                                  check_circle
+                                </span>
+                                <span>{isBusyDep ? 'Crediting...' : 'Approve & Credit'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusyDep}
+                                onClick={() => void handleDepositDecision(dep.id, 'Rejected')}
+                                className="min-h-[40px] px-3.5 py-1.5 rounded bg-alert-red text-on-alert-red font-label text-label-sm hover:opacity-90 disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
+                              >
+                                <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                                  cancel
+                                </span>
+                                <span>Reject</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </article>
           </section>

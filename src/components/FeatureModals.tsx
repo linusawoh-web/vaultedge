@@ -160,6 +160,10 @@ export const FeatureModals: React.FC = () => {
                     ))}
                   </div>
 
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    Deposits require Admin SecOps verification before funds reflect in your liquid wallet balance.
+                  </p>
+
                   <footer className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/10">
                     <button
                       type="button"
@@ -176,7 +180,7 @@ export const FeatureModals: React.FC = () => {
                       disabled={buySubmitting}
                       className="min-h-[44px] px-6 py-2 rounded-full bg-white text-[#05050A] font-semibold text-sm hover:bg-white/90 disabled:opacity-60 transition-colors"
                     >
-                      {buySubmitting ? 'Processing...' : `Buy ${buyAsset}`}
+                      {buySubmitting ? 'Submitting...' : `Submit ${buyAsset} Purchase`}
                     </button>
                   </footer>
                 </form>
