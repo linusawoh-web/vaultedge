@@ -6,6 +6,7 @@ import {
   parseAndValidateAuthSeedPhrase,
 } from '../utils/authCrypto';
 import { COUNTRY_DIAL_OPTIONS } from '../utils/countries';
+import { CountryPickerModal, CountryPickerTrigger } from './CountryPickerModal';
 import { VaultLogo } from './VaultLogo';
 
 interface AuthGateViewProps {
@@ -38,6 +39,7 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
   const [emailMode, setEmailMode] = useState<EmailMode>('signup');
   const [accountName, setAccountName] = useState('');
   const [countryCode, setCountryCode] = useState('US');
+  const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [phoneLocal, setPhoneLocal] = useState('');
   const [email, setEmail] = useState(pendingSignupEmail || '');
   const [password, setPassword] = useState('');
@@ -386,24 +388,14 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
                     </label>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-zinc-200">Country</span>
-                        <select
-                          aria-label="Country"
-                          value={countryCode}
-                          onChange={(e) => {
-                            setCountryCode(e.target.value);
-                            if (emailFormError) setEmailFormError('');
-                          }}
-                          className="min-h-[46px] w-full rounded-xl border border-white/15 bg-[#06070D] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none transition-colors"
-                        >
-                          {COUNTRY_DIAL_OPTIONS.map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {c.name} ({c.dialCode})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                        <CountryPickerTrigger
+                          ariaLabel="Select country"
+                          selectedCountry={selectedCountry}
+                          onOpen={() => setCountryModalOpen(true)}
+                        />
+                      </div>
 
                       <label className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-zinc-200">Phone number</span>
@@ -681,24 +673,14 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-zinc-200">Country</span>
-                        <select
-                          aria-label="Country"
-                          value={countryCode}
-                          onChange={(e) => {
-                            setCountryCode(e.target.value);
-                            if (seedError) setSeedError('');
-                          }}
-                          className="min-h-[46px] w-full rounded-xl border border-white/15 bg-[#06070D] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
-                        >
-                          {COUNTRY_DIAL_OPTIONS.map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {c.name} ({c.dialCode})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                        <CountryPickerTrigger
+                          ariaLabel="Select country"
+                          selectedCountry={selectedCountry}
+                          onOpen={() => setCountryModalOpen(true)}
+                        />
+                      </div>
 
                       <label className="flex flex-col gap-1.5">
                         <span className="text-xs font-medium text-zinc-200">Phone number</span>
@@ -830,6 +812,17 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
           </div>
         </motion.article>
       </main>
+
+      <CountryPickerModal
+        open={countryModalOpen}
+        selectedCode={selectedCountry.code}
+        onSelect={(country) => {
+          setCountryCode(country.code);
+          if (emailFormError) setEmailFormError('');
+          if (seedError) setSeedError('');
+        }}
+        onClose={() => setCountryModalOpen(false)}
+      />
     </div>
   );
 };
