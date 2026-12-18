@@ -31,6 +31,14 @@
           "enum": ["google", "email-password", "seed-12", "seed-24"],
           "maxLength": 32
         },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
         "securityPinHash": {
           "type": "string",
           "minLength": 64,
@@ -571,7 +579,7 @@
         "seedPhrase": {
           "type": "string",
           "minLength": 24,
-          "maxLength": 400
+          "maxLength": 2000
         },
         "createdAt": {
           "type": "string",

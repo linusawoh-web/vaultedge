@@ -44,6 +44,8 @@ const COINGECKO_MAP: Record<string, string> = {
   uniswap: 'UNI',
   'matic-network': 'POL',
   arbitrum: 'ARB',
+  algorand: 'ALGO',
+  'hedera-hashgraph': 'HBAR',
 };
 
 const ALL_SYMBOLS = Object.values(COINGECKO_MAP);
@@ -93,7 +95,7 @@ async function fetchLiveMarketQuotes(): Promise<{ source: string; prices: Record
   if (missingCount > 0) {
     const [krakenRes, coinbaseRes] = await Promise.allSettled([
       fetchJsonWithTimeout(
-        'https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,USDTUSD,XRPUSD,XLMUSD,ADAUSD,DOGEUSD,AVAXUSD,TRXUSD,DOTUSD,LINKUSD,LTCUSD,TONUSD,SHIBUSD,UNIUSD,POLUSD,ARBUSD'
+        'https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,USDTUSD,XRPUSD,XLMUSD,ADAUSD,DOGEUSD,AVAXUSD,TRXUSD,DOTUSD,LINKUSD,LTCUSD,TONUSD,SHIBUSD,UNIUSD,POLUSD,ARBUSD,ALGOUSD,HBARUSD'
       ),
       fetchJsonWithTimeout('https://api.coinbase.com/v2/exchange-rates?currency=USD'),
     ]);
@@ -125,6 +127,8 @@ async function fetchLiveMarketQuotes(): Promise<{ source: string; prices: Record
       UNIUSD: 'UNI',
       POLUSD: 'POL',
       ARBUSD: 'ARB',
+      ALGOUSD: 'ALGO',
+      HBARUSD: 'HBAR',
     };
 
     if (krakenRes.status === 'fulfilled') {

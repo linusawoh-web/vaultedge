@@ -23,15 +23,17 @@ export const SwapView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [flipCount, setFlipCount] = useState(0);
 
-  const fromMeta = cryptoCatalog.find((c) => c.symbol === fromAsset) ?? cryptoCatalog[3];
+  const fromMeta = cryptoCatalog.find((c) => c.symbol === fromAsset) ?? cryptoCatalog[3] ?? cryptoCatalog[0];
   const toMeta = cryptoCatalog.find((c) => c.symbol === toAsset) ?? cryptoCatalog[0];
-  const availableUsd = assetAllocations[fromAsset] ?? 0;
+  const effectiveFromAsset = fromMeta.symbol;
+  const effectiveToAsset = toMeta.symbol;
+  const availableUsd = assetAllocations[effectiveFromAsset] ?? 0;
   const parsedUsd = parseFloat(usdAmount) || 0;
   const estimatedReceiveCoins = parsedUsd > 0 && toMeta.priceUsd > 0 ? parsedUsd / toMeta.priceUsd : 0;
 
   const handleFlip = () => {
-    setFromAsset(toAsset);
-    setToAsset(fromAsset);
+    setFromAsset(effectiveToAsset);
+    setToAsset(effectiveFromAsset);
     setFlipCount((c) => c + 1);
     setErrorMsg('');
   };
@@ -40,7 +42,7 @@ export const SwapView: React.FC = () => {
     e.preventDefault();
     setErrorMsg('');
     setSubmitting(true);
-    const res = await executeSwap(fromAsset, toAsset, parsedUsd);
+    const res = await executeSwap(effectiveFromAsset, effectiveToAsset, parsedUsd);
     setSubmitting(false);
     if (!res.ok && res.error) {
       setErrorMsg(res.error);
@@ -111,7 +113,7 @@ export const SwapView: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <CoinPicker
                     ariaLabel="From coin"
-                    value={fromAsset}
+                    value={effectiveFromAsset}
                     onChange={(sym) => {
                       setFromAsset(sym);
                       setErrorMsg('');
@@ -125,7 +127,7 @@ export const SwapView: React.FC = () => {
                     <input
                       aria-label="Swap USD amount"
                       type="number"
-                      min="1"
+                      min="0.01"
                       step="any"
                       value={usdAmount}
                       onChange={(e) => {
@@ -138,7 +140,7 @@ export const SwapView: React.FC = () => {
                   </div>
                 </div>
                 <span className="font-mono text-xs text-zinc-400 tabular-nums">
-                  ≈ {formatCoinAmount(parsedUsd > 0 && fromMeta.priceUsd > 0 ? parsedUsd / fromMeta.priceUsd : 0, fromAsset)} {fromAsset} @{' '}
+                  ≈ {formatCoinAmount(parsedUsd > 0 && fromMeta.priceUsd > 0 ? parsedUsd / fromMeta.priceUsd : 0, effectiveFromAsset)} {effectiveFromAsset} @{' '}
                   {formatCoinUsdPrice(fromMeta.priceUsd)}
                 </span>
               </div>
@@ -162,13 +164,13 @@ export const SwapView: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-zinc-400">Receive Asset</span>
                   <span className="font-mono text-xs text-zinc-400 tabular-nums">
-                    Current: ${(assetAllocations[toAsset] ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Current: ${(assetAllocations[effectiveToAsset] ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                   <CoinPicker
                     ariaLabel="Receive coin"
-                    value={toAsset}
+                    value={effectiveToAsset}
                     onChange={(sym) => {
                       setToAsset(sym);
                       setErrorMsg('');
@@ -179,7 +181,7 @@ export const SwapView: React.FC = () => {
                   />
                   <div className="sm:col-span-7 min-h-[46px] rounded-xl border border-white/15 bg-[#0B0D16] px-3.5 py-2 flex items-center justify-between">
                     <span className="font-mono text-sm text-emerald-400 tabular-nums">
-                      {toMeta.priceUsd > 0 ? `${formatCoinAmount(estimatedReceiveCoins, toAsset)} ${toAsset}` : 'Syncing price...'}
+                      {toMeta.priceUsd > 0 ? `${formatCoinAmount(estimatedReceiveCoins, effectiveToAsset)} ${effectiveToAsset}` : 'Syncing price...'}
                     </span>
                     <span className="font-mono text-xs text-zinc-400 tabular-nums">
                       ${parsedUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -203,7 +205,7 @@ export const SwapView: React.FC = () => {
                   disabled={submitting}
                   className="min-h-[46px] px-7 py-2.5 rounded-full bg-white text-[#05050A] text-sm font-semibold hover:bg-zinc-100 disabled:opacity-60 transition-all"
                 >
-                  {submitting ? 'Swapping...' : `Swap ${fromAsset} → ${toAsset}`}
+                  {submitting ? 'Swapping...' : `Swap ${effectiveFromAsset} → ${effectiveToAsset}`}
                 </button>
               </div>
             </form>

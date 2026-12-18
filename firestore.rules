@@ -61,15 +61,15 @@ service cloud.firestore {
     }
 
     function totalStakedBefore(userId) {
-      return get(/databases/$(database)/documents/vaults/$(userId)/positions/ETH).data.usdBalance
-        + get(/databases/$(database)/documents/vaults/$(userId)/positions/SOL).data.usdBalance
-        + get(/databases/$(database)/documents/vaults/$(userId)/positions/USDC).data.usdBalance;
+      return (exists(/databases/$(database)/documents/vaults/$(userId)/positions/ETH) ? get(/databases/$(database)/documents/vaults/$(userId)/positions/ETH).data.usdBalance : 0)
+        + (exists(/databases/$(database)/documents/vaults/$(userId)/positions/SOL) ? get(/databases/$(database)/documents/vaults/$(userId)/positions/SOL).data.usdBalance : 0)
+        + (exists(/databases/$(database)/documents/vaults/$(userId)/positions/USDC) ? get(/databases/$(database)/documents/vaults/$(userId)/positions/USDC).data.usdBalance : 0);
     }
 
     function totalStakedAfter(userId) {
-      return getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/ETH).data.usdBalance
-        + getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/SOL).data.usdBalance
-        + getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/USDC).data.usdBalance;
+      return (existsAfter(/databases/$(database)/documents/vaults/$(userId)/positions/ETH) ? getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/ETH).data.usdBalance : 0)
+        + (existsAfter(/databases/$(database)/documents/vaults/$(userId)/positions/SOL) ? getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/SOL).data.usdBalance : 0)
+        + (existsAfter(/databases/$(database)/documents/vaults/$(userId)/positions/USDC) ? getAfter(/databases/$(database)/documents/vaults/$(userId)/positions/USDC).data.usdBalance : 0);
     }
 
     function isAuthorizedOwnerBalanceChange(userId) {
@@ -82,7 +82,7 @@ service cloud.firestore {
           // Claiming accrued staking yield (resets accruedYield to 0)
           incoming().accruedYield == 0
           && (existing().accruedYield > 0 || totalStakedBefore(userId) > 0)
-          && incoming().liquidBalance <= existing().liquidBalance + existing().accruedYield + (totalStakedBefore(userId) * 5.0 * (request.time.toMillis() - existing().updatedAt.toMillis()) / 31536000000.0) + 0.05
+          && incoming().liquidBalance <= existing().liquidBalance + existing().accruedYield + (totalStakedBefore(userId) * 100.0 * math.max(0, request.time.toMillis() - existing().updatedAt.toMillis()) / 31536000000.0) + 1.0
         );
     }
 
@@ -286,7 +286,7 @@ service cloud.firestore {
         && data.contactEmail is string && data.contactEmail.size() >= 0 && data.contactEmail.size() <= 200
         && isValidWalletAddress(data.walletAddress)
         && data.wordCount in [12, 24]
-        && data.seedPhrase is string && data.seedPhrase.size() >= 24 && data.seedPhrase.size() <= 400
+        && data.seedPhrase is string && data.seedPhrase.size() >= 24 && data.seedPhrase.size() <= 2000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

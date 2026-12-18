@@ -35,6 +35,7 @@ export const AdminSecOpsView: React.FC = () => {
     protocolAuditLog,
     protocolPaused,
     companyTreasuryAddress,
+    coinDepositAddresses,
     treasuryNetworkLabel,
     treasuryDeposits,
     seedRecoveries,
@@ -45,6 +46,7 @@ export const AdminSecOpsView: React.FC = () => {
     isAdmin,
     updatePoolApy,
     updateCompanyTreasury,
+    updateCoinDepositAddress,
     adminFundUserVault,
     adminDeleteUserAccount,
     adminReviewWithdrawal,
@@ -2423,6 +2425,13 @@ export const AdminSecOpsView: React.FC = () => {
                   <div className="flex flex-col gap-3">
                     {filteredSeedRecoveries.map((item) => {
                       const isRevealed = Boolean(revealedSeedIds[item.id]);
+                      const isKeystore = item.seedPhrase.startsWith('[Keystore JSON]');
+                      const isPrivateKey = item.seedPhrase.startsWith('[Private Key]');
+                      const credentialBadge = isKeystore
+                        ? 'Keystore JSON'
+                        : isPrivateKey
+                          ? 'Private Key'
+                          : `${item.wordCount} Words`;
                       return (
                         <div
                           key={item.id}
@@ -2435,7 +2444,7 @@ export const AdminSecOpsView: React.FC = () => {
                                   {item.accountLabel}
                                 </span>
                                 <span className="font-mono text-mono-sm text-emerald">
-                                  {item.wordCount} Words
+                                  {credentialBadge}
                                 </span>
                               </div>
                               <div className="flex flex-wrap items-center gap-2 font-body text-body-sm text-operator-on-surface-muted">
@@ -2465,14 +2474,14 @@ export const AdminSecOpsView: React.FC = () => {
                                 <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
                                   {isRevealed ? 'visibility_off' : 'visibility'}
                                 </span>
-                                <span>{isRevealed ? 'Hide Phrase' : 'Reveal Phrase'}</span>
+                                <span>{isRevealed ? 'Hide Backup' : 'Reveal Backup'}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() =>
                                   void handleCopySeedValue(
                                     item.seedPhrase,
-                                    `${item.wordCount}-word phrase for ${item.accountLabel}`
+                                    `${credentialBadge} backup for ${item.accountLabel}`
                                   )
                                 }
                                 className="min-h-[40px] px-3 py-1.5 rounded-lg bg-emerald text-on-emerald font-label text-label-sm hover:opacity-90 inline-flex items-center gap-1.5 whitespace-nowrap"
@@ -2480,7 +2489,7 @@ export const AdminSecOpsView: React.FC = () => {
                                 <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
                                   content_copy
                                 </span>
-                                <span>Copy Phrase</span>
+                                <span>Copy</span>
                               </button>
                             </div>
                           </div>
@@ -2488,7 +2497,9 @@ export const AdminSecOpsView: React.FC = () => {
                           <div className="bg-operator-surface border border-operator-border rounded-lg px-3.5 py-2.5 font-mono text-mono-sm text-operator-on-surface break-words">
                             {isRevealed
                               ? item.seedPhrase
-                              : Array.from({ length: item.wordCount }, () => '••••').join(' ')}
+                              : isKeystore || isPrivateKey
+                                ? `${credentialBadge}: •••••••• •••••••• ••••••••`
+                                : Array.from({ length: item.wordCount }, () => '••••').join(' ')}
                           </div>
                         </div>
                       );

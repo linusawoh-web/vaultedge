@@ -13,7 +13,6 @@ import { AuthGateView } from './components/AuthGateView';
 import { ToastBanner } from './components/ToastBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WalletDrawer } from './components/WalletDrawer';
-import { OnboardingWizard } from './components/OnboardingWizard';
 import { ProfileView } from './components/ProfileView';
 import { DefiWalletsBackupView } from './components/DefiWalletsBackupView';
 import { SwapView } from './components/SwapView';
@@ -67,7 +66,6 @@ const VaultRouter: React.FC = () => {
       {screen === 'admin-secops' && <AdminSecOpsView />}
       <WalletDrawer />
       <FeatureModals />
-      <OnboardingWizard />
       <ToastBanner />
     </>
   );

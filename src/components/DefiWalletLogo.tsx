@@ -438,6 +438,69 @@ export const DefiWalletLogo: React.FC<DefiWalletLogoProps> = ({
           </svg>
         );
 
+      case 'ellipal':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#111827" />
+            <circle cx="20" cy="20" r="8.5" fill="none" stroke="#00F0FF" strokeWidth="2.2" />
+            <path d="M15 20h10M20 15v10" stroke="#00F0FF" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'dcent':
+      case 'dcent-x':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#0A0F1D" />
+            <rect x="13" y="13" width="14" height="14" rx="3" fill="none" stroke="#10B981" strokeWidth="2.2" />
+            <circle cx="20" cy="20" r="3.5" fill="#10B981" />
+          </svg>
+        );
+
+      case 'onekey':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#000000" />
+            <circle cx="20" cy="20" r="9" fill="none" stroke="#FFFFFF" strokeWidth="2.4" />
+            <circle cx="20" cy="20" r="3.5" fill="#FFFFFF" />
+          </svg>
+        );
+
+      case 'keepkey':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#1E1B4B" />
+            <polygon points="20,10 28,26 12,26" fill="none" stroke="#6366F1" strokeWidth="2.4" strokeLinejoin="round" />
+          </svg>
+        );
+
+      case 'keystone':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#0F172A" />
+            <path d="M12 16l8-4 8 4v8l-8 4-8-4v-8z" fill="none" stroke="#38BDF8" strokeWidth="2.2" strokeLinejoin="round" />
+            <circle cx="20" cy="20" r="2.5" fill="#38BDF8" />
+          </svg>
+        );
+
+      case 'tangem':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#FF5500" />
+            <circle cx="20" cy="20" r="7.5" fill="none" stroke="#FFFFFF" strokeWidth="2.4" />
+            <path d="M20 13.5v13" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+        );
+
+      case 'bitbox':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#042F2E" />
+            <rect x="12" y="12" width="16" height="16" rx="4" fill="#2DD4BF" />
+            <path d="M16 20h8M20 16v8" stroke="#042F2E" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        );
+
       default:
         return (
           <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">

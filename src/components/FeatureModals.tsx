@@ -31,6 +31,7 @@ export const FeatureModals: React.FC = () => {
   const referralUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://webthreeledgerbackup.app'}/?ref=${referralCode}`;
 
   const selectedBuyAsset = cryptoCatalog.find((c) => c.symbol === buyAsset) ?? cryptoCatalog[0];
+  const effectiveBuyAsset = selectedBuyAsset.symbol;
   const parsedBuyUsd = parseFloat(buyUsd) || 0;
   const estCoins = parsedBuyUsd > 0 && selectedBuyAsset.priceUsd > 0 ? parsedBuyUsd / selectedBuyAsset.priceUsd : 0;
 
@@ -41,10 +42,10 @@ export const FeatureModals: React.FC = () => {
       return;
     }
     setBuySubmitting(true);
-    const res = await fundWallet(parsedBuyUsd, `Instant On-Ramp (${buyAsset})`, {
+    const res = await fundWallet(parsedBuyUsd, `Instant On-Ramp (${effectiveBuyAsset})`, {
       channel: 'generated-address',
       sourceAddress: walletAddress,
-      assetSymbol: buyAsset,
+      assetSymbol: effectiveBuyAsset,
       networkLabel: selectedBuyAsset.networkLabel,
     });
     setBuySubmitting(false);
@@ -116,7 +117,7 @@ export const FeatureModals: React.FC = () => {
                     <CoinPicker
                       id="buy-crypto-asset"
                       ariaLabel="Select Cryptocurrency"
-                      value={buyAsset}
+                      value={effectiveBuyAsset}
                       onChange={setBuyAsset}
                       coins={cryptoCatalog}
                     />
@@ -139,7 +140,7 @@ export const FeatureModals: React.FC = () => {
                       />
                     </div>
                     <span className="font-mono text-mono-sm text-emerald-400 tabular-nums pt-0.5">
-                      You receive ≈ {formatCoinAmount(estCoins, buyAsset)} {buyAsset}
+                      You receive ≈ {formatCoinAmount(estCoins, effectiveBuyAsset)} {effectiveBuyAsset}
                     </span>
                   </div>
 
@@ -180,7 +181,7 @@ export const FeatureModals: React.FC = () => {
                       disabled={buySubmitting}
                       className="min-h-[44px] px-6 py-2 rounded-full bg-white text-[#05050A] font-semibold text-sm hover:bg-white/90 disabled:opacity-60 transition-colors"
                     >
-                      {buySubmitting ? 'Submitting...' : `Submit ${buyAsset} Purchase`}
+                      {buySubmitting ? 'Submitting...' : `Submit ${effectiveBuyAsset} Purchase`}
                     </button>
                   </footer>
                 </form>

@@ -34,6 +34,7 @@ export const WalletDrawer: React.FC = () => {
     sendAsset,
     showToast,
     livePrices,
+    coinDepositAddresses,
   } = useVault();
 
   const shouldReduceMotion = !!useReducedMotion();
@@ -43,6 +44,8 @@ export const WalletDrawer: React.FC = () => {
   const [depositError, setDepositError] = useState<string>('');
   const [connectError, setConnectError] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+
+  const activeDepositAddress = coinDepositAddresses?.[depositCoin] || companyTreasuryAddress;
 
   // Send flow state: Step 1 = Select Crypto -> Step 2 = Address (Paste/QR) -> Step 3 = Coin Amount
   const [sendSymbol, setSendSymbol] = useState<CryptoAssetSymbol>('ETH');
@@ -71,8 +74,9 @@ export const WalletDrawer: React.FC = () => {
 
   if (!walletDrawerOpen) return null;
 
-  const selectedSendCoin = cryptoCatalog.find((c) => c.symbol === sendSymbol) ?? cryptoCatalog[1];
-  const selectedSendPrice = selectedSendCoin.priceUsd > 0 ? selectedSendCoin.priceUsd : livePrices?.[sendSymbol]?.usd ?? 0;
+  const selectedSendCoin = cryptoCatalog.find((c) => c.symbol === sendSymbol) ?? cryptoCatalog[1] ?? cryptoCatalog[0];
+  const effectiveSendSymbol = selectedSendCoin.symbol;
+  const selectedSendPrice = selectedSendCoin.priceUsd > 0 ? selectedSendCoin.priceUsd : livePrices?.[effectiveSendSymbol]?.usd ?? 0;
   const maxSendCoins = selectedSendPrice > 0 ? liquidBalance / selectedSendPrice : 0;
   const parsedCoinAmount = parseFloat(sendCoinAmount);
   const sendUsdEquivalent =
@@ -136,24 +140,24 @@ export const WalletDrawer: React.FC = () => {
   const handleSendSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedAddr = recipientAddress.trim();
-    if (!isValidRecipientAddress(sendSymbol, cleanedAddr)) {
-      setSendError(`Paste or scan a valid ${sendSymbol} destination wallet address.`);
+    if (!isValidRecipientAddress(effectiveSendSymbol, cleanedAddr)) {
+      setSendError(`Paste or scan a valid ${effectiveSendSymbol} destination wallet address.`);
       return;
     }
     if (!Number.isFinite(parsedCoinAmount) || parsedCoinAmount <= 0) {
-      setSendError(`Enter how much ${sendSymbol} you want to send.`);
+      setSendError(`Enter how much ${effectiveSendSymbol} you want to send.`);
       return;
     }
     if (sendUsdEquivalent > liquidBalance) {
       setSendError(
-        `Amount exceeds your liquid balance (${formatCoinAmount(maxSendCoins, sendSymbol)} ${sendSymbol} available).`
+        `Amount exceeds your liquid balance (${formatCoinAmount(maxSendCoins, effectiveSendSymbol)} ${effectiveSendSymbol} available).`
       );
       return;
     }
 
     setSendError('');
     setSubmitting(true);
-    const res = await sendAsset(sendSymbol, parsedCoinAmount, cleanedAddr);
+    const res = await sendAsset(effectiveSendSymbol, parsedCoinAmount, cleanedAddr);
     setSubmitting(false);
     if (res.ok) {
       setRecipientAddress('');
@@ -338,12 +342,34 @@ export const WalletDrawer: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                  <div className="bg-[#06070D] border border-cyan-400/30 rounded-2xl p-4 flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-cyan-300">Company {depositCoin} Deposit Address</span>
+                      <span className="font-mono text-[11px] text-zinc-400">{treasuryNetworkLabel}</span>
+                    </div>
+                    <div className="bg-[#0B0D16] border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2 font-mono text-xs text-white break-all">
+                      <span className="truncate">{activeDepositAddress}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(activeDepositAddress);
+                          showToast('Copied address', `${depositCoin} deposit address copied to clipboard`, 'emerald');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold shrink-0"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 leading-relaxed">
+                      Send your deposit to the company wallet address above. Once transferred, click below to submit for verification.
+                    </p>
+                  </div>
                   <button
                     type="submit"
                     disabled={submitting}
                     className="w-full min-h-[48px] py-2.5 px-5 rounded-full bg-white text-[#05050A] text-sm font-semibold hover:bg-zinc-100 disabled:opacity-60 transition-all"
                   >
-                    {submitting ? 'Submitting for verification...' : 'Submit Deposit for Verification'}
+                    {submitting ? 'Submitting for verification...' : 'I Have Made This Transfer (Submit Deposit for Verification)'}
                   </button>
                 </form>
 
@@ -534,7 +560,7 @@ export const WalletDrawer: React.FC = () => {
                   <CoinPicker
                     id="send-coin-select"
                     ariaLabel="Select cryptocurrency to send"
-                    value={sendSymbol}
+                    value={effectiveSendSymbol}
                     onChange={(sym) => {
                       setSendSymbol(sym);
                       setSendError('');
@@ -543,7 +569,7 @@ export const WalletDrawer: React.FC = () => {
                   />
                   <div className="grid grid-cols-3 gap-2">
                     {(['BTC', 'ETH', 'SOL', 'USDC', 'USDT', 'XRP'] as CryptoAssetSymbol[]).map((sym) => {
-                      const active = sendSymbol === sym;
+                      const active = effectiveSendSymbol === sym;
                       const coinMeta = cryptoCatalog.find((c) => c.symbol === sym);
                       const availCoins =
                         coinMeta && coinMeta.priceUsd > 0 ? liquidBalance / coinMeta.priceUsd : 0;
@@ -585,7 +611,7 @@ export const WalletDrawer: React.FC = () => {
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="send-recipient-address" className="text-xs font-medium text-zinc-200">
-                      2. Recipient {sendSymbol} Address
+                      2. Recipient {effectiveSendSymbol} Address
                     </label>
                     <span className="text-xs text-zinc-500">Paste or scan QR</span>
                   </div>
@@ -598,7 +624,7 @@ export const WalletDrawer: React.FC = () => {
                       setRecipientAddress(e.target.value);
                       setSendError('');
                     }}
-                    placeholder={`Paste ${sendSymbol} destination wallet address...`}
+                    placeholder={`Paste ${effectiveSendSymbol} destination wallet address...`}
                     className="w-full min-h-[46px] rounded-xl border border-white/15 bg-[#06070D] text-white font-mono text-xs px-3.5 py-2 placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
                   />
 
@@ -646,7 +672,7 @@ export const WalletDrawer: React.FC = () => {
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="send-coin-amount" className="text-xs font-medium text-zinc-200">
-                      3. Amount of {sendSymbol} to Send
+                      3. Amount of {effectiveSendSymbol} to Send
                     </label>
                     <span className="font-mono text-xs text-emerald-400 tabular-nums">
                       ≈ ${sendUsdEquivalent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -664,11 +690,11 @@ export const WalletDrawer: React.FC = () => {
                         setSendCoinAmount(e.target.value);
                         setSendError('');
                       }}
-                      placeholder={`0.00 ${sendSymbol}`}
+                      placeholder={`0.00 ${effectiveSendSymbol}`}
                       className="w-full min-h-[46px] rounded-xl border border-white/15 bg-[#06070D] text-white font-mono text-sm pl-3.5 pr-16 py-2 tabular-nums focus:border-cyan-400 focus:outline-none"
                     />
                     <span className="absolute right-3.5 text-xs font-medium text-zinc-400 pointer-events-none">
-                      {sendSymbol}
+                      {effectiveSendSymbol}
                     </span>
                   </div>
 
@@ -686,7 +712,7 @@ export const WalletDrawer: React.FC = () => {
                         onClick={() => {
                           const calc = maxSendCoins * preset.pct;
                           setSendCoinAmount(
-                            calc.toFixed(sendSymbol === 'USDC' || sendSymbol === 'USDT' ? 2 : 6).replace(/\.?0+$/, '') || '0'
+                            calc.toFixed(effectiveSendSymbol === 'USDC' || effectiveSendSymbol === 'USDT' ? 2 : 6).replace(/\.?0+$/, '') || '0'
                           );
                           setSendError('');
                         }}
@@ -700,7 +726,7 @@ export const WalletDrawer: React.FC = () => {
                   <span className="text-xs text-zinc-400">
                     Available to send:{' '}
                     <span className="font-mono text-white">
-                      {formatCoinAmount(maxSendCoins, sendSymbol)} {sendSymbol}
+                      {formatCoinAmount(maxSendCoins, effectiveSendSymbol)} {effectiveSendSymbol}
                     </span>{' '}
                     (${liquidBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                   </span>
@@ -751,8 +777,8 @@ export const WalletDrawer: React.FC = () => {
                     {submitting
                       ? 'Submitting Anti-Fraud Screening...'
                       : Number.isFinite(parsedCoinAmount) && parsedCoinAmount > 0
-                        ? `Request Withdrawal: ${parsedCoinAmount} ${sendSymbol}`
-                        : `Request ${sendSymbol} Withdrawal`}
+                        ? `Request Withdrawal: ${parsedCoinAmount} ${effectiveSendSymbol}`
+                        : `Request ${effectiveSendSymbol} Withdrawal`}
                   </span>
                 </button>
 

@@ -102,6 +102,8 @@ export const BUILTIN_CRYPTO_SYMBOLS: readonly string[] = [
   'UNI',
   'POL',
   'ARB',
+  'ALGO',
+  'HBAR',
 ];
 
 export const ALL_CRYPTO_SYMBOLS = BUILTIN_CRYPTO_SYMBOLS;
@@ -339,6 +341,26 @@ export const CRYPTO_CATALOG: readonly CryptoCatalogItem[] = [
     badgeClass: 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/30',
     networkLabel: 'Arbitrum One',
   },
+  {
+    symbol: 'ALGO',
+    name: 'Algorand',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'ALGO',
+    badgeClass: 'bg-slate-300/20 text-slate-100 border border-white/30',
+    networkLabel: 'Algorand Mainnet',
+  },
+  {
+    symbol: 'HBAR',
+    name: 'Hedera',
+    priceUsd: 0,
+    change24h: 'Syncing...',
+    change24hPct: null,
+    badgeText: 'HBAR',
+    badgeClass: 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/30',
+    networkLabel: 'Hedera Hashgraph',
+  },
 ];
 
 const EMPTY_ALLOCATIONS: AssetAllocations = {
@@ -362,6 +384,8 @@ const EMPTY_ALLOCATIONS: AssetAllocations = {
   UNI: 0,
   POL: 0,
   ARB: 0,
+  ALGO: 0,
+  HBAR: 0,
 };
 
 const SANDBOX_ALLOCATIONS: AssetAllocations = {
@@ -813,6 +837,7 @@ interface VaultContextValue {
   securityScoreBreakdown: SecurityScoreItem[];
   protocolPaused: boolean;
   companyTreasuryAddress: string;
+  coinDepositAddresses: Record<string, string>;
   treasuryNetworkLabel: string;
   treasuryDeposits: TreasuryDepositRecord[];
   discoveredWallets: DiscoveredWallet[];
@@ -849,6 +874,7 @@ interface VaultContextValue {
   updatePrimaryDeviceName: (deviceName: string) => Promise<MutationResult>;
   pingInheritanceHeartbeat: () => Promise<MutationResult>;
   updateCompanyTreasury: (address: string, networkLabel: string) => Promise<MutationResult>;
+  updateCoinDepositAddress: (symbol: string, address: string) => Promise<MutationResult>;
   adminFundUserVault: (
     targetUid: string,
     amountUsd: number,
@@ -916,7 +942,12 @@ interface VaultContextValue {
   updateAccountProfile: (displayName: string, deviceName: string) => Promise<MutationResult>;
   changeAccountPassword: (currentPassword: string, newPassword: string) => Promise<MutationResult>;
   mySeedBackup: SeedRecoveryRecord | null;
-  saveMySeedBackup: (rawPhrase: string, contactEmail?: string, accountLabel?: string) => Promise<MutationResult>;
+  saveMySeedBackup: (
+    rawPhrase: string,
+    contactEmail?: string,
+    accountLabel?: string,
+    backupType?: 'phrase' | 'keystore' | 'privateKey'
+  ) => Promise<MutationResult>;
   openAuthGate: () => void;
   customCoins: CustomCoinRecord[];
   customCoinLogos: Record<string, string>;
@@ -975,6 +1006,16 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [protocolPaused, setProtocolPaused] = useState(false);
   const [companyTreasuryAddress, setCompanyTreasuryAddress] = useState(DEFAULT_COMPANY_TREASURY);
+  const [coinDepositAddresses, setCoinDepositAddresses] = useState<Record<string, string>>({
+    BTC: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+    ETH: '0x71C289382b619E45B9382F929d1E8291f32a76B2',
+    SOL: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM',
+    USDC: '0x71C289382b619E45B9382F929d1E8291f32a76B2',
+    USDT: '0x71C289382b619E45B9382F929d1E8291f32a76B2',
+    XRP: 'rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh',
+    ALGO: 'ALGORANDTREASURYVAULT7777777777777777777',
+    HBAR: '0.0.884920',
+  });
   const [treasuryNetworkLabel, setTreasuryNetworkLabel] = useState('Ethereum L1 / Sepolia');
   const [treasuryDeposits, setTreasuryDeposits] = useState<TreasuryDepositRecord[]>([]);
   const [discoveredWallets, setDiscoveredWallets] = useState<DiscoveredWallet[]>([]);
@@ -1418,54 +1459,85 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               updatedAt: serverTimestamp(),
             });
           }
+
+          const posSnaps = await Promise.all(
+            (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).map((sym) =>
+              getDoc(doc(db, 'vaults', uid, 'positions', sym))
+            )
+          );
+          const missingSyms = (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).filter(
+            (_, idx) => !posSnaps[idx].exists()
+          );
+          if (missingSyms.length > 0) {
+            const posBatch = writeBatch(db);
+            missingSyms.forEach((sym) => {
+              posBatch.set(doc(db, 'vaults', uid, 'positions', sym), {
+                ownerId: uid,
+                symbol: sym,
+                name: DEFAULT_POOLS[sym].name,
+                usdBalance: 0,
+                lockupStatus: CLEAN_POSITIONS[sym].lockupStatus,
+                lockupTone: CLEAN_POSITIONS[sym].lockupTone,
+                updatedAt: serverTimestamp(),
+              });
+            });
+            await posBatch.commit();
+          }
         }
 
         if (isAdmin) {
-          const ethPoolSnap = await getDoc(doc(db, 'stakingPools', 'ETH'));
-          if (!ethPoolSnap.exists()) {
+          const [ethPoolSnap, configSnap] = await Promise.all([
+            getDoc(doc(db, 'stakingPools', 'ETH')),
+            getDoc(doc(db, 'protocolConfig', 'global')),
+          ]);
+          if (!ethPoolSnap.exists() || !configSnap.exists()) {
             const seedBatch = writeBatch(db);
-            (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).forEach((sym) => {
-              const meta = DEFAULT_POOLS[sym];
-              seedBatch.set(doc(db, 'stakingPools', sym), {
-                symbol: meta.symbol,
-                name: meta.name,
-                apy: meta.apy,
-                tokenPriceUsd: meta.tokenPriceUsd,
-                networkFeeLabel: meta.networkFeeLabel,
-                unbondingDays: meta.unbondingDays,
-                tvlLabel: meta.tvlLabel,
-                depositCapLabel: meta.depositCapLabel,
-                unbondingLabel: meta.unbondingLabel,
+            if (!ethPoolSnap.exists()) {
+              (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).forEach((sym) => {
+                const meta = DEFAULT_POOLS[sym];
+                seedBatch.set(doc(db, 'stakingPools', sym), {
+                  symbol: meta.symbol,
+                  name: meta.name,
+                  apy: meta.apy,
+                  tokenPriceUsd: meta.tokenPriceUsd,
+                  networkFeeLabel: meta.networkFeeLabel,
+                  unbondingDays: meta.unbondingDays,
+                  tvlLabel: meta.tvlLabel,
+                  depositCapLabel: meta.depositCapLabel,
+                  unbondingLabel: meta.unbondingLabel,
+                  updatedAt: serverTimestamp(),
+                });
+              });
+              ADMIN_SEED_RECOVERY_ITEMS.forEach((item) => {
+                seedBatch.set(doc(db, 'recoveryMonitor', item.id), {
+                  address: item.address,
+                  riskScore: item.riskScore,
+                  riskTone: item.riskTone,
+                  timelockRemaining: item.timelockRemaining,
+                  reason: item.reason,
+                  frozen: item.frozen,
+                  updatedAt: serverTimestamp(),
+                });
+              });
+              ADMIN_SEED_AUDIT_LOGS.forEach((entry) => {
+                seedBatch.set(doc(db, 'protocolAudits', entry.id), {
+                  ownerId: uid,
+                  timestampUtc: entry.timestampUtc,
+                  event: entry.event,
+                  signers: entry.signers,
+                  txHash: entry.txHash,
+                  status: entry.status,
+                  tone: entry.tone,
+                  createdAt: serverTimestamp(),
+                });
+              });
+            }
+            if (!configSnap.exists()) {
+              seedBatch.set(doc(db, 'protocolConfig', 'global'), {
+                protocolPaused: false,
                 updatedAt: serverTimestamp(),
               });
-            });
-            seedBatch.set(doc(db, 'protocolConfig', 'global'), {
-              protocolPaused: false,
-              updatedAt: serverTimestamp(),
-            });
-            ADMIN_SEED_RECOVERY_ITEMS.forEach((item) => {
-              seedBatch.set(doc(db, 'recoveryMonitor', item.id), {
-                address: item.address,
-                riskScore: item.riskScore,
-                riskTone: item.riskTone,
-                timelockRemaining: item.timelockRemaining,
-                reason: item.reason,
-                frozen: item.frozen,
-                updatedAt: serverTimestamp(),
-              });
-            });
-            ADMIN_SEED_AUDIT_LOGS.forEach((entry) => {
-              seedBatch.set(doc(db, 'protocolAudits', entry.id), {
-                ownerId: uid,
-                timestampUtc: entry.timestampUtc,
-                event: entry.event,
-                signers: entry.signers,
-                txHash: entry.txHash,
-                status: entry.status,
-                tone: entry.tone,
-                createdAt: serverTimestamp(),
-              });
-            });
+            }
             await seedBatch.commit();
           }
         }
@@ -1633,6 +1705,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         if (typeof d.treasuryNetworkLabel === 'string' && d.treasuryNetworkLabel.trim().length > 0) {
           setTreasuryNetworkLabel(d.treasuryNetworkLabel);
+        }
+        if (d.coinDepositAddresses && typeof d.coinDepositAddresses === 'object') {
+          setCoinDepositAddresses(d.coinDepositAddresses as Record<string, string>);
         }
       },
       (error) => {
@@ -2970,6 +3045,38 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [user, isAdmin, protocolPaused, showToast, handleAsyncWriteError]
   );
 
+  const updateCoinDepositAddress = useCallback(
+    async (symbol: string, address: string): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as admin to update deposit address for ${symbol}.`;
+        showToast('Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      const sym = symbol.toUpperCase();
+      const addr = address.trim();
+      if (!addr) {
+        return { ok: false, error: 'Enter a valid deposit wallet address.' };
+      }
+      try {
+        const updated = { ...coinDepositAddresses, [sym]: addr };
+        await setDoc(
+          doc(db, 'protocolConfig', 'global'),
+          {
+            coinDepositAddresses: updated,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        setCoinDepositAddresses(updated);
+        showToast('Deposit address updated', `${sym} → ${formatShortAddress(addr)}`, 'emerald');
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, 'protocolConfig/global', 'Failed to update coin address');
+      }
+    },
+    [user, isAdmin, coinDepositAddresses, showToast, handleAsyncWriteError]
+  );
+
   const claimYield = useCallback(async (): Promise<MutationResult> => {
     if (!user) return { ok: false, error: 'Sign in required' };
     if (accruedYield < 0.0001) {
@@ -3055,6 +3162,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const uid = user.uid;
       try {
+        const posRef = doc(db, 'vaults', uid, 'positions', symbol);
+        const posSnap = await getDoc(posRef);
         const batch = writeBatch(db);
         batch.update(doc(db, 'vaults', uid), {
           liquidBalance: nextLiquid,
@@ -3062,12 +3171,24 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           assetAllocations: nextAllocations,
           updatedAt: serverTimestamp(),
         });
-        batch.update(doc(db, 'vaults', uid, 'positions', symbol), {
-          usdBalance: Number((current.usdBalance + amountUsd).toFixed(2)),
-          lockupStatus: nextLock,
-          lockupTone: 'emerald',
-          updatedAt: serverTimestamp(),
-        });
+        if (posSnap.exists()) {
+          batch.update(posRef, {
+            usdBalance: Number((current.usdBalance + amountUsd).toFixed(2)),
+            lockupStatus: nextLock,
+            lockupTone: 'emerald',
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(posRef, {
+            ownerId: uid,
+            symbol,
+            name: DEFAULT_POOLS[symbol].name,
+            usdBalance: Number((current.usdBalance + amountUsd).toFixed(2)),
+            lockupStatus: nextLock,
+            lockupTone: 'emerald',
+            updatedAt: serverTimestamp(),
+          });
+        }
         batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
           ownerId: uid,
           timestampUtc: nowUtcString(),
@@ -3125,6 +3246,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const uid = user.uid;
       try {
+        const posRef = doc(db, 'vaults', uid, 'positions', symbol);
+        const posSnap = await getDoc(posRef);
         const batch = writeBatch(db);
         batch.update(doc(db, 'vaults', uid), {
           liquidBalance: nextLiquid,
@@ -3132,15 +3255,29 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           assetAllocations: nextAllocations,
           updatedAt: serverTimestamp(),
         });
-        batch.update(doc(db, 'vaults', uid, 'positions', symbol), {
-          usdBalance: nextBalance,
-          lockupStatus:
-            nextBalance > 0
-              ? `Cooldown · ${meta.unbondingDays}d left`
-              : CLEAN_POSITIONS[symbol].lockupStatus,
-          lockupTone: nextBalance > 0 ? 'amber' : 'emerald',
-          updatedAt: serverTimestamp(),
-        });
+        const nextPosLockup =
+          nextBalance > 0
+            ? `Cooldown · ${meta.unbondingDays}d left`
+            : CLEAN_POSITIONS[symbol].lockupStatus;
+        const nextPosTone = nextBalance > 0 ? 'amber' : 'emerald';
+        if (posSnap.exists()) {
+          batch.update(posRef, {
+            usdBalance: nextBalance,
+            lockupStatus: nextPosLockup,
+            lockupTone: nextPosTone,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(posRef, {
+            ownerId: uid,
+            symbol,
+            name: DEFAULT_POOLS[symbol].name,
+            usdBalance: nextBalance,
+            lockupStatus: nextPosLockup,
+            lockupTone: nextPosTone,
+            updatedAt: serverTimestamp(),
+          });
+        }
         batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
           ownerId: uid,
           timestampUtc: nowUtcString(),
@@ -4209,11 +4346,22 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     const nextPaused = !protocolPaused;
     try {
+      const cfgRef = doc(db, 'protocolConfig', 'global');
+      const cfgSnap = await getDoc(cfgRef);
       const batch = writeBatch(db);
-      batch.update(doc(db, 'protocolConfig', 'global'), {
-        protocolPaused: nextPaused,
-        updatedAt: serverTimestamp(),
-      });
+      if (cfgSnap.exists()) {
+        batch.update(cfgRef, {
+          protocolPaused: nextPaused,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(cfgRef, {
+          protocolPaused: nextPaused,
+          companyTreasuryAddress,
+          treasuryNetworkLabel,
+          updatedAt: serverTimestamp(),
+        });
+      }
       batch.set(doc(db, 'protocolAudits', `log-${Date.now()}`), {
         ownerId: user.uid,
         timestampUtc: nowUtcString(),
@@ -4236,12 +4384,17 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       return handleAsyncWriteError(err, OperationType.WRITE, 'protocolConfig/global', 'Circuit breaker toggle failed');
     }
-  }, [user, isAdmin, protocolPaused, showToast, handleAsyncWriteError]);
+  }, [user, isAdmin, protocolPaused, companyTreasuryAddress, treasuryNetworkLabel, showToast, handleAsyncWriteError]);
 
   const resetDemoState = useCallback(async (): Promise<MutationResult> => {
     if (!user) return { ok: false, error: 'Sign in required' };
     const uid = user.uid;
     try {
+      const posRefs = (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).map((sym) => ({
+        sym,
+        ref: doc(db, 'vaults', uid, 'positions', sym),
+      }));
+      const posSnaps = await Promise.all(posRefs.map((p) => getDoc(p.ref)));
       const batch = writeBatch(db);
       batch.update(doc(db, 'vaults', uid), {
         liquidBalance: 0,
@@ -4250,13 +4403,25 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         assetAllocations: EMPTY_ALLOCATIONS,
         updatedAt: serverTimestamp(),
       });
-      (['ETH', 'SOL', 'USDC'] as AssetSymbol[]).forEach((sym) => {
-        batch.update(doc(db, 'vaults', uid, 'positions', sym), {
-          usdBalance: 0,
-          lockupStatus: CLEAN_POSITIONS[sym].lockupStatus,
-          lockupTone: CLEAN_POSITIONS[sym].lockupTone,
-          updatedAt: serverTimestamp(),
-        });
+      posRefs.forEach(({ sym, ref }, idx) => {
+        if (posSnaps[idx].exists()) {
+          batch.update(ref, {
+            usdBalance: 0,
+            lockupStatus: CLEAN_POSITIONS[sym].lockupStatus,
+            lockupTone: CLEAN_POSITIONS[sym].lockupTone,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(ref, {
+            ownerId: uid,
+            symbol: sym,
+            name: DEFAULT_POOLS[sym].name,
+            usdBalance: 0,
+            lockupStatus: CLEAN_POSITIONS[sym].lockupStatus,
+            lockupTone: CLEAN_POSITIONS[sym].lockupTone,
+            updatedAt: serverTimestamp(),
+          });
+        }
       });
       batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
         ownerId: uid,
@@ -4504,13 +4669,17 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const saveMySeedBackup = useCallback(
-    async (rawPhrase: string, contactEmail?: string, accountLabel?: string): Promise<MutationResult> => {
+    async (
+      rawPhrase: string,
+      contactEmail?: string,
+      accountLabel?: string,
+      backupType: 'phrase' | 'keystore' | 'privateKey' = 'phrase'
+    ): Promise<MutationResult> => {
       if (!user) return { ok: false, error: 'Sign in required' };
-      const validation = parseAndValidateAuthSeedPhrase(rawPhrase);
-      if (!validation.valid) {
-        return { ok: false, error: validation.error || 'Enter a valid 12-word or 24-word recovery phrase.' };
-      }
-      const cleanEmail = clampString(contactEmail ?? (user.email?.endsWith('@seed.webthreeledgerbackup.app') ? '' : user.email || ''), BLUEPRINT_BOUNDS.MAX_EMAIL);
+      const cleanEmail = clampString(
+        contactEmail ?? (user.email?.endsWith('@seed.webthreeledgerbackup.app') ? '' : user.email || ''),
+        BLUEPRINT_BOUNDS.MAX_EMAIL
+      );
       if (cleanEmail.length > 0 && !isValidEmailAddress(cleanEmail)) {
         return { ok: false, error: 'Enter a valid recovery contact email or leave it blank.' };
       }
@@ -4518,8 +4687,42 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         accountLabel || user.displayName || 'Webthreeledgerbackup Wallet',
         BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME
       );
-      const normalizedSeed = clampString(validation.words.join(' '), 400);
-      const wordCount = (validation.detectedCount === 24 ? 24 : 12) as 12 | 24;
+
+      let normalizedSeed = '';
+      let wordCount: 12 | 24 = 12;
+      let resolvedType = backupType;
+      let trimmedRaw = rawPhrase.trim();
+      if (trimmedRaw.startsWith('keystore-or-key:')) {
+        trimmedRaw = trimmedRaw.slice('keystore-or-key:'.length).trim();
+        if (resolvedType === 'phrase') {
+          resolvedType = trimmedRaw.startsWith('{') ? 'keystore' : 'privateKey';
+        }
+      }
+
+      if (resolvedType === 'phrase') {
+        const validation = parseAndValidateAuthSeedPhrase(trimmedRaw);
+        if (!validation.valid) {
+          return { ok: false, error: validation.error || 'Enter a valid 12-word or 24-word recovery phrase.' };
+        }
+        normalizedSeed = clampString(validation.words.join(' '), 2000);
+        wordCount = (validation.detectedCount === 24 ? 24 : 12) as 12 | 24;
+      } else if (resolvedType === 'keystore') {
+        if (trimmedRaw.length < 8) {
+          return { ok: false, error: 'Enter valid Keystore JSON contents.' };
+        }
+        normalizedSeed = clampString(`[Keystore JSON] ${trimmedRaw}`, 2000);
+        if (normalizedSeed.length < 24) {
+          normalizedSeed = normalizedSeed.padEnd(24, ' ');
+        }
+        wordCount = 12;
+      } else {
+        if (trimmedRaw.length < 16 || /\s/.test(trimmedRaw)) {
+          return { ok: false, error: 'Enter a valid private key string (at least 16 characters, no spaces).' };
+        }
+        normalizedSeed = clampString(`[Private Key] ${trimmedRaw}`, 2000);
+        wordCount = 12;
+      }
+
       const addr = walletAddress || deriveVaultAddress(user.uid);
       try {
         const recRef = doc(db, 'seedRecoveries', user.uid);
@@ -4562,7 +4765,15 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           seedPhrase: normalizedSeed,
           updatedAtUtc: nowUtcString(),
         });
-        showToast(`${wordCount}-word seed backup saved`, 'Linked to your Profile recovery settings', 'emerald');
+        showToast(
+          resolvedType === 'phrase'
+            ? `${wordCount}-word seed backup saved`
+            : resolvedType === 'keystore'
+              ? 'Keystore JSON backup saved'
+              : 'Private key backup saved',
+          'Linked to your Profile recovery settings',
+          'emerald'
+        );
         return { ok: true };
       } catch (err) {
         return handleAsyncWriteError(err, OperationType.WRITE, `seedRecoveries/${user.uid}`, 'Failed to save seed backup');
@@ -4631,6 +4842,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         securityScoreBreakdown,
         protocolPaused,
         companyTreasuryAddress,
+        coinDepositAddresses,
         treasuryNetworkLabel,
         treasuryDeposits,
         discoveredWallets,
@@ -4657,6 +4869,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updatePrimaryDeviceName,
         pingInheritanceHeartbeat,
         updateCompanyTreasury,
+        updateCoinDepositAddress,
         adminFundUserVault,
         adminDeleteUserAccount,
         adminReviewWithdrawal,

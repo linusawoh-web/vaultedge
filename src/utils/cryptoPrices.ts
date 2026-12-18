@@ -35,6 +35,8 @@ const COINGECKO_IDS: Record<string, TrackedPriceSymbol> = {
   uniswap: 'UNI',
   'matic-network': 'POL',
   arbitrum: 'ARB',
+  algorand: 'ALGO',
+  'hedera-hashgraph': 'HBAR',
 };
 
 const KRAKEN_PAIRS: Record<string, TrackedPriceSymbol> = {
@@ -64,6 +66,8 @@ const KRAKEN_PAIRS: Record<string, TrackedPriceSymbol> = {
   UNIUSD: 'UNI',
   POLUSD: 'POL',
   ARBUSD: 'ARB',
+  ALGOUSD: 'ALGO',
+  HBARUSD: 'HBAR',
 };
 
 const ALL_TRACKED_SYMBOLS: TrackedPriceSymbol[] = Object.values(COINGECKO_IDS);
@@ -146,7 +150,7 @@ async function fetchFromKrakenAndCoinbase(): Promise<LivePriceFeedResult | null>
   try {
     const [krakenRes, coinbaseRes] = await Promise.allSettled([
       fetchWithTimeout(
-        'https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,USDTUSD,XRPUSD,XLMUSD,ADAUSD,DOGEUSD,AVAXUSD,TRXUSD,DOTUSD,LINKUSD,LTCUSD,TONUSD,SHIBUSD,UNIUSD,POLUSD,ARBUSD',
+        'https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,USDCUSD,USDTUSD,XRPUSD,XLMUSD,ADAUSD,DOGEUSD,AVAXUSD,TRXUSD,DOTUSD,LINKUSD,LTCUSD,TONUSD,SHIBUSD,UNIUSD,POLUSD,ARBUSD,ALGOUSD,HBARUSD',
         6000
       ),
       fetchWithTimeout('https://api.coinbase.com/v2/exchange-rates?currency=USD', 6000),

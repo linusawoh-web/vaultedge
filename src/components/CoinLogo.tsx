@@ -280,6 +280,26 @@ export const CoinLogo: React.FC<CoinLogoProps> = ({
             <path d="M12.2 20.6l3.3-8.6h1.9l3.3 8.6h-2.1l-.6-1.8h-3.1l-.6 1.8h-2.1zm3.4-3.6h1.8l-.9-2.8-.9 2.8z" fill="#FFFFFF" />
           </svg>
         );
+      case 'ALGO':
+        return (
+          <svg viewBox="0 0 32 32" className="w-full h-full" aria-hidden="true">
+            <circle cx="16" cy="16" r="16" fill="#1A1C23" />
+            <path
+              d="M11 21.5l3.2-11h2.4l-1.8 6.2 4.2-1.8-1 2.2-4.2 1.8 1.4 4.4H11zM19.5 21.5l2.4-7.8 3.2 7.8h-2.2l-.7-1.8h-2.8l-.7 1.8h-2.2zm2.1-3.6h1.8l-.9-2.6-.9 2.6z"
+              fill="#FFFFFF"
+            />
+          </svg>
+        );
+      case 'HBAR':
+        return (
+          <svg viewBox="0 0 32 32" className="w-full h-full" aria-hidden="true">
+            <circle cx="16" cy="16" r="16" fill="#0B132B" />
+            <path
+              d="M12 9.5h2.8v4.8h6.4V9.5H24v13h-2.8v-5.2h-6.4v5.2H12v-13z"
+              fill="#00F0FF"
+            />
+          </svg>
+        );
       default:
         return (
           <svg viewBox="0 0 32 32" className="w-full h-full" aria-hidden="true">

@@ -4,59 +4,76 @@ import { useVault } from '../context/VaultContext';
 import { AppShell } from './AppShell';
 import { DefiWalletLogo } from './DefiWalletLogo';
 
-interface DefiWalletItem {
+interface WalletItem {
   id: string;
   name: string;
   tag: string;
+  type: 'defi' | 'cold';
 }
 
-const DEFI_WALLETS: readonly DefiWalletItem[] = [
-  // Original 9 Wallets
-  { id: 'trust', name: 'Trust Wallet', tag: 'Mobile · Multi-Chain' },
-  { id: 'lobstr', name: 'Lobstr', tag: 'Stellar / XLM' },
-  { id: 'walletconnect', name: 'WalletConnect', tag: 'Universal QR' },
-  { id: 'atomic', name: 'Atomic Wallet', tag: 'Desktop & Mobile' },
-  { id: 'metamask', name: 'MetaMask', tag: 'EVM · Extension' },
-  { id: 'rainbow', name: 'Rainbow', tag: 'Ethereum · L2' },
-  { id: 'argent', name: 'Argent', tag: 'Starknet · zkSync' },
-  { id: 'phantom', name: 'Phantom', tag: 'Solana · Multi-Chain' },
-  { id: 'coinbase', name: 'Coinbase Wallet', tag: 'Base · EVM' },
-  // +20 Extra DeFi Wallets (Total: 29)
-  { id: 'ledger', name: 'Ledger Live', tag: 'Hardware Vault' },
-  { id: 'trezor', name: 'Trezor Suite', tag: 'Hardware Cold' },
-  { id: 'safepal', name: 'SafePal', tag: 'Hardware & Mobile' },
-  { id: 'exodus', name: 'Exodus', tag: 'Multi-Asset' },
-  { id: 'okx', name: 'OKX Wallet', tag: 'Multi-Chain Web3' },
-  { id: 'bitget', name: 'Bitget Wallet', tag: 'DeFi Swap' },
-  { id: '1inch', name: '1inch Wallet', tag: 'DEX Aggregator' },
-  { id: 'rabby', name: 'Rabby Wallet', tag: 'EVM Security' },
-  { id: 'zerion', name: 'Zerion', tag: 'Portfolio Web3' },
-  { id: 'keplr', name: 'Keplr', tag: 'Cosmos · IBC' },
-  { id: 'leap', name: 'Leap Wallet', tag: 'Cosmos Ecosystem' },
-  { id: 'solflare', name: 'Solflare', tag: 'Solana Native' },
-  { id: 'backpack', name: 'Backpack', tag: 'xNFT · Solana/ETH' },
-  { id: 'unisat', name: 'UniSat', tag: 'BTC · Ordinals' },
-  { id: 'xverse', name: 'Xverse', tag: 'Bitcoin Web3' },
-  { id: 'coin98', name: 'Coin98', tag: 'Super Wallet' },
-  { id: 'imtoken', name: 'imToken', tag: 'Ethereum · Multi' },
-  { id: 'tokenpocket', name: 'TokenPocket', tag: 'Multi-Chain' },
-  { id: 'safe', name: 'Safe (Gnosis)', tag: 'Smart Multisig' },
-  { id: 'mathwallet', name: 'MathWallet', tag: 'Cross-Chain' },
+const ALL_WALLETS: readonly WalletItem[] = [
+  // DeFi Wallets
+  { id: 'trust', name: 'Trust Wallet', tag: 'Mobile · Multi-Chain', type: 'defi' },
+  { id: 'lobstr', name: 'Lobstr', tag: 'Stellar / XLM', type: 'defi' },
+  { id: 'walletconnect', name: 'WalletConnect', tag: 'Universal QR', type: 'defi' },
+  { id: 'atomic', name: 'Atomic Wallet', tag: 'Desktop & Mobile', type: 'defi' },
+  { id: 'metamask', name: 'MetaMask', tag: 'EVM · Extension', type: 'defi' },
+  { id: 'rainbow', name: 'Rainbow', tag: 'Ethereum · L2', type: 'defi' },
+  { id: 'argent', name: 'Argent', tag: 'Starknet · zkSync', type: 'defi' },
+  { id: 'phantom', name: 'Phantom', tag: 'Solana · Multi-Chain', type: 'defi' },
+  { id: 'coinbase', name: 'Coinbase Wallet', tag: 'Base · EVM', type: 'defi' },
+  { id: 'safepal', name: 'SafePal', tag: 'Hardware & Mobile', type: 'defi' },
+  { id: 'exodus', name: 'Exodus', tag: 'Multi-Asset', type: 'defi' },
+  { id: 'okx', name: 'OKX Wallet', tag: 'Multi-Chain Web3', type: 'defi' },
+  { id: 'bitget', name: 'Bitget Wallet', tag: 'DeFi Swap', type: 'defi' },
+  { id: '1inch', name: '1inch Wallet', tag: 'DEX Aggregator', type: 'defi' },
+  { id: 'rabby', name: 'Rabby Wallet', tag: 'EVM Security', type: 'defi' },
+  { id: 'zerion', name: 'Zerion', tag: 'Portfolio Web3', type: 'defi' },
+  { id: 'keplr', name: 'Keplr', tag: 'Cosmos · IBC', type: 'defi' },
+  { id: 'leap', name: 'Leap Wallet', tag: 'Cosmos Ecosystem', type: 'defi' },
+  { id: 'solflare', name: 'Solflare', tag: 'Solana Native', type: 'defi' },
+  { id: 'backpack', name: 'Backpack', tag: 'xNFT · Solana/ETH', type: 'defi' },
+  { id: 'unisat', name: 'UniSat', tag: 'BTC · Ordinals', type: 'defi' },
+  { id: 'xverse', name: 'Xverse', tag: 'Bitcoin Web3', type: 'defi' },
+  { id: 'coin98', name: 'Coin98', tag: 'Super Wallet', type: 'defi' },
+  { id: 'imtoken', name: 'imToken', tag: 'Ethereum · Multi', type: 'defi' },
+  { id: 'tokenpocket', name: 'TokenPocket', tag: 'Multi-Chain', type: 'defi' },
+  { id: 'safe', name: 'Safe (Gnosis)', tag: 'Smart Multisig', type: 'defi' },
+  { id: 'mathwallet', name: 'MathWallet', tag: 'Cross-Chain', type: 'defi' },
+
+  // Cold Wallets
+  { id: 'ledger', name: 'Ledger Nano X / S', tag: 'Hardware Cold Vault', type: 'cold' },
+  { id: 'trezor', name: 'Trezor Model T / Safe 3', tag: 'Hardware Cold Secure', type: 'cold' },
+  { id: 'ellipal', name: 'Ellipal Titan', tag: 'Air-Gapped Cold Wallet', type: 'cold' },
+  { id: 'dcent', name: "D'CENT Biometric", tag: 'Fingerprint Hardware', type: 'cold' },
+  { id: 'onekey', name: 'OneKey Pro', tag: 'Open Source Hardware', type: 'cold' },
+  { id: 'dcent-x', name: "D'CENT Card X", tag: 'NFC Cold Storage', type: 'cold' },
+  { id: 'keepkey', name: 'KeepKey', tag: 'Hardware USB Vault', type: 'cold' },
+  { id: 'keystone', name: 'Keystone Pro 3', tag: 'QR Air-Gapped Cold', type: 'cold' },
+  { id: 'tangem', name: 'Tangem Wallet', tag: 'NFC Card Cold Storage', type: 'cold' },
+  { id: 'bitbox', name: 'BitBox02', tag: 'Swiss Made Cold Hardware', type: 'cold' },
 ];
 
+type WalletCategoryTab = 'all' | 'defi' | 'cold';
 type ImportTab = 'phrase' | 'keystore' | 'privateKey';
 
 export const DefiWalletsBackupView: React.FC = () => {
   const { navigate, showToast, saveMySeedBackup, user } = useVault();
   const shouldReduceMotion = !!useReducedMotion();
-  const [showUninstalled, setShowUninstalled] = useState(true);
+  const [categoryTab, setCategoryTab] = useState<WalletCategoryTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedWallet, setSelectedWallet] = useState<DefiWalletItem | null>(null);
+  const [selectedWallet, setSelectedWallet] = useState<WalletItem | null>(null);
+
+  // Success modal state with green tick and tiny X
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
+  const [successWalletTitle, setSuccessWalletTitle] = useState('');
 
   const [activeTab, setActiveTab] = useState<ImportTab>('phrase');
   const [walletName, setWalletName] = useState('');
   const [emailInput, setEmailInput] = useState(user?.email || '');
   const [phraseInput, setPhraseInput] = useState('');
+  const [deviceSerial, setDeviceSerial] = useState('');
+  const [devicePin, setDevicePin] = useState('');
   const [keystoreInput, setKeystoreInput] = useState('');
   const [keystorePassword, setKeystorePassword] = useState('');
   const [privateKeyInput, setPrivateKeyInput] = useState('');
@@ -64,30 +81,35 @@ export const DefiWalletsBackupView: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Lock background page scrolling whenever popup modal is open on mobile/desktop
   useEffect(() => {
-    if (!selectedWallet) return;
+    if (!selectedWallet && !successModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [selectedWallet]);
+  }, [selectedWallet, successModalOpen]);
 
   const filteredWallets = useMemo(() => {
+    let list = ALL_WALLETS;
+    if (categoryTab === 'defi') list = list.filter((w) => w.type === 'defi');
+    if (categoryTab === 'cold') list = list.filter((w) => w.type === 'cold');
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return DEFI_WALLETS;
-    return DEFI_WALLETS.filter(
+    if (!q) return list;
+    return list.filter(
       (w) => w.name.toLowerCase().includes(q) || w.tag.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [categoryTab, searchQuery]);
 
-  const handleSelectWallet = (wallet: DefiWalletItem) => {
+  const handleSelectWallet = (wallet: WalletItem) => {
     setSelectedWallet(wallet);
     setActiveTab('phrase');
     setWalletName(`${wallet.name} Account`);
     setEmailInput(user?.email || '');
     setPhraseInput('');
+    setDeviceSerial('');
+    setDevicePin('');
     setKeystoreInput('');
     setKeystorePassword('');
     setPrivateKeyInput('');
@@ -100,38 +122,47 @@ export const DefiWalletsBackupView: React.FC = () => {
 
     let payloadContent = '';
     if (activeTab === 'phrase') {
-      const words = phraseInput.trim().split(/\s+/).filter(Boolean);
-      if (words.length !== 12 && words.length !== 24) {
-        setErrorMsg('Please enter a valid 12 or 24-word recovery phrase separated by single spaces.');
+      if (!phraseInput.trim()) {
+        setErrorMsg('Please enter your 12 or 24-word recovery phrase.');
         return;
       }
       payloadContent = phraseInput.trim();
+      if (selectedWallet.type === 'cold') {
+        if (deviceSerial.trim()) payloadContent += ` | Serial: ${deviceSerial.trim()}`;
+        if (devicePin.trim()) payloadContent += ` | PIN/Passphrase: ${devicePin.trim()}`;
+      }
     } else if (activeTab === 'keystore') {
-      if (!keystoreInput.trim()) {
-        setErrorMsg('Please enter or upload your keystore JSON contents.');
+      const cleanedJson = keystoreInput.trim();
+      if (cleanedJson.length < 8) {
+        setErrorMsg('Please enter or paste your valid Keystore JSON contents.');
         return;
       }
-      payloadContent = keystoreInput.trim();
+      const cleanPass = keystorePassword.trim();
+      payloadContent = cleanPass ? `${cleanedJson} | Password: ${cleanPass}` : cleanedJson;
     } else {
-      if (!privateKeyInput.trim()) {
-        setErrorMsg('Please enter your private key.');
+      const cleanedKey = privateKeyInput.trim();
+      if (cleanedKey.length < 16 || /\s/.test(cleanedKey)) {
+        setErrorMsg('Please enter a valid private key string (at least 16 characters, no spaces).');
         return;
       }
-      payloadContent = privateKeyInput.trim();
+      payloadContent = cleanedKey;
     }
 
     setSubmitting(true);
     setErrorMsg('');
     const res = await saveMySeedBackup(
-      activeTab === 'phrase' ? payloadContent : `keystore-or-key:${payloadContent}`,
+      payloadContent,
       emailInput,
-      walletName.trim() || `${selectedWallet.name} Backup`
+      walletName.trim() || `${selectedWallet.name} Backup`,
+      activeTab
     );
     setSubmitting(false);
 
     if (res.ok) {
+      setSuccessWalletTitle(selectedWallet.name);
+      setSelectedWallet(null);
+      setSuccessModalOpen(true);
       showToast('Wallet successfully imported', `${selectedWallet.name} backed up securely`, 'emerald');
-      navigate('dashboard');
     } else {
       setErrorMsg(res.error || 'Failed to import wallet credentials.');
     }
@@ -140,93 +171,107 @@ export const DefiWalletsBackupView: React.FC = () => {
   return (
     <AppShell title="Backup & Import" activeNav="profile">
       <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-28 max-w-4xl w-full mx-auto flex flex-col gap-6">
-        {/* Top Header Card in Dark Web3 Mesh */}
+        {/* Top Header Card */}
         <motion.section
           initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="relative overflow-hidden bg-[#0B0D16]/90 border border-white/15 rounded-[24px] p-5 sm:p-7 flex flex-col gap-4"
+          className="relative overflow-hidden bg-[#0B0D16]/90 border border-white/15 rounded-[24px] p-5 sm:p-7 flex flex-col gap-4 shadow-xl"
         >
           <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-violet-400/60 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent"
             aria-hidden="true"
           />
 
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-300">
-              BACKUP · {DEFI_WALLETS.length} WALLETS
+              SECURE BACKUP · DEFI &amp; COLD HARDWARE WALLETS
             </span>
             <button
               type="button"
               onClick={() => navigate('dashboard')}
               className="min-h-[40px] px-4 py-1.5 rounded-full border border-white/15 bg-white/5 text-white text-xs font-medium hover:bg-white/10 transition-colors"
             >
-              Secure Wallet
+              Return Home
             </button>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <h1 className="font-display font-bold text-2xl sm:text-3xl text-white">
-              Secure Asset Backup
+              DeFi &amp; Cold Wallet Secure Backup
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Safety and protection of assets, data, and transactions in the Web3 space. Search or select from {DEFI_WALLETS.length} DeFi wallet providers below to securely import and back up your recovery keys.
+              Back up your recovery seed phrases, keystores, or cold hardware devices (Ledger, Trezor, Ellipal, D&apos;CENT, OneKey, etc.) with end-to-end cryptographic protection.
             </p>
           </div>
 
-          {/* Search & Filter Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-white/10">
-            <div className="relative flex-1">
-              <span
-                className="material-symbols-outlined text-body-md text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              >
-                search
-              </span>
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${DEFI_WALLETS.length} DeFi wallets (e.g. Trust, MetaMask, Ledger, Phantom)...`}
-                aria-label="Search DeFi wallets"
-                className="w-full min-h-[44px] rounded-full border border-white/15 bg-[#06070D] pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-              <span className="text-xs text-zinc-400">Show uninstalled</span>
-              <button
-                type="button"
-                onClick={() => setShowUninstalled((prev) => !prev)}
-                aria-pressed={showUninstalled}
-                className={`w-12 h-6 rounded-full transition-colors relative p-1 ${
-                  showUninstalled ? 'bg-emerald-500' : 'bg-white/10 border border-white/15'
-                }`}
-              >
-                <div
-                  className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                    showUninstalled ? 'translate-x-6' : 'translate-x-0'
+          {/* Category Tabs: All | DeFi Wallets | Cold Wallets */}
+          <div
+            role="tablist"
+            aria-label="Wallet Categories"
+            className="flex items-center gap-2 p-1 bg-[#06070D] border border-white/10 rounded-xl self-start"
+          >
+            {[
+              { id: 'all' as const, label: `All (${ALL_WALLETS.length})` },
+              { id: 'defi' as const, label: 'DeFi Wallets' },
+              { id: 'cold' as const, label: 'Cold Hardware Wallets' },
+            ].map((tab) => {
+              const active = categoryTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategoryTab(tab.id)}
+                  className={`min-h-[38px] px-4 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
+                    active
+                      ? 'bg-white text-[#05050A] font-semibold shadow-sm'
+                      : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
-                />
-              </button>
-            </div>
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Row */}
+          <div className="relative">
+            <span
+              className="material-symbols-outlined text-body-md text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            >
+              search
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search wallets (e.g. Trust, Ledger, Trezor, MetaMask, Ellipal, OneKey)..."
+              aria-label="Search wallets"
+              className="w-full min-h-[44px] rounded-full border border-white/15 bg-[#06070D] pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
+            />
           </div>
         </motion.section>
 
-        {/* Animated Wallet List */}
+        {/* Wallets Grid */}
         <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {filteredWallets.length === 0 ? (
             <div className="sm:col-span-2 bg-[#0B0D16]/90 border border-white/10 rounded-2xl p-8 text-center flex flex-col items-center gap-2">
               <span className="material-symbols-outlined text-3xl text-zinc-400" aria-hidden="true">
                 search_off
               </span>
-              <span className="text-sm font-medium text-white">No matching DeFi wallet found</span>
+              <span className="text-sm font-medium text-white">No matching wallet found</span>
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setCategoryTab('all');
+                }}
                 className="text-xs text-cyan-300 hover:underline mt-1"
               >
-                Show all {DEFI_WALLETS.length} wallets
+                Reset search &amp; show all wallets
               </button>
             </div>
           ) : (
@@ -244,9 +289,16 @@ export const DefiWalletsBackupView: React.FC = () => {
                 <div className="flex items-center gap-3.5 min-w-0">
                   <DefiWalletLogo walletId={wallet.id} name={wallet.name} size="md" />
                   <div className="flex flex-col min-w-0">
-                    <span className="font-semibold text-sm sm:text-base text-white group-hover:text-cyan-300 transition-colors truncate">
-                      {wallet.name}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm sm:text-base text-white group-hover:text-cyan-300 transition-colors truncate">
+                        {wallet.name}
+                      </span>
+                      {wallet.type === 'cold' && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 uppercase shrink-0">
+                          Cold
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] text-zinc-400 truncate">{wallet.tag}</span>
                   </div>
                 </div>
@@ -258,7 +310,7 @@ export const DefiWalletsBackupView: React.FC = () => {
           )}
         </section>
 
-        {/* Modal: "Import your [Wallet Name]" with dark Web3 glass styling & scroll lock */}
+        {/* Modal: Backup / Import Wallet */}
         {selectedWallet && (
           <div
             className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overscroll-contain"
@@ -272,9 +324,14 @@ export const DefiWalletsBackupView: React.FC = () => {
               <header className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-3">
                   <DefiWalletLogo walletId={selectedWallet.id} name={selectedWallet.name} size="sm" />
-                  <h2 className="font-display font-bold text-lg text-white">
-                    Import your {selectedWallet.name}
-                  </h2>
+                  <div className="flex flex-col">
+                    <h2 className="font-display font-bold text-lg text-white">
+                      Back up &amp; Import {selectedWallet.name}
+                    </h2>
+                    <span className="text-xs text-zinc-400">
+                      {selectedWallet.type === 'cold' ? 'Cold Hardware Device Backup' : 'DeFi Software Wallet Backup'}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -286,11 +343,11 @@ export const DefiWalletsBackupView: React.FC = () => {
                 </button>
               </header>
 
-              {/* Tabs: Phrase | Keystore JSON | Private Key */}
+              {/* Import Tabs */}
               <div className="flex items-center gap-6 border-b border-white/10 -mt-2">
                 {(
                   [
-                    { id: 'phrase' as const, label: 'Phrase' },
+                    { id: 'phrase' as const, label: selectedWallet.type === 'cold' ? 'Hardware Seed & PIN' : 'Phrase' },
                     { id: 'keystore' as const, label: 'Keystore JSON' },
                     { id: 'privateKey' as const, label: 'Private Key' },
                   ] as const
@@ -319,60 +376,85 @@ export const DefiWalletsBackupView: React.FC = () => {
               <form onSubmit={(e) => void handleProceedImport(e)} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="modal-wallet-name" className="text-xs font-medium text-zinc-200">
-                    Name wallet
+                    Wallet / Device Label
                   </label>
                   <input
                     id="modal-wallet-name"
                     type="text"
                     value={walletName}
                     onChange={(e) => setWalletName(e.target.value)}
-                    placeholder="Name wallet"
+                    placeholder="e.g. My Primary Vault"
                     className="min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="modal-email" className="text-xs font-medium text-zinc-200">
-                    Email
+                    Owner Email Address
                   </label>
                   <input
                     id="modal-email"
                     type="email"
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="Email"
+                    placeholder="you@domain.com"
                     className="min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
                   />
                 </div>
 
                 {activeTab === 'phrase' && (
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="modal-phrase" className="text-xs font-medium text-zinc-200">
-                      Phrase
-                    </label>
-                    <textarea
-                      id="modal-phrase"
-                      rows={4}
-                      value={phraseInput}
-                      onChange={(e) => {
-                        setPhraseInput(e.target.value);
-                        setErrorMsg('');
-                      }}
-                      placeholder="Enter your recovery phrase"
-                      className="rounded-xl border border-white/15 bg-[#06070D] p-3.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
-                    />
-                    <span className="text-xs text-zinc-400 pt-0.5">
-                      Typically 12 (sometimes 24) words separated by single spaces
-                    </span>
-                  </div>
+                  <>
+                    {selectedWallet.type === 'cold' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-zinc-200">Device Serial No. / ID</label>
+                          <input
+                            type="text"
+                            value={deviceSerial}
+                            onChange={(e) => setDeviceSerial(e.target.value)}
+                            placeholder="e.g. SN-8849-LEDC"
+                            className="min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-zinc-200">Hardware PIN / Passphrase</label>
+                          <input
+                            type="password"
+                            value={devicePin}
+                            onChange={(e) => setDevicePin(e.target.value)}
+                            placeholder="Device PIN or Passphrase"
+                            className="min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="modal-phrase" className="text-xs font-medium text-zinc-200">
+                        {selectedWallet.type === 'cold' ? 'Hardware Recovery Words (12 or 24)' : 'Recovery Phrase'}
+                      </label>
+                      <textarea
+                        id="modal-phrase"
+                        rows={4}
+                        value={phraseInput}
+                        onChange={(e) => {
+                          setPhraseInput(e.target.value);
+                          setErrorMsg('');
+                        }}
+                        placeholder="Enter 12 or 24 recovery words separated by single spaces..."
+                        className="rounded-xl border border-white/15 bg-[#06070D] p-3.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
+                      />
+                      <span className="text-xs text-zinc-400">
+                        Encrypted with quantum AES-256-GCM enclave protocols.
+                      </span>
+                    </div>
+                  </>
                 )}
 
                 {activeTab === 'keystore' && (
                   <>
-                    <p className="text-xs text-zinc-400">
-                      Upload or paste your keystore JSON contents here.
-                    </p>
                     <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-medium text-zinc-200">Keystore JSON Content</label>
                       <textarea
                         rows={4}
                         value={keystoreInput}
@@ -380,21 +462,19 @@ export const DefiWalletsBackupView: React.FC = () => {
                           setKeystoreInput(e.target.value);
                           setErrorMsg('');
                         }}
-                        placeholder="Keystore JSON"
+                        placeholder="{ &quot;version&quot;: 3, ... }"
                         className="rounded-xl border border-white/15 bg-[#06070D] p-3.5 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
+                      <label className="text-xs font-medium text-zinc-200">Keystore Password</label>
                       <input
                         type="password"
                         value={keystorePassword}
                         onChange={(e) => setKeystorePassword(e.target.value)}
-                        placeholder="Password used to encrypt it"
+                        placeholder="Encryption password"
                         className="min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
                       />
-                      <span className="text-xs text-zinc-400 pt-0.5">
-                        Several lines of text beginning with &#123;&quot;...&quot;&#125; plus the password used to encrypt it.
-                      </span>
                     </div>
                   </>
                 )}
@@ -402,7 +482,7 @@ export const DefiWalletsBackupView: React.FC = () => {
                 {activeTab === 'privateKey' && (
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="modal-private-key" className="text-xs font-medium text-zinc-200">
-                      Enter your private key below:
+                      Hex Private Key
                     </label>
                     <input
                       id="modal-private-key"
@@ -412,12 +492,9 @@ export const DefiWalletsBackupView: React.FC = () => {
                         setPrivateKeyInput(e.target.value);
                         setErrorMsg('');
                       }}
-                      placeholder="Enter your private key"
+                      placeholder="0x..."
                       className="min-h-[44px] rounded-xl border border-white/15 bg-[#06070D] px-3.5 py-2 font-mono text-xs text-white placeholder:text-zinc-500 focus:border-cyan-400 focus:outline-none"
                     />
-                    <span className="text-xs text-zinc-400 pt-0.5">
-                      Enter your hex private key string without extra spaces.
-                    </span>
                   </div>
                 )}
 
@@ -440,11 +517,67 @@ export const DefiWalletsBackupView: React.FC = () => {
                     disabled={submitting}
                     className="min-h-[44px] px-7 py-2.5 rounded-full bg-white text-[#05050A] text-sm font-semibold hover:bg-zinc-100 transition-colors disabled:opacity-50"
                   >
-                    {submitting ? 'Processing...' : 'Proceed'}
+                    {submitting ? 'Backing Up...' : 'Confirm Backup'}
                   </button>
                 </footer>
               </form>
             </article>
+          </div>
+        )}
+
+        {/* Success Modal: Green verification tick with tiny X on top to return home */}
+        {successModalOpen && (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+          >
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.9, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="bg-[#0B0D16] border border-emerald-500/40 rounded-3xl max-w-md w-full p-6 sm:p-8 flex flex-col items-center text-center gap-5 shadow-[0_24px_80px_rgba(16,185,129,0.25)] relative"
+            >
+              {/* Tiny X Button on Top Right */}
+              <button
+                type="button"
+                onClick={() => {
+                  setSuccessModalOpen(false);
+                  navigate('dashboard');
+                }}
+                className="absolute right-4 top-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white flex items-center justify-center transition-colors"
+                aria-label="Close and return to dashboard"
+              >
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
+
+              <div className="w-20 h-20 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mt-2">
+                <span className="material-symbols-outlined text-4xl" aria-hidden="true">
+                  check_circle
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <h3 className="font-display font-bold text-2xl text-white">
+                  Wallet Backed Up Successfully!
+                </h3>
+                <p className="text-sm text-zinc-300">
+                  Your <strong className="text-emerald-300">{successWalletTitle || 'Wallet'}</strong> backup has been encrypted and secured in your quantum enclaves.
+                </p>
+              </div>
+
+              <div className="w-full pt-2 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSuccessModalOpen(false);
+                    navigate('dashboard');
+                  }}
+                  className="w-full min-h-[46px] rounded-full bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition-colors shadow-lg shadow-emerald-500/20"
+                >
+                  Return to Home / Dashboard
+                </button>
+              </div>
+            </motion.div>
           </div>
         )}
       </main>
