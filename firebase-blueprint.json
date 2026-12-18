@@ -155,6 +155,46 @@
         "vaultFrozen": {
           "type": "boolean"
         },
+        "qfsCardStatus": {
+          "type": "string",
+          "enum": ["none", "requested", "payment_pending", "active"]
+        },
+        "qfsCardTier": {
+          "type": "string",
+          "enum": ["Virtual Quantum", "Obsidian Metal"]
+        },
+        "qfsCardFeeUsd": {
+          "type": "number"
+        },
+        "qfsCardHolderName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "qfsCardDeliveryEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "qfsCardCountry": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "qfsCardPaymentMethod": {
+          "type": "string",
+          "enum": ["", "wallet_balance", "crypto_transfer"]
+        },
+        "qfsCardRequestedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "qfsCardActivatedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
         "assetAllocations": {
           "type": "object",
           "properties": {
@@ -360,6 +400,13 @@
           "type": "string",
           "minLength": 2,
           "maxLength": 64
+        },
+        "coinDepositAddresses": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 160
+          }
         },
         "updatedAt": {
           "type": "string",

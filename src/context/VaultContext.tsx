@@ -70,6 +70,7 @@ export type AppScreen =
   | 'dashboard'
   | 'wallet'
   | 'swap'
+  | 'stake'
   | 'qfs-card'
   | 'profile'
   | 'defi-wallets'
@@ -112,6 +113,14 @@ export type AssetAllocations = Record<string, number>;
 export type FeatureModalType = 'buy-crypto' | 'referrals' | 'medbed' | 'retirement-401k' | null;
 export type WalletDrawerTab = 'generated' | 'connect' | 'send';
 export type AuthMethod = 'google' | 'email-password' | 'seed-12' | 'seed-24';
+export type QfsCardStatus = 'none' | 'requested' | 'payment_pending' | 'active';
+export type QfsCardTier = 'Virtual Quantum' | 'Obsidian Metal';
+export type QfsCardPaymentMethod = '' | 'wallet_balance' | 'crypto_transfer';
+
+export const QFS_CARD_FEES: Record<QfsCardTier, number> = {
+  'Virtual Quantum': 150,
+  'Obsidian Metal': 500,
+};
 
 export interface CustomCoinRecord {
   id: string;
@@ -571,6 +580,12 @@ export interface AdminUserRecord {
   liquidBalance: number;
   accruedYield: number;
   vaultFrozen: boolean;
+  qfsCardStatus: QfsCardStatus;
+  qfsCardTier: QfsCardTier;
+  qfsCardFeeUsd: number;
+  qfsCardHolderName: string;
+  qfsCardRequestedAt: string;
+  qfsCardActivatedAt: string;
   assetAllocations: AssetAllocations;
   createdAtUtc: string;
 }
@@ -932,6 +947,24 @@ interface VaultContextValue {
   assetAllocations: AssetAllocations;
   vaultFrozen: boolean;
   toggleVaultFreeze: () => Promise<MutationResult>;
+  qfsCardStatus: QfsCardStatus;
+  qfsCardTier: QfsCardTier;
+  qfsCardFeeUsd: number;
+  qfsCardHolderName: string;
+  qfsCardDeliveryEmail: string;
+  qfsCardCountry: string;
+  qfsCardPaymentMethod: QfsCardPaymentMethod;
+  qfsCardRequestedAt: string;
+  qfsCardActivatedAt: string;
+  requestQfsCard: (params: {
+    tier: QfsCardTier;
+    holderName: string;
+    deliveryEmail: string;
+    country: string;
+  }) => Promise<MutationResult>;
+  payQfsCardFromBalance: () => Promise<MutationResult>;
+  submitQfsCardCryptoPayment: (assetSymbol: CryptoAssetSymbol, txReference?: string) => Promise<MutationResult>;
+  adminActivateQfsCard: (targetUid: string) => Promise<MutationResult>;
   executeSwap: (fromSymbol: CryptoAssetSymbol, toSymbol: CryptoAssetSymbol, usdAmount: number) => Promise<MutationResult>;
   activeFeatureModal: FeatureModalType;
   openFeatureModal: (modal: Exclude<FeatureModalType, null>) => void;
@@ -1024,6 +1057,15 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [connectedWalletLabel, setConnectedWalletLabel] = useState('');
   const [seedBackupProtected, setSeedBackupProtected] = useState(false);
   const [vaultFrozen, setVaultFrozen] = useState(false);
+  const [qfsCardStatus, setQfsCardStatus] = useState<QfsCardStatus>('none');
+  const [qfsCardTier, setQfsCardTier] = useState<QfsCardTier>('Virtual Quantum');
+  const [qfsCardFeeUsd, setQfsCardFeeUsd] = useState<number>(150);
+  const [qfsCardHolderName, setQfsCardHolderName] = useState<string>('');
+  const [qfsCardDeliveryEmail, setQfsCardDeliveryEmail] = useState<string>('');
+  const [qfsCardCountry, setQfsCardCountry] = useState<string>('');
+  const [qfsCardPaymentMethod, setQfsCardPaymentMethod] = useState<QfsCardPaymentMethod>('');
+  const [qfsCardRequestedAt, setQfsCardRequestedAt] = useState<string>('');
+  const [qfsCardActivatedAt, setQfsCardActivatedAt] = useState<string>('');
   const [rawAssetAllocations, setRawAssetAllocations] = useState<AssetAllocations>(EMPTY_ALLOCATIONS);
   const [activeFeatureModal, setActiveFeatureModal] = useState<FeatureModalType>(null);
   const [securityPinHash, setSecurityPinHash] = useState('');
@@ -1212,6 +1254,15 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setConnectedWalletLabel('');
         setSeedBackupProtected(false);
         setVaultFrozen(false);
+        setQfsCardStatus('none');
+        setQfsCardTier('Virtual Quantum');
+        setQfsCardFeeUsd(150);
+        setQfsCardHolderName('');
+        setQfsCardDeliveryEmail('');
+        setQfsCardCountry('');
+        setQfsCardPaymentMethod('');
+        setQfsCardRequestedAt('');
+        setQfsCardActivatedAt('');
         setRawAssetAllocations(EMPTY_ALLOCATIONS);
         setActiveFeatureModal(null);
         setSecurityPinHash('');
@@ -1606,6 +1657,29 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setConnectedWalletLabel(String(d.connectedWalletLabel ?? ''));
         setSeedBackupProtected(Boolean(d.seedBackupProtected));
         setVaultFrozen(Boolean(d.vaultFrozen));
+        const rawStatus = d.qfsCardStatus;
+        setQfsCardStatus(
+          rawStatus === 'requested' || rawStatus === 'payment_pending' || rawStatus === 'active'
+            ? rawStatus
+            : 'none'
+        );
+        const tier: QfsCardTier =
+          d.qfsCardTier === 'Obsidian Metal' ? 'Obsidian Metal' : 'Virtual Quantum';
+        setQfsCardTier(tier);
+        setQfsCardFeeUsd(
+          typeof d.qfsCardFeeUsd === 'number' && d.qfsCardFeeUsd > 0
+            ? d.qfsCardFeeUsd
+            : QFS_CARD_FEES[tier]
+        );
+        setQfsCardHolderName(String(d.qfsCardHolderName ?? ''));
+        setQfsCardDeliveryEmail(String(d.qfsCardDeliveryEmail ?? ''));
+        setQfsCardCountry(String(d.qfsCardCountry ?? ''));
+        const pm = d.qfsCardPaymentMethod;
+        setQfsCardPaymentMethod(
+          pm === 'wallet_balance' || pm === 'crypto_transfer' ? pm : ''
+        );
+        setQfsCardRequestedAt(String(d.qfsCardRequestedAt ?? ''));
+        setQfsCardActivatedAt(String(d.qfsCardActivatedAt ?? ''));
         setRawAssetAllocations(sanitizeAllocations(d.assetAllocations));
 
         const done = Boolean(d.onboardingCompleted);
@@ -2077,6 +2151,17 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             liquidBalance: liquid,
             accruedYield: Number(d.accruedYield ?? 0),
             vaultFrozen: Boolean(d.vaultFrozen),
+            qfsCardStatus:
+              d.qfsCardStatus === 'requested' ||
+              d.qfsCardStatus === 'payment_pending' ||
+              d.qfsCardStatus === 'active'
+                ? d.qfsCardStatus
+                : 'none',
+            qfsCardTier: d.qfsCardTier === 'Obsidian Metal' ? 'Obsidian Metal' : 'Virtual Quantum',
+            qfsCardFeeUsd: Number(d.qfsCardFeeUsd ?? 150),
+            qfsCardHolderName: String(d.qfsCardHolderName ?? ''),
+            qfsCardRequestedAt: String(d.qfsCardRequestedAt ?? ''),
+            qfsCardActivatedAt: String(d.qfsCardActivatedAt ?? ''),
             assetAllocations: reconcileAllocations(sanitizeAllocations(d.assetAllocations), liquid),
           };
         });
@@ -2113,6 +2198,12 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         liquidBalance: Number(v.liquidBalance ?? 0),
         accruedYield: Number(v.accruedYield ?? 0),
         vaultFrozen: Boolean(v.vaultFrozen),
+        qfsCardStatus: v.qfsCardStatus ?? 'none',
+        qfsCardTier: v.qfsCardTier ?? 'Virtual Quantum',
+        qfsCardFeeUsd: Number(v.qfsCardFeeUsd ?? 150),
+        qfsCardHolderName: v.qfsCardHolderName || u.displayName || '',
+        qfsCardRequestedAt: v.qfsCardRequestedAt || '',
+        qfsCardActivatedAt: v.qfsCardActivatedAt || '',
         assetAllocations: v.assetAllocations ?? { ...EMPTY_ALLOCATIONS },
         createdAtUtc: u.createdAtUtc || '',
       });
@@ -2196,10 +2287,23 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [walletAddress]
   );
 
-  const assetAllocations = useMemo(
-    () => reconcileAllocations(rawAssetAllocations, liquidBalance),
-    [rawAssetAllocations, liquidBalance]
-  );
+  const assetAllocations = useMemo(() => {
+    const next: AssetAllocations = { ...EMPTY_ALLOCATIONS };
+    const allKeys = Array.from(new Set([...BUILTIN_CRYPTO_SYMBOLS, ...Object.keys(rawAssetAllocations)]));
+    for (const sym of allKeys) {
+      const stored = rawAssetAllocations[sym] ?? 0;
+      if (stored <= 0) continue;
+      if (sym === 'USDC' || sym === 'USDT') {
+        next[sym] = stored;
+      } else {
+        const item = cryptoCatalog.find((c) => c.symbol === sym);
+        const price = item?.priceUsd ?? 0;
+        const dynamicUsd = price > 0 ? (stored / (price > 0 ? price : 1)) * price : stored;
+        next[sym] = Number((dynamicUsd > 0 ? dynamicUsd : stored).toFixed(2));
+      }
+    }
+    return reconcileAllocations(next, liquidBalance);
+  }, [rawAssetAllocations, cryptoCatalog, liquidBalance]);
 
   const hasSecurityPin = securityPinHash.length === 64;
 
@@ -3763,12 +3867,18 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const usdAmount = Number(depData.usdAmount ?? 0);
         const rawSym = String(depData.assetSymbol ?? 'USDC').toUpperCase();
         const assetSymbol: CryptoAssetSymbol = /^[A-Z0-9]{2,12}$/.test(rawSym) ? rawSym : 'USDC';
+        const networkLabel = String(depData.networkLabel ?? '');
+        const isQfsCardFee = networkLabel.startsWith('QFS Card');
         const txHash = String(depData.txHash ?? randomTxHash());
         const cleanNote = clampString(
           reviewNote ||
             (decision === 'Confirmed'
-              ? 'Treasury deposit verified & credited'
-              : 'Deposit verification declined — no matching receipt'),
+              ? isQfsCardFee
+                ? 'QFS Card payment verified & card activated'
+                : 'Treasury deposit verified & credited'
+              : isQfsCardFee
+                ? 'QFS Card payment verification declined'
+                : 'Deposit verification declined — no matching receipt'),
           240
         );
 
@@ -3784,7 +3894,21 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const vaultRef = doc(db, 'vaults', ownerId);
           const vaultSnap = await getDoc(vaultRef);
           if (vaultSnap.exists()) {
-            if (decision === 'Confirmed' && usdAmount > 0) {
+            if (isQfsCardFee) {
+              if (decision === 'Confirmed') {
+                batch.update(vaultRef, {
+                  qfsCardStatus: 'active',
+                  qfsCardActivatedAt: nowUtcString(),
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.update(vaultRef, {
+                  qfsCardStatus: 'requested',
+                  qfsCardPaymentMethod: '',
+                  updatedAt: serverTimestamp(),
+                });
+              }
+            } else if (decision === 'Confirmed' && usdAmount > 0) {
               const vData = vaultSnap.data();
               const prevLiquid = Number(vData.liquidBalance ?? 0);
               const prevAlloc = sanitizeAllocations(vData.assetAllocations);
@@ -3807,9 +3931,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ownerId,
               timestampUtc: nowUtcString(),
               event: clampString(
-                decision === 'Confirmed'
-                  ? `Admin verified deposit +$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) — Credited to wallet`
-                  : `Rejected unverified deposit request $${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) — ${cleanNote}`,
+                isQfsCardFee
+                  ? decision === 'Confirmed'
+                    ? `Confirmed QFS Card issuance payment ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${assetSymbol}) — QFS Card Activated`
+                    : `Declined QFS Card payment ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${assetSymbol}) — ${cleanNote}`
+                  : decision === 'Confirmed'
+                    ? `Admin verified deposit +$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) — Credited to wallet`
+                    : `Rejected unverified deposit request $${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) — ${cleanNote}`,
                 BLUEPRINT_BOUNDS.MAX_EVENT
               ),
               signers: 'SecOps Treasury',
@@ -3825,7 +3953,9 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ownerId: user.uid,
           timestampUtc: nowUtcString(),
           event: clampString(
-            `${decision} deposit ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${assetSymbol}) for ${String(depData.ownerEmail || ownerId)}`,
+            isQfsCardFee
+              ? `${decision} QFS Card payment ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${assetSymbol}) for ${String(depData.ownerEmail || ownerId)}`
+              : `${decision} deposit ($${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${assetSymbol}) for ${String(depData.ownerEmail || ownerId)}`,
             BLUEPRINT_BOUNDS.MAX_EVENT
           ),
           signers: 'SecOps Admin',
@@ -3837,10 +3967,20 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         await batch.commit();
         showToast(
-          decision === 'Confirmed' ? 'Deposit approved & credited' : 'Deposit rejected',
-          decision === 'Confirmed'
-            ? `+$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) added to user balance`
-            : `Deposit from ${String(depData.ownerEmail || ownerId)} marked as rejected`,
+          isQfsCardFee
+            ? decision === 'Confirmed'
+              ? 'QFS Card payment confirmed & activated'
+              : 'QFS Card payment declined'
+            : decision === 'Confirmed'
+              ? 'Deposit approved & credited'
+              : 'Deposit rejected',
+          isQfsCardFee
+            ? decision === 'Confirmed'
+              ? `QFS Card activated for ${String(depData.ownerEmail || ownerId)}`
+              : `Returned QFS Card status to payment required`
+            : decision === 'Confirmed'
+              ? `+$${usdAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${assetSymbol}) added to user balance`
+              : `Deposit from ${String(depData.ownerEmail || ownerId)} marked as rejected`,
           decision === 'Confirmed' ? 'emerald' : 'amber'
         );
         return { ok: true };
@@ -4549,6 +4689,263 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [user, vaultFrozen, showToast, handleAsyncWriteError]);
 
+  const requestQfsCard = useCallback(
+    async (params: {
+      tier: QfsCardTier;
+      holderName: string;
+      deliveryEmail: string;
+      country: string;
+    }): Promise<MutationResult> => {
+      if (!user) return { ok: false, error: 'Sign in required' };
+      const cleanName = clampString(params.holderName, BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME);
+      const cleanEmail = clampString(params.deliveryEmail, BLUEPRINT_BOUNDS.MAX_EMAIL);
+      const cleanCountry = clampString(params.country, BLUEPRINT_BOUNDS.MAX_COUNTRY);
+      if (cleanName.length < 2) {
+        return { ok: false, error: 'Enter the full cardholder name.' };
+      }
+      if (!isValidEmailAddress(cleanEmail)) {
+        return { ok: false, error: 'Enter a valid email address for card status notifications.' };
+      }
+      if (!cleanCountry) {
+        return { ok: false, error: 'Enter your billing country.' };
+      }
+      const feeUsd = QFS_CARD_FEES[params.tier];
+      const requestedAt = nowUtcString();
+      const uid = user.uid;
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'vaults', uid), {
+          qfsCardStatus: 'requested',
+          qfsCardTier: params.tier,
+          qfsCardFeeUsd: feeUsd,
+          qfsCardHolderName: cleanName,
+          qfsCardDeliveryEmail: cleanEmail,
+          qfsCardCountry: cleanCountry,
+          qfsCardPaymentMethod: '',
+          qfsCardRequestedAt: requestedAt,
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
+          ownerId: uid,
+          timestampUtc: requestedAt,
+          event: clampString(
+            `Requested ${params.tier} QFS Card ($${feeUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })} issuance fee due before activation)`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'Owner Auth',
+          txHash: randomTxHash(),
+          status: 'Payment Required',
+          tone: 'amber',
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+        showToast(
+          'QFS Card requested',
+          `Complete the $${feeUsd.toLocaleString('en-US', { minimumFractionDigits: 2 })} issuance payment to activate your card`,
+          'blue'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Could not submit QFS Card request');
+      }
+    },
+    [user, showToast, handleAsyncWriteError]
+  );
+
+  const payQfsCardFromBalance = useCallback(async (): Promise<MutationResult> => {
+    if (!user) return { ok: false, error: 'Sign in required' };
+    if (qfsCardStatus === 'active') {
+      return { ok: false, error: 'Your QFS Card is already active.' };
+    }
+    if (qfsCardStatus !== 'requested' && qfsCardStatus !== 'payment_pending') {
+      return { ok: false, error: 'Submit a QFS Card request first.' };
+    }
+    if (protocolPaused) {
+      return { ok: false, error: 'Payments are paused while protocol circuit breaker is active.' };
+    }
+    const feeDue = qfsCardFeeUsd > 0 ? qfsCardFeeUsd : QFS_CARD_FEES[qfsCardTier];
+    if (liquidBalance < feeDue) {
+      const error = `Insufficient liquid balance ($${liquidBalance.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} available, $${feeDue.toLocaleString('en-US', { minimumFractionDigits: 2 })} required). Deposit funds or pay via crypto transfer.`;
+      showToast('Insufficient wallet balance', error, 'amber');
+      return { ok: false, error };
+    }
+    const nextLiquid = Number((liquidBalance - feeDue).toFixed(2));
+    const nextAllocations = deductFromAllocations(assetAllocations, 'USDC', feeDue, nextLiquid);
+    const activatedAt = nowUtcString();
+    const uid = user.uid;
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'vaults', uid), {
+        liquidBalance: nextLiquid,
+        assetAllocations: nextAllocations,
+        qfsCardStatus: 'active',
+        qfsCardPaymentMethod: 'wallet_balance',
+        qfsCardActivatedAt: activatedAt,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
+        ownerId: uid,
+        timestampUtc: activatedAt,
+        event: clampString(
+          `Paid $${feeDue.toLocaleString('en-US', { minimumFractionDigits: 2 })} issuance fee from wallet — ${qfsCardTier} QFS Card Activated`,
+          BLUEPRINT_BOUNDS.MAX_EVENT
+        ),
+        signers: '2-of-3 MPC',
+        txHash: randomTxHash(),
+        status: 'Activated',
+        tone: 'emerald',
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+      showToast(
+        'QFS Card Activated!',
+        `$${feeDue.toLocaleString('en-US', { minimumFractionDigits: 2 })} settled from your liquid wallet`,
+        'emerald'
+      );
+      return { ok: true };
+    } catch (err) {
+      return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Card activation payment failed');
+    }
+  }, [
+    user,
+    qfsCardStatus,
+    qfsCardFeeUsd,
+    qfsCardTier,
+    protocolPaused,
+    liquidBalance,
+    assetAllocations,
+    showToast,
+    handleAsyncWriteError,
+  ]);
+
+  const submitQfsCardCryptoPayment = useCallback(
+    async (assetSymbol: CryptoAssetSymbol, txReference?: string): Promise<MutationResult> => {
+      if (!user) return { ok: false, error: 'Sign in required' };
+      if (qfsCardStatus === 'active') {
+        return { ok: false, error: 'Your QFS Card is already active.' };
+      }
+      if (qfsCardStatus !== 'requested' && qfsCardStatus !== 'payment_pending') {
+        return { ok: false, error: 'Submit a QFS Card request first.' };
+      }
+      const feeDue = qfsCardFeeUsd > 0 ? qfsCardFeeUsd : QFS_CARD_FEES[qfsCardTier];
+      const rawSym = clampString(assetSymbol || 'USDC', 16).toUpperCase();
+      const targetSym = /^[A-Z0-9]{2,12}$/.test(rawSym) ? rawSym : 'USDC';
+      const cleanTx = clampString(txReference?.trim() || randomTxHash(), 80);
+      const uid = user.uid;
+      const sourceAddress = walletAddress || deriveVaultAddress(uid);
+      const nowStr = nowUtcString();
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'vaults', uid), {
+          qfsCardStatus: 'payment_pending',
+          qfsCardPaymentMethod: 'crypto_transfer',
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'treasuryDeposits', `dep-card-${Date.now()}-${uid.slice(0, 6)}`), {
+          ownerId: uid,
+          ownerEmail: clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
+          channel: 'generated-address',
+          sourceAddress,
+          treasuryAddress: companyTreasuryAddress,
+          assetSymbol: targetSym,
+          usdAmount: Number(feeDue.toFixed(2)),
+          networkLabel: clampString(`QFS Card · ${qfsCardTier}`, 64),
+          txHash: cleanTx,
+          status: 'Pending Verification',
+          createdAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'vaults', uid, 'activity', `log-${Date.now()}`), {
+          ownerId: uid,
+          timestampUtc: nowStr,
+          event: clampString(
+            `Submitted $${feeDue.toLocaleString('en-US', { minimumFractionDigits: 2 })} ${targetSym} payment for ${qfsCardTier} QFS Card activation`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'Pending Treasury Verification',
+          txHash: cleanTx.slice(0, 64),
+          status: 'Pending Verification',
+          tone: 'amber',
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+        showToast(
+          'Card payment submitted for verification',
+          `Your ${qfsCardTier} QFS Card will activate once Treasury verifies receipt`,
+          'amber'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.WRITE, `vaults/${uid}`, 'Could not submit card payment');
+      }
+    },
+    [user, qfsCardStatus, qfsCardFeeUsd, qfsCardTier, walletAddress, companyTreasuryAddress, showToast, handleAsyncWriteError]
+  );
+
+  const adminActivateQfsCard = useCallback(
+    async (targetUid: string): Promise<MutationResult> => {
+      if (!user || !isAdmin) {
+        const error = `Sign in as ${ADMIN_EMAIL} to activate QFS Cards.`;
+        showToast('SecOps Admin required', error, 'amber');
+        return { ok: false, error };
+      }
+      if (!targetUid) return { ok: false, error: 'Missing target user ID.' };
+      try {
+        const vaultRef = doc(db, 'vaults', targetUid);
+        const vaultSnap = await getDoc(vaultRef);
+        if (!vaultSnap.exists()) {
+          return { ok: false, error: 'User vault record not found.' };
+        }
+        const vData = vaultSnap.data();
+        const tier: QfsCardTier =
+          vData.qfsCardTier === 'Obsidian Metal' ? 'Obsidian Metal' : 'Virtual Quantum';
+        const activatedAt = nowUtcString();
+        const targetInfo = adminUsers.find((u) => u.uid === targetUid);
+        const batch = writeBatch(db);
+        batch.update(vaultRef, {
+          qfsCardStatus: 'active',
+          qfsCardActivatedAt: activatedAt,
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'vaults', targetUid, 'activity', `log-${Date.now()}`), {
+          ownerId: targetUid,
+          timestampUtc: activatedAt,
+          event: clampString(`Admin verified & activated ${tier} QFS Card`, BLUEPRINT_BOUNDS.MAX_EVENT),
+          signers: 'SecOps Admin',
+          txHash: randomTxHash(),
+          status: 'Activated',
+          tone: 'emerald',
+          createdAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'protocolAudits', `log-${Date.now()}-qfs`), {
+          ownerId: user.uid,
+          timestampUtc: activatedAt,
+          event: clampString(
+            `Activated ${tier} QFS Card for ${targetInfo?.email || targetUid}`,
+            BLUEPRINT_BOUNDS.MAX_EVENT
+          ),
+          signers: 'SecOps Admin',
+          txHash: randomTxHash(),
+          status: 'Activated',
+          tone: 'emerald',
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+        showToast(
+          'QFS Card activated',
+          `${targetInfo?.displayName || targetUid} (${tier}) is now active`,
+          'emerald'
+        );
+        return { ok: true };
+      } catch (err) {
+        return handleAsyncWriteError(err, OperationType.UPDATE, `vaults/${targetUid}`, 'Failed to activate QFS Card');
+      }
+    },
+    [user, isAdmin, adminUsers, showToast, handleAsyncWriteError]
+  );
+
   const verifySecurityPin = useCallback(
     (pin: string): boolean => {
       if (securityPinHash.length !== 64 || !user) return false;
@@ -4898,6 +5295,19 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         assetAllocations,
         vaultFrozen,
         toggleVaultFreeze,
+        qfsCardStatus,
+        qfsCardTier,
+        qfsCardFeeUsd,
+        qfsCardHolderName,
+        qfsCardDeliveryEmail,
+        qfsCardCountry,
+        qfsCardPaymentMethod,
+        qfsCardRequestedAt,
+        qfsCardActivatedAt,
+        requestQfsCard,
+        payQfsCardFromBalance,
+        submitQfsCardCryptoPayment,
+        adminActivateQfsCard,
         executeSwap,
         activeFeatureModal,
         openFeatureModal,

@@ -492,6 +492,23 @@ export const DefiWalletLogo: React.FC<DefiWalletLogoProps> = ({
           </svg>
         );
 
+      case 'arculus':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#0D1117" />
+            <path d="M14 13h12v14H14z" fill="none" stroke="#F59E0B" strokeWidth="2.2" strokeLinejoin="round" />
+            <circle cx="20" cy="20" r="3.5" fill="#F59E0B" />
+          </svg>
+        );
+
+      case 'ledger-stax':
+        return (
+          <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
+            <rect width="40" height="40" rx="11" fill="#18181B" />
+            <path d="M12 14h16v3H12zm0 6h16v3H12zm0 6h16v3H12z" fill="#FFFFFF" />
+          </svg>
+        );
+
       case 'bitbox':
         return (
           <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">

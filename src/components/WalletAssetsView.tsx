@@ -86,10 +86,18 @@ export const WalletAssetsView: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('swap')}
-              className="min-h-[44px] px-5 py-2 rounded-full bg-white/5 text-white border border-white/15 text-xs sm:text-sm font-semibold hover:bg-white/10 inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[44px] px-5 py-2 rounded-full bg-white/5 text-white border border-white/15 text-xs sm:text-sm font-semibold hover:bg-white/10 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-body-sm" aria-hidden="true">swap_horiz</span>
               <span>Swap</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('stake')}
+              className="min-h-[44px] px-5 py-2 rounded-full bg-white/5 text-white border border-white/15 text-xs sm:text-sm font-semibold hover:bg-white/10 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">trending_up</span>
+              <span>Stake</span>
             </button>
           </div>
         </motion.section>

@@ -16,6 +16,7 @@ import { WalletDrawer } from './components/WalletDrawer';
 import { ProfileView } from './components/ProfileView';
 import { DefiWalletsBackupView } from './components/DefiWalletsBackupView';
 import { SwapView } from './components/SwapView';
+import { StakeView } from './components/StakeView';
 import { QfsCardView } from './components/QfsCardView';
 import { WalletAssetsView } from './components/WalletAssetsView';
 import { FeatureModals } from './components/FeatureModals';
@@ -59,6 +60,7 @@ const VaultRouter: React.FC = () => {
       {screen === 'dashboard' && <DashboardView />}
       {screen === 'wallet' && <WalletAssetsView />}
       {screen === 'swap' && <SwapView />}
+      {screen === 'stake' && <StakeView />}
       {screen === 'qfs-card' && <QfsCardView />}
       {screen === 'profile' && <ProfileView />}
       {screen === 'defi-wallets' && <DefiWalletsBackupView />}

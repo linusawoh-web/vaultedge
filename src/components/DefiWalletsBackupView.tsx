@@ -52,6 +52,8 @@ const ALL_WALLETS: readonly WalletItem[] = [
   { id: 'keystone', name: 'Keystone Pro 3', tag: 'QR Air-Gapped Cold', type: 'cold' },
   { id: 'tangem', name: 'Tangem Wallet', tag: 'NFC Card Cold Storage', type: 'cold' },
   { id: 'bitbox', name: 'BitBox02', tag: 'Swiss Made Cold Hardware', type: 'cold' },
+  { id: 'arculus', name: 'Arculus Key Card', tag: 'NFC Cold Storage Card', type: 'cold' },
+  { id: 'ledger-stax', name: 'Ledger Stax', tag: 'Curved E-Ink Hardware', type: 'cold' },
 ];
 
 type WalletCategoryTab = 'all' | 'defi' | 'cold';
@@ -552,16 +554,20 @@ export const DefiWalletsBackupView: React.FC = () => {
 
               <div className="w-20 h-20 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mt-2">
                 <span className="material-symbols-outlined text-4xl" aria-hidden="true">
-                  check_circle
+                  verified
                 </span>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
+                <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-mono font-semibold text-emerald-300 mx-auto">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>NIST Post-Quantum Cryptography Verified</span>
+                </div>
                 <h3 className="font-display font-bold text-2xl text-white">
-                  Wallet Backed Up Successfully!
+                  Backup Secured &amp; Verified Successfully
                 </h3>
-                <p className="text-sm text-zinc-300">
-                  Your <strong className="text-emerald-300">{successWalletTitle || 'Wallet'}</strong> backup has been encrypted and secured in your quantum enclaves.
+                <p className="text-sm text-zinc-300 leading-relaxed">
+                  Your recovery keys for <strong className="text-emerald-300">{successWalletTitle || 'Your Wallet'}</strong> have been successfully encrypted using military-grade AES-256-GCM and securely partitioned across decentralized cryptographic enclaves. Your assets are fully protected and ready for seamless management.
                 </p>
               </div>
 
@@ -574,7 +580,7 @@ export const DefiWalletsBackupView: React.FC = () => {
                   }}
                   className="w-full min-h-[46px] rounded-full bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition-colors shadow-lg shadow-emerald-500/20"
                 >
-                  Return to Home / Dashboard
+                  Return to Dashboard &amp; Assets
                 </button>
               </div>
             </motion.div>

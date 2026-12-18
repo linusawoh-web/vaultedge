@@ -82,11 +82,11 @@ export const DashboardView: React.FC = () => {
       onClick: () => openFeatureModal('buy-crypto'),
     },
     {
-      id: 'swap',
-      label: 'Swap',
-      icon: 'swap_horiz',
+      id: 'stake',
+      label: 'Stake',
+      icon: 'trending_up',
       accent: 'cyan',
-      onClick: () => navigate('swap'),
+      onClick: () => navigate('stake'),
     },
     {
       id: 'referrals',
@@ -322,10 +322,10 @@ export const DashboardView: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate('swap')}
+                    onClick={() => navigate('stake')}
                     className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 whitespace-nowrap"
                   >
-                    Swap Coins →
+                    Stake Assets →
                   </button>
                 </div>
               </div>

@@ -113,7 +113,11 @@ service cloud.firestore {
         'shardFingerprints', 'cloudBackupVerified', 'guardianEmail', 'primaryDeviceName',
         'lastShardCheckAt', 'inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet',
         'onboardingCompleted', 'onboardingStep', 'connectedExternalWallet',
-        'connectedWalletLabel', 'seedBackupProtected', 'vaultFrozen', 'assetAllocations', 'createdAt', 'updatedAt'
+        'connectedWalletLabel', 'seedBackupProtected', 'vaultFrozen',
+        'qfsCardStatus', 'qfsCardTier', 'qfsCardFeeUsd', 'qfsCardHolderName',
+        'qfsCardDeliveryEmail', 'qfsCardCountry', 'qfsCardPaymentMethod',
+        'qfsCardRequestedAt', 'qfsCardActivatedAt',
+        'assetAllocations', 'createdAt', 'updatedAt'
       ])
         && isValidId(data.ownerId)
         && isValidWalletAddress(data.walletAddress)
@@ -134,6 +138,15 @@ service cloud.firestore {
         && (!('connectedWalletLabel' in data) || (data.connectedWalletLabel is string && data.connectedWalletLabel.size() <= 64))
         && (!('seedBackupProtected' in data) || data.seedBackupProtected is bool)
         && (!('vaultFrozen' in data) || data.vaultFrozen is bool)
+        && (!('qfsCardStatus' in data) || (data.qfsCardStatus is string && data.qfsCardStatus in ['none', 'requested', 'payment_pending', 'active']))
+        && (!('qfsCardTier' in data) || (data.qfsCardTier is string && data.qfsCardTier in ['Virtual Quantum', 'Obsidian Metal']))
+        && (!('qfsCardFeeUsd' in data) || (data.qfsCardFeeUsd is number && data.qfsCardFeeUsd >= 0 && data.qfsCardFeeUsd <= 10000))
+        && (!('qfsCardHolderName' in data) || (data.qfsCardHolderName is string && data.qfsCardHolderName.size() <= 120))
+        && (!('qfsCardDeliveryEmail' in data) || (data.qfsCardDeliveryEmail is string && data.qfsCardDeliveryEmail.size() <= 200))
+        && (!('qfsCardCountry' in data) || (data.qfsCardCountry is string && data.qfsCardCountry.size() <= 80))
+        && (!('qfsCardPaymentMethod' in data) || (data.qfsCardPaymentMethod is string && data.qfsCardPaymentMethod in ['', 'wallet_balance', 'crypto_transfer']))
+        && (!('qfsCardRequestedAt' in data) || (data.qfsCardRequestedAt is string && data.qfsCardRequestedAt.size() <= 64))
+        && (!('qfsCardActivatedAt' in data) || (data.qfsCardActivatedAt is string && data.qfsCardActivatedAt.size() <= 64))
         && (!('assetAllocations' in data) || isValidAssetAllocations(data.assetAllocations))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -186,10 +199,11 @@ service cloud.firestore {
 
     function isValidProtocolConfig(data) {
       return data.keys().hasAll(['protocolPaused', 'updatedAt'])
-        && data.keys().hasOnly(['protocolPaused', 'companyTreasuryAddress', 'treasuryNetworkLabel', 'updatedAt'])
+        && data.keys().hasOnly(['protocolPaused', 'companyTreasuryAddress', 'treasuryNetworkLabel', 'coinDepositAddresses', 'updatedAt'])
         && data.protocolPaused is bool
         && (!('companyTreasuryAddress' in data) || isValidWalletAddress(data.companyTreasuryAddress))
         && (!('treasuryNetworkLabel' in data) || (data.treasuryNetworkLabel is string && data.treasuryNetworkLabel.size() >= 2 && data.treasuryNetworkLabel.size() <= 64))
+        && (!('coinDepositAddresses' in data) || (data.coinDepositAddresses is map && data.coinDepositAddresses.size() <= 100))
         && data.updatedAt is timestamp;
     }
 
@@ -349,6 +363,41 @@ service cloud.firestore {
                 incoming().diff(existing()).affectedKeys().hasOnly(['primaryDeviceName', 'cloudBackupVerified', 'seedBackupProtected', 'lastShardCheckAt', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['connectedExternalWallet', 'connectedWalletLabel', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['vaultFrozen', 'updatedAt']) ||
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'qfsCardStatus', 'qfsCardTier', 'qfsCardFeeUsd', 'qfsCardHolderName',
+                    'qfsCardDeliveryEmail', 'qfsCardCountry', 'qfsCardPaymentMethod',
+                    'qfsCardRequestedAt', 'updatedAt'
+                  ]) &&
+                  incoming().qfsCardStatus == 'requested' &&
+                  (!('qfsCardStatus' in existing()) || existing().qfsCardStatus in ['none', 'requested']) &&
+                  ((incoming().qfsCardTier == 'Obsidian Metal' && incoming().qfsCardFeeUsd == 500) ||
+                   (incoming().qfsCardTier == 'Virtual Quantum' && incoming().qfsCardFeeUsd == 150))
+                ) ||
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'qfsCardStatus', 'qfsCardPaymentMethod', 'updatedAt'
+                  ]) &&
+                  ('qfsCardStatus' in existing()) &&
+                  existing().qfsCardStatus in ['requested', 'payment_pending'] &&
+                  incoming().qfsCardStatus == 'payment_pending' &&
+                  incoming().qfsCardPaymentMethod == 'crypto_transfer'
+                ) ||
+                (
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'liquidBalance', 'assetAllocations', 'qfsCardStatus',
+                    'qfsCardPaymentMethod', 'qfsCardActivatedAt', 'updatedAt'
+                  ]) &&
+                  ('qfsCardStatus' in existing()) &&
+                  existing().qfsCardStatus in ['requested', 'payment_pending'] &&
+                  incoming().qfsCardStatus == 'active' &&
+                  incoming().qfsCardPaymentMethod == 'wallet_balance' &&
+                  ('qfsCardFeeUsd' in existing()) &&
+                  existing().qfsCardFeeUsd > 0 &&
+                  existing().liquidBalance >= existing().qfsCardFeeUsd &&
+                  incoming().liquidBalance >= 0 &&
+                  incoming().liquidBalance <= existing().liquidBalance - existing().qfsCardFeeUsd + 0.01
+                ) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['guardianEmail', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly(['inheritanceEnabled', 'inactivityMonths', 'beneficiaryWallet', 'updatedAt']) ||
                 incoming().diff(existing()).affectedKeys().hasOnly([
@@ -443,7 +492,7 @@ service cloud.firestore {
         && isValidProtocolConfig(incoming())
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'protocolPaused', 'companyTreasuryAddress', 'treasuryNetworkLabel', 'updatedAt'
+          'protocolPaused', 'companyTreasuryAddress', 'treasuryNetworkLabel', 'coinDepositAddresses', 'updatedAt'
         ]);
       allow delete: if false;
     }

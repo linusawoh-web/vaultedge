@@ -5,7 +5,7 @@ import { VaultLogo } from './VaultLogo';
 
 interface AppShellProps {
   title: string;
-  activeNav: 'dashboard' | 'wallet' | 'swap' | 'qfs-card' | 'profile';
+  activeNav: 'dashboard' | 'wallet' | 'swap' | 'stake' | 'qfs-card' | 'profile';
   children: React.ReactNode;
 }
 

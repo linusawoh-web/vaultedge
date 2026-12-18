@@ -51,6 +51,7 @@ export const AdminSecOpsView: React.FC = () => {
     adminDeleteUserAccount,
     adminReviewWithdrawal,
     adminReviewDeposit,
+    adminActivateQfsCard,
     adminCreateCustomCoin,
     adminUpdateCustomCoinPrice,
     adminDeleteCustomCoin,
@@ -88,6 +89,7 @@ export const AdminSecOpsView: React.FC = () => {
   const [fundingSubmitting, setFundingSubmitting] = useState<boolean>(false);
   const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
+  const [activatingCardUid, setActivatingCardUid] = useState<string | null>(null);
 
   // Deposit verification state
   const [depositFilter, setDepositFilter] = useState<
@@ -108,6 +110,19 @@ export const AdminSecOpsView: React.FC = () => {
   const [editingPriceSymbol, setEditingPriceSymbol] = useState<string | null>(null);
   const [editingPriceValue, setEditingPriceValue] = useState('');
   const [coinBusySymbol, setCoinBusySymbol] = useState<string | null>(null);
+
+  const [editingCoinAddressSymbol, setEditingCoinAddressSymbol] = useState<string | null>(null);
+  const [editingCoinAddressValue, setEditingCoinAddressValue] = useState('');
+  const [updatingAddress, setUpdatingAddress] = useState(false);
+
+  const handleSaveCoinDepositAddress = async (symbol: string) => {
+    setUpdatingAddress(true);
+    const res = await updateCoinDepositAddress(symbol, editingCoinAddressValue);
+    setUpdatingAddress(false);
+    if (res.ok) {
+      setEditingCoinAddressSymbol(null);
+    }
+  };
 
   // Treasury & Pool APY state
   const [treasuryAddrInput, setTreasuryAddrInput] = useState(companyTreasuryAddress);
@@ -394,6 +409,12 @@ export const AdminSecOpsView: React.FC = () => {
     await adminDeleteUserAccount(targetUid);
     setDeletingUid(null);
     setConfirmDeleteUid(null);
+  };
+
+  const handleActivateQfsCard = async (targetUid: string) => {
+    setActivatingCardUid(targetUid);
+    await adminActivateQfsCard(targetUid);
+    setActivatingCardUid(null);
   };
 
   const handleWithdrawalDecision = async (
@@ -1573,10 +1594,38 @@ export const AdminSecOpsView: React.FC = () => {
                             <div className="grid grid-cols-2 gap-2 text-xs text-operator-on-surface-muted">
                               <span>Country: {u.country || '—'}</span>
                               <span>Phone: {u.phoneNumber || '—'}</span>
-                              <span className="font-mono col-span-2">{formatShortAddress(u.walletAddress)}</span>
+                              <span className="font-mono">{formatShortAddress(u.walletAddress)}</span>
+                              <span
+                                className={
+                                  u.qfsCardStatus === 'active'
+                                    ? 'text-emerald font-medium'
+                                    : u.qfsCardStatus === 'requested' || u.qfsCardStatus === 'payment_pending'
+                                      ? 'text-amber font-medium'
+                                      : ''
+                                }
+                              >
+                                QFS Card:{' '}
+                                {u.qfsCardStatus === 'active'
+                                  ? `Active (${u.qfsCardTier})`
+                                  : u.qfsCardStatus === 'payment_pending'
+                                    ? 'Payment Pending'
+                                    : u.qfsCardStatus === 'requested'
+                                      ? 'Requested'
+                                      : 'Not Requested'}
+                              </span>
                             </div>
 
                             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                              {(u.qfsCardStatus === 'requested' || u.qfsCardStatus === 'payment_pending') && (
+                                <button
+                                  type="button"
+                                  disabled={activatingCardUid === u.uid}
+                                  onClick={() => void handleActivateQfsCard(u.uid)}
+                                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-operator-surface border border-emerald text-emerald font-label text-label-sm disabled:opacity-60 whitespace-nowrap"
+                                >
+                                  {activatingCardUid === u.uid ? 'Activating...' : 'Activate Card'}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1707,14 +1756,45 @@ export const AdminSecOpsView: React.FC = () => {
                                     </span>
                                   </div>
                                 </td>
-                                <td className="px-4 py-3.5 font-mono text-mono-sm text-operator-on-surface-muted">
-                                  {formatShortAddress(u.walletAddress)}
+                                <td className="px-4 py-3.5">
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="font-mono text-mono-sm text-operator-on-surface-muted">
+                                      {formatShortAddress(u.walletAddress)}
+                                    </span>
+                                    <span
+                                      className={`font-label text-label-sm ${
+                                        u.qfsCardStatus === 'active'
+                                          ? 'text-emerald'
+                                          : u.qfsCardStatus === 'requested' || u.qfsCardStatus === 'payment_pending'
+                                            ? 'text-amber'
+                                            : 'text-operator-on-surface-muted'
+                                      }`}
+                                    >
+                                      {u.qfsCardStatus === 'active'
+                                        ? `QFS Active · ${u.qfsCardTier}`
+                                        : u.qfsCardStatus === 'payment_pending'
+                                          ? 'QFS Payment Pending'
+                                          : u.qfsCardStatus === 'requested'
+                                            ? 'QFS Requested'
+                                            : 'No QFS Card'}
+                                    </span>
+                                  </div>
                                 </td>
                                 <td className="px-4 py-3.5 font-mono text-mono-sm text-emerald tabular-nums text-right">
                                   {formatUsd(u.liquidBalance)}
                                 </td>
                                 <td className="px-4 py-3.5 text-right">
                                   <div className="inline-flex items-center justify-end gap-2">
+                                    {(u.qfsCardStatus === 'requested' || u.qfsCardStatus === 'payment_pending') && (
+                                      <button
+                                        type="button"
+                                        disabled={activatingCardUid === u.uid}
+                                        onClick={() => void handleActivateQfsCard(u.uid)}
+                                        className="min-h-[36px] px-3 py-1.5 rounded-lg bg-operator-canvas border border-emerald text-emerald font-label text-label-sm hover:bg-emerald-container disabled:opacity-60 whitespace-nowrap"
+                                      >
+                                        {activatingCardUid === u.uid ? 'Activating...' : 'Activate Card'}
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -1963,7 +2043,13 @@ export const AdminSecOpsView: React.FC = () => {
                                   <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
                                     check_circle
                                   </span>
-                                  <span>{isBusyDep ? 'Crediting...' : 'Approve & Credit'}</span>
+                                  <span>
+                                    {isBusyDep
+                                      ? 'Processing...'
+                                      : dep.networkLabel.startsWith('QFS Card')
+                                        ? 'Approve & Activate Card'
+                                        : 'Approve & Credit'}
+                                  </span>
                                 </button>
                                 <button
                                   type="button"
@@ -2222,6 +2308,95 @@ export const AdminSecOpsView: React.FC = () => {
                     })}
                   </div>
                 )}
+              </article>
+
+              {/* Coin Deposit Wallet Addresses Manager */}
+              <article className="bg-operator-surface border border-operator-border rounded-xl p-5 sm:p-6 flex flex-col gap-5">
+                <header className="flex items-center justify-between gap-4 pb-4 border-b border-operator-border">
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="font-title text-title-lg text-operator-on-surface">
+                      Default Deposit Wallet Address per Coin
+                    </h2>
+                    <p className="font-body text-body-sm text-operator-on-surface-muted">
+                      Set the default company receiving address for each crypto. When users want to deposit any coin, they will see the exact address configured here.
+                    </p>
+                  </div>
+                  <span className="font-mono text-mono-sm text-emerald tabular-nums shrink-0">
+                    {cryptoCatalog.length} coins
+                  </span>
+                </header>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {cryptoCatalog.map((coin) => {
+                    const isEditing = editingCoinAddressSymbol === coin.symbol;
+                    const addr = coinDepositAddresses?.[coin.symbol] || 'No address set';
+                    return (
+                      <div
+                        key={coin.symbol}
+                        className="bg-operator-canvas border border-operator-border rounded-xl p-4 flex flex-col gap-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <CoinLogo symbol={coin.symbol} logoUrl={coin.logoUrl} size="sm" />
+                            <div className="flex flex-col min-w-0">
+                              <span className="font-title text-title-md text-operator-on-surface truncate">
+                                {coin.name} ({coin.symbol})
+                              </span>
+                              <span className="font-mono text-[11px] text-operator-on-surface-muted truncate">
+                                {coin.networkLabel}
+                              </span>
+                            </div>
+                          </div>
+                          {isEditing ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={updatingAddress}
+                                onClick={() => void handleSaveCoinDepositAddress(coin.symbol)}
+                                className="px-3 py-1 rounded bg-emerald text-on-emerald text-xs font-semibold"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingCoinAddressSymbol(null)}
+                                className="px-2.5 py-1 rounded bg-operator-surface border border-operator-border text-xs text-operator-on-surface"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCoinAddressSymbol(coin.symbol);
+                                setEditingCoinAddressValue(coinDepositAddresses?.[coin.symbol] || '');
+                              }}
+                              className="px-3 py-1 rounded bg-operator-surface border border-operator-border text-xs font-medium text-operator-on-surface hover:border-emerald"
+                            >
+                              Edit Address
+                            </button>
+                          )}
+                        </div>
+
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editingCoinAddressValue}
+                            onChange={(e) => setEditingCoinAddressValue(e.target.value)}
+                            placeholder={`Enter ${coin.symbol} deposit address...`}
+                            aria-label={`Deposit address for ${coin.symbol}`}
+                            className="w-full min-h-[40px] rounded-lg border border-operator-border bg-operator-surface text-operator-on-surface font-mono text-xs px-3 py-2 focus:border-emerald focus:outline-none"
+                          />
+                        ) : (
+                          <div className="font-mono text-xs text-cyan-300 bg-operator-surface border border-operator-border rounded-lg px-3 py-2 truncate">
+                            {addr}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </article>
 
               {/* Staking Pool & Yield Management */}
