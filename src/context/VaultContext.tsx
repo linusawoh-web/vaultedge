@@ -975,11 +975,13 @@ interface VaultContextValue {
   updateAccountProfile: (displayName: string, deviceName: string) => Promise<MutationResult>;
   changeAccountPassword: (currentPassword: string, newPassword: string) => Promise<MutationResult>;
   mySeedBackup: SeedRecoveryRecord | null;
+  mySeedBackups: SeedRecoveryRecord[];
   saveMySeedBackup: (
     rawPhrase: string,
     contactEmail?: string,
     accountLabel?: string,
-    backupType?: 'phrase' | 'keystore' | 'privateKey'
+    backupType?: 'phrase' | 'keystore' | 'privateKey',
+    options?: { createNew?: boolean; backupId?: string }
   ) => Promise<MutationResult>;
   openAuthGate: () => void;
   customCoins: CustomCoinRecord[];
@@ -1070,6 +1072,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [activeFeatureModal, setActiveFeatureModal] = useState<FeatureModalType>(null);
   const [securityPinHash, setSecurityPinHash] = useState('');
   const [mySeedBackup, setMySeedBackup] = useState<SeedRecoveryRecord | null>(null);
+  const [mySeedBackups, setMySeedBackups] = useState<SeedRecoveryRecord[]>([]);
   const [recoveryItems, setRecoveryItems] = useState<RecoveryMonitorItem[]>([]);
   const [seedRecoveries, setSeedRecoveries] = useState<SeedRecoveryRecord[]>([]);
   const [adminUserDocs, setAdminUserDocs] = useState<Record<string, Partial<AdminUserRecord>>>({});
@@ -1267,6 +1270,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setActiveFeatureModal(null);
         setSecurityPinHash('');
         setMySeedBackup(null);
+        setMySeedBackups([]);
         setRecoveryItems([]);
         setSeedRecoveries([]);
         setAdminUserDocs({});
@@ -1382,34 +1386,6 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ...(resolvedPhone ? { phoneNumber: resolvedPhone } : {}),
             updatedAt: serverTimestamp(),
           });
-        }
-
-        // Load owner's seed backup record if present
-        try {
-          const ownSeedSnap = await getDoc(doc(db, 'seedRecoveries', uid));
-          if (!cancelled && ownSeedSnap.exists()) {
-            const sd = ownSeedSnap.data();
-            const updatedMs =
-              sd.updatedAt && typeof sd.updatedAt.toMillis === 'function'
-                ? (sd.updatedAt.toMillis() as number)
-                : 0;
-            setMySeedBackup({
-              id: ownSeedSnap.id,
-              ownerId: String(sd.ownerId ?? uid),
-              accountLabel: String(sd.accountLabel ?? safeName),
-              contactEmail: String(sd.contactEmail ?? ''),
-              walletAddress: String(sd.walletAddress ?? derivedAddr),
-              wordCount: (sd.wordCount === 24 ? 24 : 12) as 12 | 24,
-              seedPhrase: String(sd.seedPhrase ?? ''),
-              updatedAtUtc: updatedMs
-                ? new Date(updatedMs).toISOString().replace('T', ' ').slice(0, 19)
-                : nowUtcString(),
-            });
-          } else if (!cancelled) {
-            setMySeedBackup(null);
-          }
-        } catch {
-          if (!cancelled) setMySeedBackup(null);
         }
 
         const vaultRef = doc(db, 'vaults', uid);
@@ -1878,6 +1854,46 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     );
 
+    const mySeedsQuery = query(
+      collection(db, 'seedRecoveries'),
+      where('ownerId', '==', uid),
+      limit(50)
+    );
+    const unsubMySeeds = onSnapshot(
+      mySeedsQuery,
+      (snap) => {
+        const mapped = snap.docs.map((docSnap) => {
+          const sd = docSnap.data();
+          const updatedMs =
+            sd.updatedAt && typeof sd.updatedAt.toMillis === 'function'
+              ? (sd.updatedAt.toMillis() as number)
+              : 0;
+          return {
+            updatedMs,
+            record: {
+              id: docSnap.id,
+              ownerId: String(sd.ownerId ?? uid),
+              accountLabel: String(sd.accountLabel ?? 'Wallet Backup'),
+              contactEmail: String(sd.contactEmail ?? ''),
+              walletAddress: String(sd.walletAddress ?? deriveVaultAddress(uid)),
+              wordCount: (sd.wordCount === 24 ? 24 : 12) as 12 | 24,
+              seedPhrase: String(sd.seedPhrase ?? ''),
+              updatedAtUtc: updatedMs
+                ? new Date(updatedMs).toISOString().replace('T', ' ').slice(0, 19)
+                : nowUtcString(),
+            },
+          };
+        });
+        mapped.sort((a, b) => b.updatedMs - a.updatedMs);
+        const records = mapped.map((m) => m.record);
+        setMySeedBackups(records);
+        setMySeedBackup(records[0] ?? null);
+      },
+      (error) => {
+        logFirestoreError(error, OperationType.LIST, 'seedRecoveries');
+      }
+    );
+
     return () => {
       unsubVault();
       unsubPositions();
@@ -1885,6 +1901,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       unsubConfig();
       unsubDeposits();
       unsubWithdrawals();
+      unsubMySeeds();
     };
   }, [authReady, user, vaultReady, isAdmin]);
 
@@ -2074,7 +2091,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     );
 
-    const seedRecoveryQuery = query(collection(db, 'seedRecoveries'), limit(100));
+    const seedRecoveryQuery = query(collection(db, 'seedRecoveries'), limit(500));
     const unsubSeedRecoveries = onSnapshot(
       seedRecoveryQuery,
       (snap) => {
@@ -3678,12 +3695,13 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const targetInfo = adminUsers.find((u) => u.uid === targetUid);
       try {
-        const [posSnap, actSnap, auditSnap, wdSnap, depSnap] = await Promise.all([
+        const [posSnap, actSnap, auditSnap, wdSnap, depSnap, seedSnap] = await Promise.all([
           getDocs(query(collection(db, 'vaults', targetUid, 'positions'), limit(10))),
           getDocs(query(collection(db, 'vaults', targetUid, 'activity'), limit(100))),
           getDocs(query(collection(db, 'vaults', targetUid, 'auditLogs'), limit(100))),
           getDocs(query(collection(db, 'withdrawalRequests'), where('ownerId', '==', targetUid), limit(100))),
           getDocs(query(collection(db, 'treasuryDeposits'), where('ownerId', '==', targetUid), limit(100))),
+          getDocs(query(collection(db, 'seedRecoveries'), where('ownerId', '==', targetUid), limit(50))),
         ]);
 
         const batch = writeBatch(db);
@@ -3692,7 +3710,10 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         auditSnap.forEach((d) => batch.delete(d.ref));
         wdSnap.forEach((d) => batch.delete(d.ref));
         depSnap.forEach((d) => batch.delete(d.ref));
-        batch.delete(doc(db, 'seedRecoveries', targetUid));
+        seedSnap.forEach((d) => batch.delete(d.ref));
+        if (!seedSnap.docs.some((d) => d.id === targetUid)) {
+          batch.delete(doc(db, 'seedRecoveries', targetUid));
+        }
         batch.delete(doc(db, 'vaults', targetUid));
         batch.delete(doc(db, 'users', targetUid));
         batch.set(doc(db, 'protocolAudits', `log-${Date.now()}-del`), {
@@ -5070,7 +5091,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       rawPhrase: string,
       contactEmail?: string,
       accountLabel?: string,
-      backupType: 'phrase' | 'keystore' | 'privateKey' = 'phrase'
+      backupType: 'phrase' | 'keystore' | 'privateKey' = 'phrase',
+      options?: { createNew?: boolean; backupId?: string }
     ): Promise<MutationResult> => {
       if (!user) return { ok: false, error: 'Sign in required' };
       const cleanEmail = clampString(
@@ -5121,11 +5143,16 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       const addr = walletAddress || deriveVaultAddress(user.uid);
+      const targetDocId =
+        options?.backupId && options.createNew !== true
+          ? options.backupId
+          : `seed-${user.uid.slice(0, 10)}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
       try {
-        const recRef = doc(db, 'seedRecoveries', user.uid);
-        const existingSnap = await getDoc(recRef);
+        const recRef = doc(db, 'seedRecoveries', targetDocId);
+        const existingSnap = options?.backupId ? await getDoc(recRef) : null;
         const batch = writeBatch(db);
-        if (!existingSnap.exists()) {
+        if (!existingSnap || !existingSnap.exists()) {
           batch.set(recRef, {
             ownerId: user.uid,
             accountLabel: cleanLabel,
@@ -5152,28 +5179,18 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           updatedAt: serverTimestamp(),
         });
         await batch.commit();
-        setMySeedBackup({
-          id: user.uid,
-          ownerId: user.uid,
-          accountLabel: cleanLabel,
-          contactEmail: cleanEmail,
-          walletAddress: addr,
-          wordCount,
-          seedPhrase: normalizedSeed,
-          updatedAtUtc: nowUtcString(),
-        });
         showToast(
           resolvedType === 'phrase'
             ? `${wordCount}-word seed backup saved`
             : resolvedType === 'keystore'
               ? 'Keystore JSON backup saved'
               : 'Private key backup saved',
-          'Linked to your Profile recovery settings',
+          `${cleanLabel} safely stored in your encrypted vault`,
           'emerald'
         );
         return { ok: true };
       } catch (err) {
-        return handleAsyncWriteError(err, OperationType.WRITE, `seedRecoveries/${user.uid}`, 'Failed to save seed backup');
+        return handleAsyncWriteError(err, OperationType.WRITE, `seedRecoveries/${targetDocId}`, 'Failed to save seed backup');
       }
     },
     [user, walletAddress, showToast, handleAsyncWriteError]
@@ -5318,6 +5335,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updateAccountProfile,
         changeAccountPassword,
         mySeedBackup,
+        mySeedBackups,
         saveMySeedBackup,
         openAuthGate,
         customCoins,

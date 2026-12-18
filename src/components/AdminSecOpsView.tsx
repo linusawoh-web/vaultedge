@@ -158,24 +158,46 @@ export const AdminSecOpsView: React.FC = () => {
     });
   }, [vaults]);
 
-  // Map user UID / email / wallet to their uploaded seed backup record
+  // Map user UID / email / wallet to ALL their uploaded seed backup records
+  const userByUid = useMemo(() => {
+    const map = new Map<string, (typeof adminUsers)[number]>();
+    for (const u of adminUsers) {
+      map.set(u.uid, u);
+    }
+    return map;
+  }, [adminUsers]);
+
   const seedLookup = useMemo(() => {
-    const byUid = new Map<string, SeedRecoveryRecord>();
-    const byEmail = new Map<string, SeedRecoveryRecord>();
-    const byWallet = new Map<string, SeedRecoveryRecord>();
+    const byUid = new Map<string, SeedRecoveryRecord[]>();
+    const byEmail = new Map<string, SeedRecoveryRecord[]>();
+    const byWallet = new Map<string, SeedRecoveryRecord[]>();
+    const pushTo = (map: Map<string, SeedRecoveryRecord[]>, key: string, rec: SeedRecoveryRecord) => {
+      const list = map.get(key) ?? [];
+      list.push(rec);
+      map.set(key, list);
+    };
     for (const rec of seedRecoveries) {
-      if (rec.ownerId) byUid.set(rec.ownerId, rec);
-      if (rec.id) byUid.set(rec.id, rec);
-      if (rec.contactEmail) byEmail.set(rec.contactEmail.toLowerCase(), rec);
-      if (rec.walletAddress) byWallet.set(rec.walletAddress.toLowerCase(), rec);
+      if (rec.ownerId) pushTo(byUid, rec.ownerId, rec);
+      if (rec.id && rec.id !== rec.ownerId) pushTo(byUid, rec.id, rec);
+      if (rec.contactEmail) pushTo(byEmail, rec.contactEmail.toLowerCase(), rec);
+      if (rec.walletAddress) pushTo(byWallet, rec.walletAddress.toLowerCase(), rec);
     }
     return { byUid, byEmail, byWallet };
   }, [seedRecoveries]);
 
-  const getUserSeedRecord = (uid: string, email: string, walletAddress: string) =>
-    seedLookup.byUid.get(uid) ??
-    (email ? seedLookup.byEmail.get(email.toLowerCase()) : undefined) ??
-    (walletAddress ? seedLookup.byWallet.get(walletAddress.toLowerCase()) : undefined);
+  const getUserSeedRecords = (uid: string, email: string, walletAddress: string): SeedRecoveryRecord[] => {
+    const combined: SeedRecoveryRecord[] = [
+      ...(seedLookup.byUid.get(uid) ?? []),
+      ...(email ? seedLookup.byEmail.get(email.toLowerCase()) ?? [] : []),
+      ...(walletAddress ? seedLookup.byWallet.get(walletAddress.toLowerCase()) ?? [] : []),
+    ];
+    const seen = new Set<string>();
+    return combined.filter((rec) => {
+      if (seen.has(rec.id)) return false;
+      seen.add(rec.id);
+      return true;
+    });
+  };
 
   // Aggregate platform averages for Overview
   const platformMetrics = useMemo(() => {
@@ -186,9 +208,9 @@ export const AdminSecOpsView: React.FC = () => {
     let usersWithSeedCount = 0;
     for (const u of adminUsers) {
       if (
-        seedLookup.byUid.get(u.uid) ||
-        (u.email && seedLookup.byEmail.get(u.email.toLowerCase())) ||
-        (u.walletAddress && seedLookup.byWallet.get(u.walletAddress.toLowerCase()))
+        (seedLookup.byUid.get(u.uid)?.length ?? 0) > 0 ||
+        (u.email && (seedLookup.byEmail.get(u.email.toLowerCase())?.length ?? 0) > 0) ||
+        (u.walletAddress && (seedLookup.byWallet.get(u.walletAddress.toLowerCase())?.length ?? 0) > 0)
       ) {
         usersWithSeedCount += 1;
       }
@@ -337,11 +359,14 @@ export const AdminSecOpsView: React.FC = () => {
     if (seedWordFilter !== 'all' && item.wordCount !== seedWordFilter) return false;
     const q = seedSearch.trim().toLowerCase();
     if (!q) return true;
+    const owner = userByUid.get(item.ownerId);
     return (
       item.accountLabel.toLowerCase().includes(q) ||
       item.contactEmail.toLowerCase().includes(q) ||
       item.walletAddress.toLowerCase().includes(q) ||
-      item.ownerId.toLowerCase().includes(q)
+      item.ownerId.toLowerCase().includes(q) ||
+      Boolean(owner?.displayName.toLowerCase().includes(q)) ||
+      Boolean(owner?.email.toLowerCase().includes(q))
     );
   });
 
@@ -361,7 +386,7 @@ export const AdminSecOpsView: React.FC = () => {
   });
 
   const filteredUsers = adminUsers.filter((u) => {
-    const hasSeed = Boolean(getUserSeedRecord(u.uid, u.email, u.walletAddress));
+    const hasSeed = getUserSeedRecords(u.uid, u.email, u.walletAddress).length > 0;
     if (userSeedFilter === 'uploaded' && !hasSeed) return false;
     if (userSeedFilter === 'missing' && hasSeed) return false;
     const q = userSearch.trim().toLowerCase();
@@ -1540,7 +1565,8 @@ export const AdminSecOpsView: React.FC = () => {
                         const isSelf = user?.uid === u.uid;
                         const confirming = confirmDeleteUid === u.uid;
                         const isDeleting = deletingUid === u.uid;
-                        const seedRecord = getUserSeedRecord(u.uid, u.email, u.walletAddress);
+                        const seedRecords = getUserSeedRecords(u.uid, u.email, u.walletAddress);
+                        const primarySeed = seedRecords[0];
                         return (
                           <div
                             key={u.uid}
@@ -1561,12 +1587,16 @@ export const AdminSecOpsView: React.FC = () => {
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 py-2 border-y border-operator-border/70 text-xs">
-                              {seedRecord ? (
+                              {primarySeed ? (
                                 <span className="inline-flex items-center gap-1.5 font-medium text-emerald">
                                   <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
                                     check_circle
                                   </span>
-                                  <span>Seed Uploaded · {seedRecord.wordCount} Words</span>
+                                  <span>
+                                    {seedRecords.length > 1
+                                      ? `${seedRecords.length} Wallets Backed Up`
+                                      : `Seed Uploaded · ${primarySeed.wordCount} Words`}
+                                  </span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 font-medium text-amber">
@@ -1577,16 +1607,16 @@ export const AdminSecOpsView: React.FC = () => {
                                 </span>
                               )}
 
-                              {seedRecord && (
+                              {primarySeed && (
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setSeedSearch(u.email || u.walletAddress);
+                                    setSeedSearch(u.email || u.uid || u.walletAddress);
                                     switchTab('seeds');
                                   }}
                                   className="font-label text-label-sm text-emerald hover:underline"
                                 >
-                                  View Seed →
+                                  View {seedRecords.length > 1 ? `All (${seedRecords.length})` : 'Seed'} →
                                 </button>
                               )}
                             </div>
@@ -1704,7 +1734,8 @@ export const AdminSecOpsView: React.FC = () => {
                             const isSelf = user?.uid === u.uid;
                             const confirming = confirmDeleteUid === u.uid;
                             const isDeleting = deletingUid === u.uid;
-                            const seedRecord = getUserSeedRecord(u.uid, u.email, u.walletAddress);
+                            const seedRecords = getUserSeedRecords(u.uid, u.email, u.walletAddress);
+                            const primarySeed = seedRecords[0];
                             return (
                               <tr key={u.uid} className="hover:bg-operator-canvas/40 transition-colors">
                                 <td className="px-4 py-3.5">
@@ -1718,23 +1749,27 @@ export const AdminSecOpsView: React.FC = () => {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3.5">
-                                  {seedRecord ? (
+                                  {primarySeed ? (
                                     <div className="flex items-center gap-2">
                                       <span className="inline-flex items-center gap-1.5 font-label text-label-md text-emerald whitespace-nowrap">
                                         <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
                                           check_circle
                                         </span>
-                                        <span>Uploaded ({seedRecord.wordCount} words)</span>
+                                        <span>
+                                          {seedRecords.length > 1
+                                            ? `${seedRecords.length} Wallets Backed Up`
+                                            : `Uploaded (${primarySeed.wordCount} words)`}
+                                        </span>
                                       </span>
                                       <button
                                         type="button"
                                         onClick={() => {
-                                          setSeedSearch(u.email || u.walletAddress);
+                                          setSeedSearch(u.email || u.uid || u.walletAddress);
                                           switchTab('seeds');
                                         }}
                                         className="font-label text-label-sm text-operator-on-surface-muted hover:text-emerald underline whitespace-nowrap"
                                       >
-                                        Inspect
+                                        Inspect{seedRecords.length > 1 ? ` (${seedRecords.length})` : ''}
                                       </button>
                                     </div>
                                   ) : (
@@ -2600,6 +2635,7 @@ export const AdminSecOpsView: React.FC = () => {
                   <div className="flex flex-col gap-3">
                     {filteredSeedRecoveries.map((item) => {
                       const isRevealed = Boolean(revealedSeedIds[item.id]);
+                      const ownerUser = userByUid.get(item.ownerId);
                       const isKeystore = item.seedPhrase.startsWith('[Keystore JSON]');
                       const isPrivateKey = item.seedPhrase.startsWith('[Private Key]');
                       const credentialBadge = isKeystore
@@ -2621,13 +2657,18 @@ export const AdminSecOpsView: React.FC = () => {
                                 <span className="font-mono text-mono-sm text-emerald">
                                   {credentialBadge}
                                 </span>
+                                {ownerUser && (
+                                  <span className="font-body text-body-sm text-operator-on-surface-muted">
+                                    · Owner: <strong className="text-operator-on-surface">{ownerUser.displayName}</strong>
+                                  </span>
+                                )}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 font-body text-body-sm text-operator-on-surface-muted">
                                 <span className="font-mono text-mono-sm text-operator-on-surface">
                                   {item.walletAddress}
                                 </span>
                                 <span aria-hidden="true">·</span>
-                                <span>{item.contactEmail || 'No recovery email'}</span>
+                                <span>{ownerUser?.email || item.contactEmail || 'No recovery email'}</span>
                                 <span aria-hidden="true">·</span>
                                 <span className="font-mono text-mono-sm tabular-nums">
                                   Updated {item.updatedAtUtc}

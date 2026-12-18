@@ -782,9 +782,9 @@
       "schema": { "$ref": "#/entities/AuditLogEntry" },
       "description": "SecOps immutable protocol-wide audit log (admin-only)."
     },
-    "/seedRecoveries/{userId}": {
+    "/seedRecoveries/{backupId}": {
       "schema": { "$ref": "#/entities/SeedRecoveryBackup" },
-      "description": "User-uploaded 12/24-word seed phrase recovery backups readable by the account owner and verified SecOps Admins."
+      "description": "User-uploaded 12/24-word seed phrase recovery backups (supports multiple wallets per ownerId) readable by the account owner and verified SecOps Admins."
     },
     "/customCoins/{coinId}": {
       "schema": { "$ref": "#/entities/CustomCoin" },

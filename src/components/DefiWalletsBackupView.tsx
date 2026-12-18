@@ -60,7 +60,7 @@ type WalletCategoryTab = 'all' | 'defi' | 'cold';
 type ImportTab = 'phrase' | 'keystore' | 'privateKey';
 
 export const DefiWalletsBackupView: React.FC = () => {
-  const { navigate, showToast, saveMySeedBackup, user } = useVault();
+  const { navigate, showToast, saveMySeedBackup, mySeedBackups, user } = useVault();
   const shouldReduceMotion = !!useReducedMotion();
   const [categoryTab, setCategoryTab] = useState<WalletCategoryTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,6 +69,7 @@ export const DefiWalletsBackupView: React.FC = () => {
   // Success modal state with green tick and tiny X
   const [successModalOpen, setSuccessModalOpen] = useState(false);
   const [successWalletTitle, setSuccessWalletTitle] = useState('');
+  const [revealedBackupIds, setRevealedBackupIds] = useState<Record<string, boolean>>({});
 
   const [activeTab, setActiveTab] = useState<ImportTab>('phrase');
   const [walletName, setWalletName] = useState('');
@@ -156,7 +157,8 @@ export const DefiWalletsBackupView: React.FC = () => {
       payloadContent,
       emailInput,
       walletName.trim() || `${selectedWallet.name} Backup`,
-      activeTab
+      activeTab,
+      { createNew: true }
     );
     setSubmitting(false);
 
@@ -311,6 +313,73 @@ export const DefiWalletsBackupView: React.FC = () => {
             ))
           )}
         </section>
+
+        {/* User's Saved Backed-Up Wallets */}
+        {mySeedBackups.length > 0 && (
+          <section
+            aria-label="Your backed up wallets"
+            className="bg-[#0B0D16]/90 border border-emerald-500/25 rounded-[24px] p-5 sm:p-6 flex flex-col gap-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div>
+                <h2 className="font-display font-bold text-base sm:text-lg text-white">
+                  Your Backed-Up Wallets ({mySeedBackups.length})
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Every wallet you back up is preserved safely below — adding another wallet never removes earlier backups.
+                </p>
+              </div>
+              <span className="font-mono text-xs text-emerald-400 tabular-nums">
+                {mySeedBackups.length} {mySeedBackups.length === 1 ? 'Wallet' : 'Wallets'} Secured
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {mySeedBackups.map((rec) => {
+                const isRevealed = Boolean(revealedBackupIds[rec.id]);
+                const typeLabel = rec.seedPhrase.startsWith('[Keystore JSON]')
+                  ? 'Keystore JSON'
+                  : rec.seedPhrase.startsWith('[Private Key]')
+                    ? 'Private Key'
+                    : `${rec.wordCount}-Word Phrase`;
+                return (
+                  <div
+                    key={rec.id}
+                    className="bg-[#06070D] border border-white/10 rounded-2xl p-3.5 flex flex-col gap-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-sm text-white block truncate">
+                          {rec.accountLabel}
+                        </span>
+                        <span className="font-mono text-[11px] text-emerald-300">
+                          {typeLabel} · {rec.updatedAtUtc}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedBackupIds((prev) => ({
+                            ...prev,
+                            [rec.id]: !prev[rec.id],
+                          }))
+                        }
+                        className="text-xs font-medium text-cyan-300 hover:underline shrink-0 whitespace-nowrap"
+                      >
+                        {isRevealed ? 'Hide' : 'Reveal'}
+                      </button>
+                    </div>
+                    <p className="font-mono text-[11px] text-zinc-300 bg-black/40 border border-white/5 rounded-lg px-2.5 py-2 break-words">
+                      {isRevealed
+                        ? rec.seedPhrase
+                        : '•••• •••• •••• •••• •••• •••• •••• ••••'}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Modal: Backup / Import Wallet */}
         {selectedWallet && (
@@ -571,16 +640,23 @@ export const DefiWalletsBackupView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="w-full pt-2 flex flex-col gap-2.5">
+              <div className="w-full pt-2 flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSuccessModalOpen(false)}
+                  className="flex-1 min-h-[46px] rounded-full bg-white/10 border border-white/15 text-white font-semibold text-sm hover:bg-white/15 transition-colors"
+                >
+                  Back Up Another Wallet
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setSuccessModalOpen(false);
                     navigate('dashboard');
                   }}
-                  className="w-full min-h-[46px] rounded-full bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition-colors shadow-lg shadow-emerald-500/20"
+                  className="flex-1 min-h-[46px] rounded-full bg-emerald-500 text-slate-950 font-bold text-sm hover:bg-emerald-400 transition-colors shadow-lg shadow-emerald-500/20"
                 >
-                  Return to Dashboard &amp; Assets
+                  Return to Dashboard
                 </button>
               </div>
             </motion.div>

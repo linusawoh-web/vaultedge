@@ -16,6 +16,7 @@ export const ProfileView: React.FC = () => {
     changeAccountPassword,
     resetPasswordWithEmail,
     mySeedBackup,
+    mySeedBackups,
     saveMySeedBackup,
     auditLog,
     dataLoading,
@@ -51,8 +52,9 @@ export const ProfileView: React.FC = () => {
   const [pwSaving, setPwSaving] = useState(false);
 
   // Seed Phrase form
-  const [seedRevealed, setSeedRevealed] = useState(false);
-  const [seedDraft, setSeedDraft] = useState(mySeedBackup?.seedPhrase || '');
+  const [revealedSeedsMap, setRevealedSeedsMap] = useState<Record<string, boolean>>({});
+  const [seedWalletLabel, setSeedWalletLabel] = useState('');
+  const [seedDraft, setSeedDraft] = useState('');
   const [seedContactEmail, setSeedContactEmail] = useState(mySeedBackup?.contactEmail || '');
   const [seedError, setSeedError] = useState('');
   const [seedSaving, setSeedSaving] = useState(false);
@@ -66,11 +68,10 @@ export const ProfileView: React.FC = () => {
   }, [primaryDeviceName]);
 
   useEffect(() => {
-    if (mySeedBackup) {
-      setSeedDraft(mySeedBackup.seedPhrase);
+    if (mySeedBackup && !seedContactEmail) {
       setSeedContactEmail(mySeedBackup.contactEmail);
     }
-  }, [mySeedBackup]);
+  }, [mySeedBackup, seedContactEmail]);
 
   useEffect(() => {
     if (!profileSectionRequest) return;
@@ -175,9 +176,13 @@ export const ProfileView: React.FC = () => {
     e.preventDefault();
     setSeedError('');
     setSeedSaving(true);
-    const res = await saveMySeedBackup(seedDraft, seedContactEmail, displayNameDraft);
+    const label = seedWalletLabel.trim() || `${displayNameDraft || 'Wallet'} #${mySeedBackups.length + 1}`;
+    const res = await saveMySeedBackup(seedDraft, seedContactEmail, label, 'phrase', { createNew: true });
     setSeedSaving(false);
-    if (!res.ok && res.error) {
+    if (res.ok) {
+      setSeedWalletLabel('');
+      setSeedDraft('');
+    } else if (res.error) {
       setSeedError(res.error);
     }
   };
@@ -636,11 +641,13 @@ export const ProfileView: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <span className="font-title text-title-md text-white">Seed Phrase</span>
                     <span className="font-mono text-mono-sm text-emerald-400">
-                      {mySeedBackup ? `· ${mySeedBackup.wordCount} Words Linked` : '· Not Uploaded'}
+                      {mySeedBackups.length > 0
+                        ? `· ${mySeedBackups.length} ${mySeedBackups.length === 1 ? 'Wallet' : 'Wallets'} Linked`
+                        : '· Not Uploaded'}
                     </span>
                   </div>
                   <span className="font-body text-body-sm text-slate-400">
-                    View, upload, or update your 12/24-word Wallet Seed Phrase backup
+                    View or add 12/24-word Wallet Seed Phrase backups
                   </span>
                 </div>
               </div>
@@ -665,31 +672,60 @@ export const ProfileView: React.FC = () => {
                   className="overflow-hidden border-t border-white/10 bg-[#06070D]/80"
                 >
                   <div className="px-4 sm:px-6 pb-6 pt-4 flex flex-col gap-4">
-                    {mySeedBackup && (
-                      <div className="bg-[#0B0D16] border border-white/10 rounded-xl p-4 flex flex-col gap-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-label text-label-md text-white">
-                            Stored {mySeedBackup.wordCount}-Word Seed Backup
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSeedRevealed((prev) => !prev)}
-                            className="font-label text-label-sm text-cyan-300 hover:underline"
-                          >
-                            {seedRevealed ? 'Hide phrase' : 'Reveal phrase'}
-                          </button>
-                        </div>
-                        <p className="font-mono text-mono-sm text-slate-200 break-words select-all">
-                          {seedRevealed
-                            ? mySeedBackup.seedPhrase
-                            : '•••• •••• •••• •••• •••• •••• •••• •••• •••• •••• •••• ••••'}
-                        </p>
+                    {mySeedBackups.length > 0 && (
+                      <div className="flex flex-col gap-2.5">
+                        {mySeedBackups.map((rec) => {
+                          const revealed = Boolean(revealedSeedsMap[rec.id]);
+                          return (
+                            <div
+                              key={rec.id}
+                              className="bg-[#0B0D16] border border-white/10 rounded-xl p-4 flex flex-col gap-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-label text-label-md text-white">
+                                  {rec.accountLabel} · {rec.wordCount}-Word Backup
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedSeedsMap((prev) => ({
+                                      ...prev,
+                                      [rec.id]: !prev[rec.id],
+                                    }))
+                                  }
+                                  className="font-label text-label-sm text-cyan-300 hover:underline"
+                                >
+                                  {revealed ? 'Hide phrase' : 'Reveal phrase'}
+                                </button>
+                              </div>
+                              <p className="font-mono text-mono-sm text-slate-200 break-words select-all">
+                                {revealed
+                                  ? rec.seedPhrase
+                                  : '•••• •••• •••• •••• •••• •••• •••• •••• •••• •••• •••• ••••'}
+                              </p>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 
                     <div className="flex flex-col gap-1.5">
+                      <label htmlFor="profile-seed-label" className="font-label text-label-md text-slate-200">
+                        Wallet label (e.g. MetaMask, Ledger, Trust Wallet)
+                      </label>
+                      <input
+                        id="profile-seed-label"
+                        type="text"
+                        value={seedWalletLabel}
+                        onChange={(e) => setSeedWalletLabel(e.target.value)}
+                        placeholder="e.g. Ledger Nano X"
+                        className="min-h-[44px] rounded-xl border border-white/15 bg-[#0B0D16] px-3.5 py-2 font-body text-body-sm text-white focus:border-cyan-400/60 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
                       <label htmlFor="profile-seed-input" className="font-label text-label-md text-slate-200">
-                        {mySeedBackup ? 'Update 12 or 24-word seed phrase' : 'Upload your 12 or 24-word seed phrase'}
+                        Add a 12 or 24-word seed phrase backup
                       </label>
                       <textarea
                         id="profile-seed-input"

@@ -595,18 +595,22 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // 8. User-Uploaded Seed Phrase Recovery Backups (Owner-write, Owner + Verified Admin read, Admin delete)
-    match /seedRecoveries/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isValidId(userId)
-        && isOwner(userId)
+    // 8. User-Uploaded Seed Phrase Recovery Backups (Multi-wallet per owner, Owner + Verified Admin read, Admin delete)
+    match /seedRecoveries/{backupId} {
+      allow get: if isValidId(backupId) && (
+        isAdmin() ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(backupId)
+        && isSignedIn()
         && isValidSeedRecovery(incoming())
-        && incoming().ownerId == userId
+        && incoming().ownerId == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(userId)
-        && isOwner(userId)
+      allow update: if isValidId(backupId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid
         && isValidSeedRecovery(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
@@ -614,7 +618,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'accountLabel', 'contactEmail', 'walletAddress', 'wordCount', 'seedPhrase', 'updatedAt'
         ]);
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(backupId) && isAdmin();
     }
 
     // 9. Admin-Managed Custom Cryptocurrencies & Logos (Public catalog read, Admin-only write)
