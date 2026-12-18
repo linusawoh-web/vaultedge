@@ -761,6 +761,8 @@
         "updatedAtIso": { "type": "string", "minLength": 1, "maxLength": 48 },
         "lastMessageAtIso": { "type": "string", "minLength": 1, "maxLength": 48 },
         "lastMessagePreview": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "unreadForAdmin": { "type": "number" },
+        "unreadForVisitor": { "type": "number" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -768,7 +770,7 @@
         "id", "shortCode", "visitorName", "visitorEmail", "userId", "isGuest",
         "country", "countryCode", "city", "flag", "page", "status",
         "createdAtIso", "updatedAtIso", "lastMessageAtIso", "lastMessagePreview",
-        "createdAt", "updatedAt"
+        "unreadForAdmin", "unreadForVisitor", "createdAt", "updatedAt"
       ]
     },
     "SupportMessage": {

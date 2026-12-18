@@ -684,6 +684,9 @@ function deliverAdminReply(thread: SupportThread, text: string, channel: 'web' |
 
   broadcastToVisitor(thread.id, 'message:new', { message: msg, thread: sanitizeThreadForVisitor(thread) });
   broadcastToAdmins('message:new', { message: msg, thread: sanitizeThreadForAdmin(thread) });
+  if (channel === 'telegram') {
+    broadcastToAdmins('telegram:reply', { message: msg, thread: sanitizeThreadForAdmin(thread) });
+  }
   return msg;
 }
 
@@ -1467,6 +1470,84 @@ async function startServer() {
       return;
     }
     res.json({ ok: true, messageId: msgId, telegram: telegramState });
+  });
+
+  // Best-effort Telegram relay for Firestore-backed Live Support threads (works across dev & shared hosting)
+  app.post('/api/support/telegram/notify', async (req, res) => {
+    const ipKey = `tg-relay:${extractClientIp(req)}`;
+    if (!allowRateLimit(ipKey, 40, 60_000)) {
+      res.status(429).json({ ok: false, error: 'Rate limit exceeded' });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      event?: string;
+      thread?: Partial<PublicSupportThread>;
+      message?: Partial<SupportMessage>;
+    };
+    const rawThread = body.thread;
+    const id = clampText(rawThread?.id, 80);
+    if (!id || !/^sup-[a-f0-9]{16,40}$/.test(id)) {
+      res.status(400).json({ ok: false, error: 'Invalid thread identifier' });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const shortCode = clampText(rawThread?.shortCode, 12).toUpperCase() || generateShortCode();
+    let thread = supportThreads.get(id);
+    if (!thread) {
+      thread = {
+        id,
+        shortCode,
+        visitorTokenHash: hashToken(crypto.randomBytes(32).toString('hex')),
+        visitorName: clampText(rawThread?.visitorName, 80) || `Guest #${shortCode}`,
+        visitorEmail: clampText(rawThread?.visitorEmail, 160),
+        userId: clampText(rawThread?.userId, 128),
+        isGuest: rawThread?.isGuest !== false,
+        country: clampText(rawThread?.country, 64) || 'Unknown Location',
+        countryCode: clampText(rawThread?.countryCode, 8),
+        city: clampText(rawThread?.city, 64),
+        flag: clampText(rawThread?.flag, 16) || '🌍',
+        page: clampText(rawThread?.page, 80) || 'Website',
+        status: rawThread?.status === 'resolved' ? 'resolved' : 'open',
+        createdAt: clampText(rawThread?.createdAt, 48) || nowIso,
+        updatedAt: nowIso,
+        lastMessageAt: nowIso,
+        lastMessagePreview: clampText(rawThread?.lastMessagePreview, 140),
+        unreadForAdmin: 1,
+        unreadForVisitor: 0,
+        visitorAlertSent: false,
+        lastTelegramMessageId: null,
+        messages: [],
+      };
+      supportThreads.set(id, thread);
+      threadIdByShortCode.set(shortCode, id);
+    } else {
+      if (rawThread?.visitorName) thread.visitorName = clampText(rawThread.visitorName, 80);
+      if (rawThread?.visitorEmail) thread.visitorEmail = clampText(rawThread.visitorEmail, 160);
+      if (rawThread?.page) thread.page = clampText(rawThread.page, 80);
+      if (rawThread?.country) thread.country = clampText(rawThread.country, 64);
+      if (rawThread?.city) thread.city = clampText(rawThread.city, 64);
+      if (rawThread?.flag) thread.flag = clampText(rawThread.flag, 16);
+    }
+
+    if (body.event === 'open' && !thread.visitorAlertSent) {
+      thread.visitorAlertSent = true;
+      void notifyAdminOfVisitorOpen(thread);
+    } else if (body.event === 'message' && body.message?.text) {
+      const msg: SupportMessage = {
+        id: clampText(body.message.id, 80) || `msg-${crypto.randomBytes(6).toString('hex')}`,
+        threadId: thread.id,
+        sender: 'visitor',
+        channel: 'web',
+        senderName: thread.visitorName,
+        text: clampText(body.message.text, 2000),
+        createdAt: clampText(body.message.createdAt, 48) || nowIso,
+      };
+      void notifyAdminOfVisitorMessage(thread, msg);
+    }
+
+    res.json({ ok: true, telegramConfigured: telegramState.configured });
   });
 
   app.post('/api/support/telegram/webhook', async (req, res) => {

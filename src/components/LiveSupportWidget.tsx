@@ -1,8 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  collection,
+  doc,
+  getDoc,
+  increment,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
 import { MessageCircle, Send, X, Minimize2, User as UserIcon, CheckCheck } from 'lucide-react';
+import { db } from '../firebase';
 import { useVault } from '../context/VaultContext';
 import { playSupportChime } from '../utils/supportAudio';
+import {
+  detectVisitorCountryClient,
+  generateSupportCapabilityId,
+  generateSupportMessageId,
+  generateTicketShortCode,
+  safeJsonFetch,
+} from '../utils/supportGeo';
 import {
   formatChatClock,
   SCREEN_LABELS,
@@ -10,12 +31,7 @@ import {
   SupportThread,
 } from '../utils/supportTypes';
 
-const STORAGE_KEY = 'wtlb_support_session_v1';
-
-interface StoredSupportSession {
-  threadId: string;
-  visitorToken: string;
-}
+const STORAGE_KEY = 'wtlb_support_thread_id_v2';
 
 const STARTER_PROMPTS = [
   'How do I back up my wallet?',
@@ -24,29 +40,25 @@ const STARTER_PROMPTS = [
   'Question about my withdrawal',
 ];
 
-function readStoredSession(): StoredSupportSession | null {
+function readStoredThreadId(): string | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSupportSession>;
-    if (typeof parsed.threadId === 'string' && typeof parsed.visitorToken === 'string') {
-      return { threadId: parsed.threadId, visitorToken: parsed.visitorToken };
-    }
+    const val = localStorage.getItem(STORAGE_KEY);
+    if (val && /^sup-[a-f0-9]{16,40}$/.test(val)) return val;
     return null;
   } catch {
     return null;
   }
 }
 
-function saveStoredSession(session: StoredSupportSession): void {
+function saveStoredThreadId(id: string): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    localStorage.setItem(STORAGE_KEY, id);
   } catch {
-    // Ignore storage quota errors
+    // ignore storage errors
   }
 }
 
-function clearStoredSession(): void {
+function clearStoredThreadId(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -54,23 +66,47 @@ function clearStoredSession(): void {
   }
 }
 
+function docDataToThread(id: string, data: Record<string, unknown>, messages: SupportMessage[]): SupportThread {
+  const nowIso = new Date().toISOString();
+  return {
+    id,
+    shortCode: String(data.shortCode || '0000'),
+    visitorName: String(data.visitorName || 'Guest'),
+    visitorEmail: String(data.visitorEmail || ''),
+    userId: String(data.userId || ''),
+    isGuest: data.isGuest !== false,
+    country: String(data.country || 'Unknown Location'),
+    countryCode: String(data.countryCode || ''),
+    city: String(data.city || ''),
+    flag: String(data.flag || '🌍'),
+    page: String(data.page || 'Website'),
+    status: data.status === 'resolved' ? 'resolved' : 'open',
+    createdAt: String(data.createdAtIso || nowIso),
+    updatedAt: String(data.updatedAtIso || nowIso),
+    lastMessageAt: String(data.lastMessageAtIso || data.updatedAtIso || nowIso),
+    lastMessagePreview: String(data.lastMessagePreview || ''),
+    unreadForAdmin: Number(data.unreadForAdmin || 0),
+    unreadForVisitor: Number(data.unreadForVisitor || 0),
+    visitorOnline: true,
+    messages,
+  };
+}
+
 export const LiveSupportWidget: React.FC = () => {
   const { screen, user } = useVault();
   const shouldReduceMotion = !!useReducedMotion();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [thread, setThread] = useState<SupportThread | null>(null);
-  const [sessionCreds, setSessionCreds] = useState<StoredSupportSession | null>(() =>
-    readStoredSession()
-  );
+  const [threadId, setThreadId] = useState<string | null>(() => readStoredThreadId());
+  const [threadData, setThreadData] = useState<Record<string, unknown> | null>(null);
+  const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [loadingSession, setLoadingSession] = useState(false);
-  const [connectionState, setConnectionState] = useState<'idle' | 'connecting' | 'live' | 'reconnecting'>('idle');
+  const [connectionState, setConnectionState] = useState<'idle' | 'connecting' | 'live' | 'error'>('idle');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [errorText, setErrorText] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Optional guest details so visitors can optionally share name/email without creating an account
   const [showContactForm, setShowContactForm] = useState(false);
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
@@ -79,15 +115,18 @@ export const LiveSupportWidget: React.FC = () => {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const isOpenRef = useRef(isOpen);
   const sessionInitInFlightRef = useRef(false);
+  const seenAdminMsgIdsRef = useRef<Set<string>>(new Set());
+  const initialMsgLoadRef = useRef(true);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
   }, [isOpen]);
 
-  // Hide floating visitor widget inside Admin console (admin uses the Live Support inbox tab instead)
   const hiddenOnScreen = screen === 'admin-secops';
   const hasBottomTaskbar = Boolean(user) && screen !== 'landing' && screen !== 'auth' && screen !== 'admin-secops';
   const currentPageLabel = SCREEN_LABELS[screen] || 'Website';
+
+  const thread = threadId && threadData ? docDataToThread(threadId, threadData, messages) : null;
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
@@ -101,246 +140,353 @@ export const LiveSupportWidget: React.FC = () => {
       }, 80);
       return () => clearTimeout(t);
     }
-  }, [isOpen, thread?.messages.length, scrollToBottom]);
+  }, [isOpen, messages.length, scrollToBottom]);
 
-  // Silently hydrate existing session on mount so unread replies show on the floating button
+  // Real-time Firestore listener for the visitor's own thread + messages
   useEffect(() => {
-    if (!sessionCreds || thread) return;
-    let cancelled = false;
-    fetch(
-      `/api/support/thread?threadId=${encodeURIComponent(sessionCreds.threadId)}&token=${encodeURIComponent(sessionCreds.visitorToken)}`
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { ok?: boolean; thread?: SupportThread } | null) => {
-        if (cancelled) return;
-        if (data?.ok && data.thread) {
-          setThread(data.thread);
-          setUnreadCount(data.thread.unreadForVisitor || 0);
-        } else {
-          clearStoredSession();
-          setSessionCreds(null);
-        }
-      })
-      .catch(() => {
-        // Keep stored creds for retry when user opens widget
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionCreds, thread]);
+    if (!threadId || hiddenOnScreen) return;
 
-  // Maintain live Server-Sent Events stream once session exists
-  useEffect(() => {
-    if (!sessionCreds || hiddenOnScreen) return;
-    const url = `/api/support/stream/visitor?threadId=${encodeURIComponent(sessionCreds.threadId)}&token=${encodeURIComponent(sessionCreds.visitorToken)}`;
-    let es: EventSource | null = null;
-    let closed = false;
-
+    initialMsgLoadRef.current = true;
     setConnectionState('connecting');
-    es = new EventSource(url);
 
-    es.onopen = () => {
-      if (!closed) setConnectionState('live');
-    };
-
-    es.addEventListener('init', (evt) => {
-      if (closed) return;
-      try {
-        const data = JSON.parse((evt as MessageEvent).data) as { thread?: SupportThread };
-        if (data.thread) {
-          setThread(data.thread);
-          setUnreadCount(isOpenRef.current ? 0 : data.thread.unreadForVisitor || 0);
-          setConnectionState('live');
+    const threadRef = doc(db, 'supportThreads', threadId);
+    const unsubThread = onSnapshot(
+      threadRef,
+      (snap) => {
+        if (!snap.exists()) {
+          clearStoredThreadId();
+          setThreadId(null);
+          setThreadData(null);
+          setMessages([]);
+          setConnectionState('idle');
+          return;
         }
-      } catch {
-        // ignore
+        const data = snap.data() as Record<string, unknown>;
+        setThreadData(data);
+        setConnectionState('live');
+        const unread = Number(data.unreadForVisitor || 0);
+        if (!isOpenRef.current) {
+          setUnreadCount(unread);
+        } else if (unread > 0) {
+          const nowIso = new Date().toISOString();
+          void updateDoc(threadRef, {
+            unreadForVisitor: 0,
+            updatedAtIso: nowIso,
+            updatedAt: serverTimestamp(),
+          }).catch(() => undefined);
+        }
+      },
+      () => {
+        setConnectionState('error');
       }
-    });
+    );
 
-    es.addEventListener('thread:upsert', (evt) => {
-      if (closed) return;
-      try {
-        const data = JSON.parse((evt as MessageEvent).data) as { thread?: SupportThread };
-        if (data.thread) {
-          setThread(data.thread);
-          if (!isOpenRef.current) {
-            setUnreadCount(data.thread.unreadForVisitor || 0);
+    const msgsQuery = query(
+      collection(db, 'supportThreads', threadId, 'messages'),
+      where('threadId', '==', threadId),
+      limit(120)
+    );
+    const unsubMsgs = onSnapshot(
+      msgsQuery,
+      (snap) => {
+        const next: SupportMessage[] = snap.docs
+          .map((d): SupportMessage => {
+            const md = d.data() as Record<string, unknown>;
+            const sender: SupportMessage['sender'] =
+              md.sender === 'admin' || md.sender === 'system' ? md.sender : 'visitor';
+            const channel: SupportMessage['channel'] =
+              md.channel === 'telegram' ? 'telegram' : 'web';
+            return {
+              id: String(md.id || d.id),
+              threadId,
+              sender,
+              channel,
+              senderName: String(md.senderName || 'Support Team'),
+              text: String(md.text || ''),
+              createdAt: String(md.createdAtIso || new Date().toISOString()),
+            };
+          })
+          .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+
+        // Chime when a brand-new admin reply arrives after initial load
+        if (initialMsgLoadRef.current) {
+          next.forEach((m) => {
+            if (m.sender === 'admin') seenAdminMsgIdsRef.current.add(m.id);
+          });
+          initialMsgLoadRef.current = false;
+        } else {
+          let hasNewAdminReply = false;
+          for (const m of next) {
+            if (m.sender === 'admin' && !seenAdminMsgIdsRef.current.has(m.id)) {
+              seenAdminMsgIdsRef.current.add(m.id);
+              hasNewAdminReply = true;
+            }
+          }
+          if (hasNewAdminReply) {
+            playSupportChime('visitor');
+            if (!isOpenRef.current) {
+              setUnreadCount((prev) => prev + 1);
+            }
           }
         }
-      } catch {
-        // ignore
-      }
-    });
 
-    es.addEventListener('message:new', (evt) => {
-      if (closed) return;
-      try {
-        const data = JSON.parse((evt as MessageEvent).data) as {
-          message?: SupportMessage;
-          thread?: SupportThread;
-        };
-        if (data.thread) {
-          setThread(data.thread);
-        }
-        if (data.message && data.message.sender === 'admin') {
-          playSupportChime('visitor');
-          if (!isOpenRef.current) {
-            setUnreadCount((prev) => Math.max(prev + 1, data.thread?.unreadForVisitor || 1));
-          } else {
-            void fetch('/api/support/visitor/read', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                threadId: sessionCreds.threadId,
-                visitorToken: sessionCreds.visitorToken,
-              }),
-            }).catch(() => undefined);
-          }
-        }
-      } catch {
-        // ignore
+        setMessages(next);
+        setConnectionState('live');
+      },
+      () => {
+        // Keep thread state readable even if transient listener issue occurs
       }
-    });
-
-    es.onerror = () => {
-      if (!closed) {
-        setConnectionState('reconnecting');
-      }
-    };
+    );
 
     return () => {
-      closed = true;
-      es?.close();
+      unsubThread();
+      unsubMsgs();
     };
-  }, [sessionCreds, hiddenOnScreen]);
+  }, [threadId, hiddenOnScreen]);
 
-  const ensureSession = useCallback(
-    async (visitorOpened = true): Promise<StoredSupportSession | null> => {
-      if (sessionInitInFlightRef.current) return sessionCreds;
-      sessionInitInFlightRef.current = true;
-      setLoadingSession(true);
-      setErrorText('');
+  const ensureSession = useCallback(async (): Promise<string | null> => {
+    if (threadId) {
       try {
-        const locale = typeof navigator !== 'undefined' ? navigator.language || '' : '';
-        const timezone =
-          typeof Intl !== 'undefined'
-            ? Intl.DateTimeFormat().resolvedOptions().timeZone || ''
-            : '';
-
-        const res = await fetch('/api/support/session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            threadId: sessionCreds?.threadId || undefined,
-            visitorToken: sessionCreds?.visitorToken || undefined,
-            visitorOpened,
-            page: currentPageLabel,
-            locale,
-            timezone,
-            userId: user?.uid || '',
-            visitorName: user ? user.displayName || '' : guestName.trim(),
-            visitorEmail: user ? user.email || '' : guestEmail.trim(),
-          }),
-        });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          threadId?: string;
-          visitorToken?: string;
-          thread?: SupportThread;
-          error?: string;
-        };
-        if (!res.ok || !data.ok || !data.threadId || !data.visitorToken || !data.thread) {
-          throw new Error(data.error || 'Could not connect to Live Support.');
+        const existingSnap = await getDoc(doc(db, 'supportThreads', threadId));
+        if (existingSnap.exists()) {
+          const nowIso = new Date().toISOString();
+          const data = existingSnap.data() as Record<string, unknown>;
+          const patch: Record<string, unknown> = {
+            page: currentPageLabel.slice(0, 100),
+            unreadForVisitor: 0,
+            updatedAtIso: nowIso,
+            updatedAt: serverTimestamp(),
+          };
+          if (user) {
+            patch.userId = user.uid.slice(0, 128);
+            patch.visitorEmail = (user.email || '').slice(0, 200);
+            patch.visitorName = (user.displayName || user.email?.split('@')[0] || data.visitorName || 'User').toString().slice(0, 120);
+            patch.isGuest = false;
+          } else {
+            if (guestName.trim()) patch.visitorName = guestName.trim().slice(0, 120);
+            if (guestEmail.trim()) patch.visitorEmail = guestEmail.trim().slice(0, 200);
+          }
+          await updateDoc(doc(db, 'supportThreads', threadId), patch).catch(() => undefined);
+          return threadId;
         }
-        const nextCreds = { threadId: data.threadId, visitorToken: data.visitorToken };
-        saveStoredSession(nextCreds);
-        setSessionCreds(nextCreds);
-        setThread(data.thread);
-        setUnreadCount(0);
-        return nextCreds;
-      } catch (err) {
-        setErrorText(err instanceof Error ? err.message : 'Unable to connect to Live Support.');
-        return null;
-      } finally {
-        setLoadingSession(false);
-        sessionInitInFlightRef.current = false;
+      } catch {
+        // fall through to create a fresh thread
       }
-    },
-    [sessionCreds, currentPageLabel, user, guestName, guestEmail]
-  );
+    }
+
+    if (sessionInitInFlightRef.current) return threadId;
+    sessionInitInFlightRef.current = true;
+    setLoadingSession(true);
+    setErrorText('');
+
+    try {
+      const geo = await detectVisitorCountryClient();
+      const newId = generateSupportCapabilityId();
+      const shortCode = generateTicketShortCode();
+      const nowIso = new Date().toISOString();
+      const isGuest = !user;
+      const visitorName = (
+        user
+          ? user.displayName || user.email?.split('@')[0] || `User #${shortCode}`
+          : guestName.trim() || `Guest #${shortCode}`
+      ).slice(0, 120);
+      const visitorEmail = (user ? user.email || '' : guestEmail.trim()).slice(0, 200);
+      const welcomeId = generateSupportMessageId();
+      const welcomeText = 'Welcome to Live Support! Ask any question below—our team has been notified and will reply right here.';
+
+      const threadPayload = {
+        id: newId,
+        shortCode,
+        visitorName,
+        visitorEmail,
+        userId: user ? user.uid.slice(0, 128) : '',
+        isGuest,
+        country: geo.country || 'Unknown Location',
+        countryCode: geo.countryCode || '',
+        city: geo.city || '',
+        flag: geo.flag || '🌍',
+        page: currentPageLabel.slice(0, 100),
+        status: 'open' as const,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+        lastMessageAtIso: nowIso,
+        lastMessagePreview: `Opened Live Support on ${currentPageLabel}`.slice(0, 200),
+        unreadForAdmin: 1,
+        unreadForVisitor: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      const welcomePayload = {
+        id: welcomeId,
+        threadId: newId,
+        sender: 'system' as const,
+        channel: 'web' as const,
+        senderName: 'Support Team',
+        text: welcomeText,
+        createdAtIso: nowIso,
+        createdAt: serverTimestamp(),
+      };
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'supportThreads', newId), threadPayload);
+      batch.set(doc(db, 'supportThreads', newId, 'messages', welcomeId), welcomePayload);
+      await batch.commit();
+
+      saveStoredThreadId(newId);
+      setThreadId(newId);
+      setConnectionState('live');
+      setUnreadCount(0);
+
+      // Fire-and-forget best-effort Telegram alert relay (silent if /api/* is unavailable on static hosting)
+      void safeJsonFetch('/api/support/telegram/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'open',
+          thread: {
+            id: newId,
+            shortCode,
+            visitorName,
+            visitorEmail,
+            userId: user?.uid || '',
+            isGuest,
+            country: geo.country,
+            countryCode: geo.countryCode,
+            city: geo.city,
+            flag: geo.flag,
+            page: currentPageLabel,
+            status: 'open',
+            createdAt: nowIso,
+            lastMessagePreview: threadPayload.lastMessagePreview,
+          },
+        }),
+      });
+
+      return newId;
+    } catch (err) {
+      setErrorText(
+        err instanceof Error && !err.message.includes('JSON')
+          ? err.message
+          : 'Unable to connect to Live Support. Please try again.'
+      );
+      setConnectionState('error');
+      return null;
+    } finally {
+      setLoadingSession(false);
+      sessionInitInFlightRef.current = false;
+    }
+  }, [threadId, currentPageLabel, user, guestName, guestEmail]);
 
   const handleOpen = useCallback(() => {
     setIsOpen(true);
     setUnreadCount(0);
-    // Notify admin immediately when visitor clicks Live Support (even before creating an account or typing!)
-    void ensureSession(true);
+    setErrorText('');
+    void ensureSession();
   }, [ensureSession]);
 
   const handleSendMessage = useCallback(
     async (rawText?: string) => {
-      const text = (rawText ?? draft).trim();
+      const text = (rawText ?? draft).trim().slice(0, 2000);
       if (!text || sending) return;
       setSending(true);
       setErrorText('');
       if (!rawText) setDraft('');
 
       try {
-        const creds = sessionCreds ?? (await ensureSession(true));
-        if (!creds) {
+        const activeId = threadId ?? (await ensureSession());
+        if (!activeId) {
           if (!rawText) setDraft(text);
           return;
         }
-        const res = await fetch('/api/support/message', {
+
+        const nowIso = new Date().toISOString();
+        const msgId = generateSupportMessageId();
+        const senderName = (
+          user
+            ? user.displayName || user.email?.split('@')[0] || 'User'
+            : guestName.trim() || String(threadData?.visitorName || 'Guest')
+        ).slice(0, 120);
+
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'supportThreads', activeId, 'messages', msgId), {
+          id: msgId,
+          threadId: activeId,
+          sender: 'visitor',
+          channel: 'web',
+          senderName,
+          text,
+          createdAtIso: nowIso,
+          createdAt: serverTimestamp(),
+        });
+        const threadUpdate: Record<string, unknown> = {
+          visitorName: senderName,
+          page: currentPageLabel.slice(0, 100),
+          status: 'open',
+          lastMessageAtIso: nowIso,
+          lastMessagePreview: text.slice(0, 200),
+          unreadForAdmin: increment(1),
+          unreadForVisitor: 0,
+          updatedAtIso: nowIso,
+          updatedAt: serverTimestamp(),
+        };
+        if (user?.email) {
+          threadUpdate.visitorEmail = user.email.slice(0, 200);
+          threadUpdate.userId = user.uid.slice(0, 128);
+          threadUpdate.isGuest = false;
+        } else if (guestEmail.trim()) {
+          threadUpdate.visitorEmail = guestEmail.trim().slice(0, 200);
+        }
+        batch.update(doc(db, 'supportThreads', activeId), threadUpdate);
+        await batch.commit();
+        setShowContactForm(false);
+
+        // Silent optional Telegram push alert relay
+        void safeJsonFetch('/api/support/telegram/notify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            threadId: creds.threadId,
-            visitorToken: creds.visitorToken,
-            text,
-            page: currentPageLabel,
-            visitorName: user ? user.displayName || '' : guestName.trim() || undefined,
-            visitorEmail: user ? user.email || '' : guestEmail.trim() || undefined,
+            event: 'message',
+            thread: {
+              id: activeId,
+              shortCode: String(threadData?.shortCode || ''),
+              visitorName: senderName,
+              visitorEmail: user?.email || guestEmail.trim() || String(threadData?.visitorEmail || ''),
+              userId: user?.uid || '',
+              isGuest: !user,
+              country: String(threadData?.country || 'Unknown Location'),
+              countryCode: String(threadData?.countryCode || ''),
+              city: String(threadData?.city || ''),
+              flag: String(threadData?.flag || '🌍'),
+              page: currentPageLabel,
+            },
+            message: { id: msgId, text, createdAt: nowIso },
           }),
         });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          thread?: SupportThread;
-          error?: string;
-        };
-        if (!res.ok || !data.ok) {
-          if (res.status === 401) {
-            clearStoredSession();
-            setSessionCreds(null);
-            setThread(null);
-          }
-          throw new Error(data.error || 'Could not send message. Please try again.');
-        }
-        if (data.thread) {
-          setThread(data.thread);
-        }
-        setShowContactForm(false);
-      } catch (err) {
+      } catch {
         if (!rawText) setDraft(text);
-        setErrorText(err instanceof Error ? err.message : 'Message failed to send.');
+        setErrorText('Could not send your message right now. Please try again.');
       } finally {
         setSending(false);
       }
     },
-    [draft, sending, sessionCreds, ensureSession, currentPageLabel, user, guestName, guestEmail]
+    [draft, sending, threadId, threadData, ensureSession, currentPageLabel, user, guestName, guestEmail]
   );
 
   const handleStartNewChat = async () => {
-    clearStoredSession();
-    setSessionCreds(null);
-    setThread(null);
+    clearStoredThreadId();
+    setThreadId(null);
+    setThreadData(null);
+    setMessages([]);
     setDraft('');
     setErrorText('');
-    await ensureSession(true);
+    seenAdminMsgIdsRef.current.clear();
+    await ensureSession();
   };
 
   if (hiddenOnScreen) return null;
 
-  const hasVisitorMessages = (thread?.messages || []).some((m) => m.sender === 'visitor');
+  const hasVisitorMessages = messages.some((m) => m.sender === 'visitor');
 
   return (
     <>
@@ -375,8 +521,8 @@ export const LiveSupportWidget: React.FC = () => {
                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                         connectionState === 'live'
                           ? 'bg-emerald-400'
-                          : connectionState === 'reconnecting'
-                            ? 'bg-amber-400'
+                          : connectionState === 'error'
+                            ? 'bg-rose-400'
                             : 'bg-zinc-500'
                       }`}
                       aria-hidden="true"
@@ -384,7 +530,7 @@ export const LiveSupportWidget: React.FC = () => {
                     <span className="truncate">
                       {connectionState === 'live'
                         ? 'Team online · Instant replies'
-                        : loadingSession
+                        : loadingSession || connectionState === 'connecting'
                           ? 'Connecting to support...'
                           : 'Ready to help · No account needed'}
                     </span>
@@ -457,7 +603,7 @@ export const LiveSupportWidget: React.FC = () => {
 
             {/* Message Feed */}
             <div className="flex-1 min-h-[250px] max-h-[380px] overflow-y-auto px-4 py-4 flex flex-col gap-3">
-              {loadingSession && !thread ? (
+              {loadingSession && messages.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-2 text-zinc-400 py-8">
                   <span
                     className="material-symbols-outlined text-title-lg text-cyan-400 animate-spin"
@@ -469,7 +615,7 @@ export const LiveSupportWidget: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  {(thread?.messages || []).map((msg) => {
+                  {messages.map((msg) => {
                     const isVisitor = msg.sender === 'visitor';
                     const isSystem = msg.sender === 'system';
 

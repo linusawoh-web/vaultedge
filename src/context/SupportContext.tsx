@@ -12,11 +12,13 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  increment,
   limit,
-  orderBy,
+  onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
+  updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
@@ -27,6 +29,7 @@ import {
   requestBrowserNotificationPermission,
   showSupportBrowserNotification,
 } from '../utils/supportAudio';
+import { generateSupportMessageId, safeJsonFetch } from '../utils/supportGeo';
 import {
   SupportMessage,
   SupportThread,
@@ -67,7 +70,6 @@ const DEFAULT_TELEGRAM: TelegramStatusInfo = {
 };
 
 const SupportContext = createContext<SupportContextValue | null>(null);
-
 const SOUND_PREF_KEY = 'wtlb_admin_support_sound';
 
 async function getAdminIdToken(): Promise<string | null> {
@@ -86,14 +88,11 @@ function sortThreadsNewest(list: SupportThread[]): SupportThread[] {
   );
 }
 
-function sanitizeIdForFirestore(id: string): string {
-  return id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 120) || 'id';
-}
-
 export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAdmin, user, navigate, showToast } = useVault();
 
   const [threads, setThreads] = useState<SupportThread[]>([]);
+  const [activeMessages, setActiveMessages] = useState<SupportMessage[]>([]);
   const [telegram, setTelegram] = useState<TelegramStatusInfo>(DEFAULT_TELEGRAM);
   const [streamConnected, setStreamConnected] = useState(false);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -112,9 +111,8 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const soundEnabledRef = useRef(soundEnabled);
   const activeThreadIdRef = useRef(activeThreadId);
-  const hydratedOnceRef = useRef(false);
-  const persistedThreadIdsRef = useRef<Set<string>>(new Set());
-  const persistedMsgIdsRef = useRef<Set<string>>(new Set());
+  const prevThreadSnapshotRef = useRef<Map<string, { unread: number; lastIso: string }>>(new Map());
+  const initialThreadsLoadRef = useRef(true);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -133,129 +131,6 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
-  const persistThreadSnapshot = useCallback(async (thread: SupportThread, newMsg?: SupportMessage) => {
-    if (!isAdmin || !user) return;
-    const tid = sanitizeIdForFirestore(thread.id);
-    try {
-      const ref = doc(db, 'supportThreads', tid);
-      const isNew = !persistedThreadIdsRef.current.has(tid);
-      await setDoc(
-        ref,
-        {
-          id: tid,
-          shortCode: thread.shortCode.slice(0, 12) || '0000',
-          visitorName: (thread.visitorName || 'Guest').slice(0, 120),
-          visitorEmail: (thread.visitorEmail || '').slice(0, 200),
-          userId: (thread.userId || '').slice(0, 128),
-          isGuest: Boolean(thread.isGuest),
-          country: (thread.country || 'Unknown').slice(0, 80),
-          countryCode: (thread.countryCode || '').slice(0, 8),
-          city: (thread.city || '').slice(0, 80),
-          flag: (thread.flag || '🌍').slice(0, 16),
-          page: (thread.page || 'Website').slice(0, 100),
-          status: thread.status === 'resolved' ? 'resolved' : 'open',
-          createdAtIso: (thread.createdAt || new Date().toISOString()).slice(0, 48),
-          updatedAtIso: (thread.updatedAt || new Date().toISOString()).slice(0, 48),
-          lastMessageAtIso: (thread.lastMessageAt || thread.updatedAt || new Date().toISOString()).slice(0, 48),
-          lastMessagePreview: (thread.lastMessagePreview || '').slice(0, 200),
-          ...(isNew ? { createdAt: serverTimestamp() } : {}),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-      persistedThreadIdsRef.current.add(tid);
-
-      const candidates = newMsg ? [newMsg] : thread.messages.slice(-15);
-      for (const m of candidates) {
-        const mid = sanitizeIdForFirestore(m.id);
-        const key = `${tid}/${mid}`;
-        if (persistedMsgIdsRef.current.has(key) || !m.text.trim()) continue;
-        await setDoc(doc(db, 'supportThreads', tid, 'messages', mid), {
-          id: mid,
-          threadId: tid,
-          sender: m.sender === 'admin' || m.sender === 'system' ? m.sender : 'visitor',
-          channel: m.channel === 'telegram' ? 'telegram' : 'web',
-          senderName: (m.senderName || 'Visitor').slice(0, 120),
-          text: m.text.slice(0, 2000),
-          createdAtIso: (m.createdAt || new Date().toISOString()).slice(0, 48),
-          createdAt: serverTimestamp(),
-        });
-        persistedMsgIdsRef.current.add(key);
-      }
-    } catch {
-      // Non-fatal archive sync; live chat continues uninterrupted
-    }
-  }, [isAdmin, user]);
-
-  const hydrateFromFirestore = useCallback(async (idToken: string) => {
-    if (hydratedOnceRef.current || !isAdmin || !user) return;
-    hydratedOnceRef.current = true;
-    try {
-      const snap = await getDocs(
-        query(collection(db, 'supportThreads'), orderBy('updatedAt', 'desc'), limit(40))
-      );
-      if (snap.empty) return;
-
-      const restored: SupportThread[] = [];
-      for (const docSnap of snap.docs) {
-        const d = docSnap.data() as Record<string, unknown>;
-        const tid = docSnap.id;
-        persistedThreadIdsRef.current.add(tid);
-        const msgSnap = await getDocs(
-          query(collection(db, 'supportThreads', tid, 'messages'), orderBy('createdAt', 'asc'), limit(60))
-        );
-        const messages: SupportMessage[] = msgSnap.docs.map((ms) => {
-          const md = ms.data() as Record<string, unknown>;
-          persistedMsgIdsRef.current.add(`${tid}/${ms.id}`);
-          return {
-            id: String(md.id || ms.id),
-            threadId: tid,
-            sender: md.sender === 'admin' || md.sender === 'system' ? md.sender : 'visitor',
-            channel: md.channel === 'telegram' ? 'telegram' : 'web',
-            senderName: String(md.senderName || 'Visitor'),
-            text: String(md.text || ''),
-            createdAt: String(md.createdAtIso || new Date().toISOString()),
-          };
-        });
-        restored.push({
-          id: tid,
-          shortCode: String(d.shortCode || '0000'),
-          visitorName: String(d.visitorName || 'Guest'),
-          visitorEmail: String(d.visitorEmail || ''),
-          userId: String(d.userId || ''),
-          isGuest: d.isGuest !== false,
-          country: String(d.country || 'Unknown Location'),
-          countryCode: String(d.countryCode || ''),
-          city: String(d.city || ''),
-          flag: String(d.flag || '🌍'),
-          page: String(d.page || 'Website'),
-          status: d.status === 'resolved' ? 'resolved' : 'open',
-          createdAt: String(d.createdAtIso || new Date().toISOString()),
-          updatedAt: String(d.updatedAtIso || new Date().toISOString()),
-          lastMessageAt: String(d.lastMessageAtIso || d.updatedAtIso || new Date().toISOString()),
-          lastMessagePreview: String(d.lastMessagePreview || ''),
-          unreadForAdmin: 0,
-          unreadForVisitor: 0,
-          visitorOnline: false,
-          messages,
-        });
-      }
-
-      if (restored.length > 0) {
-        await fetch('/api/support/admin/hydrate', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ threads: restored }),
-        });
-      }
-    } catch {
-      // Allow live server stream to function even if archive is empty
-    }
-  }, [isAdmin, user]);
-
   const openAdminSupportForThread = useCallback(
     (threadId?: string) => {
       if (threadId) setActiveThreadId(threadId);
@@ -270,165 +145,258 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setPendingOpenSupportTab(false);
   }, []);
 
-  // Connect to authenticated Admin real-time SSE stream
+  // 1. Primary Real-Time Admin Thread Listener (Firestore — works on dev, shared & published URLs!)
   useEffect(() => {
     if (!isAdmin || !user) {
       setThreads([]);
+      setActiveMessages([]);
       setStreamConnected(false);
-      hydratedOnceRef.current = false;
+      initialThreadsLoadRef.current = true;
+      prevThreadSnapshotRef.current.clear();
       return;
     }
 
-    let es: EventSource | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let cancelled = false;
+    const q = query(
+      collection(db, 'supportThreads'),
+      where('status', 'in', ['open', 'resolved']),
+      limit(100)
+    );
 
-    const connect = async () => {
-      if (cancelled) return;
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        setStreamConnected(true);
+        const nowIso = new Date().toISOString();
+        const nextList: SupportThread[] = snap.docs.map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            id: d.id,
+            shortCode: String(data.shortCode || '0000'),
+            visitorName: String(data.visitorName || 'Guest'),
+            visitorEmail: String(data.visitorEmail || ''),
+            userId: String(data.userId || ''),
+            isGuest: data.isGuest !== false,
+            country: String(data.country || 'Unknown Location'),
+            countryCode: String(data.countryCode || ''),
+            city: String(data.city || ''),
+            flag: String(data.flag || '🌍'),
+            page: String(data.page || 'Website'),
+            status: data.status === 'resolved' ? 'resolved' : 'open',
+            createdAt: String(data.createdAtIso || nowIso),
+            updatedAt: String(data.updatedAtIso || nowIso),
+            lastMessageAt: String(data.lastMessageAtIso || data.updatedAtIso || nowIso),
+            lastMessagePreview: String(data.lastMessagePreview || ''),
+            unreadForAdmin: Number(data.unreadForAdmin || 0),
+            unreadForVisitor: Number(data.unreadForVisitor || 0),
+            visitorOnline: Date.now() - Date.parse(String(data.updatedAtIso || nowIso)) < 5 * 60_000,
+            messages: [],
+          };
+        });
+
+        const sorted = sortThreadsNewest(nextList);
+
+        // Fire real-time alerts for newly opened visitors or new incoming messages
+        if (initialThreadsLoadRef.current) {
+          sorted.forEach((t) => {
+            prevThreadSnapshotRef.current.set(t.id, {
+              unread: t.unreadForAdmin,
+              lastIso: t.lastMessageAt,
+            });
+          });
+          initialThreadsLoadRef.current = false;
+        } else {
+          for (const t of sorted) {
+            const prev = prevThreadSnapshotRef.current.get(t.id);
+            const isBrandNew = !prev;
+            const hasNewUnread = Boolean(prev && t.unreadForAdmin > prev.unread);
+            if (isBrandNew || hasNewUnread) {
+              const alertType = isBrandNew ? 'visitor_open' : 'visitor_message';
+              const summary = isBrandNew
+                ? `${t.visitorName} from ${t.city ? `${t.city}, ` : ''}${t.country} opened Live Support on ${t.page}`
+                : `${t.visitorName} (${t.country}): ${t.lastMessagePreview}`;
+
+              setLatestAlert({
+                type: alertType,
+                thread: t,
+                summary,
+                message: !isBrandNew && t.lastMessagePreview
+                  ? {
+                      id: `alert-${t.lastMessageAt}`,
+                      threadId: t.id,
+                      sender: 'visitor',
+                      channel: 'web',
+                      senderName: t.visitorName,
+                      text: t.lastMessagePreview,
+                      createdAt: t.lastMessageAt,
+                    }
+                  : undefined,
+              });
+
+              if (soundEnabledRef.current) {
+                playSupportChime('admin');
+              }
+
+              showSupportBrowserNotification(
+                isBrandNew ? `New Live Support Visitor` : `New Message from ${t.visitorName}`,
+                summary,
+                () => openAdminSupportForThread(t.id)
+              );
+            }
+            prevThreadSnapshotRef.current.set(t.id, {
+              unread: t.unreadForAdmin,
+              lastIso: t.lastMessageAt,
+            });
+          }
+        }
+
+        setThreads(sorted);
+      },
+      () => {
+        setStreamConnected(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [isAdmin, user, openAdminSupportForThread]);
+
+  // 2. Real-time Messages Listener for the currently selected thread
+  useEffect(() => {
+    if (!isAdmin || !user || !activeThreadId) {
+      setActiveMessages([]);
+      return;
+    }
+
+    const q = query(
+      collection(db, 'supportThreads', activeThreadId, 'messages'),
+      limit(150)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const list: SupportMessage[] = snap.docs
+          .map((d): SupportMessage => {
+            const md = d.data() as Record<string, unknown>;
+            const sender: SupportMessage['sender'] =
+              md.sender === 'admin' || md.sender === 'system' ? md.sender : 'visitor';
+            const channel: SupportMessage['channel'] =
+              md.channel === 'telegram' ? 'telegram' : 'web';
+            return {
+              id: String(md.id || d.id),
+              threadId: activeThreadId,
+              sender,
+              channel,
+              senderName: String(md.senderName || 'Visitor'),
+              text: String(md.text || ''),
+              createdAt: String(md.createdAtIso || new Date().toISOString()),
+            };
+          })
+          .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+        setActiveMessages(list);
+      },
+      () => {
+        // Keep UI graceful
+      }
+    );
+
+    return () => unsubscribe();
+  }, [isAdmin, user, activeThreadId]);
+
+  // 3. Optional Silent Telegram SSE Bridge (receives Telegram swipe-replies when backend Express server is present)
+  useEffect(() => {
+    if (!isAdmin || !user) return;
+    let cancelled = false;
+    let es: EventSource | null = null;
+
+    const connectOptionalTelegramBridge = async () => {
       const idToken = await getAdminIdToken();
       if (!idToken || cancelled) return;
 
-      void hydrateFromFirestore(idToken);
-
-      try {
-        const res = await fetch('/api/support/admin/stream-ticket', {
+      const ticketRes = await safeJsonFetch<{ ok?: boolean; ticket?: string }>(
+        '/api/support/admin/stream-ticket',
+        {
           method: 'POST',
           headers: { Authorization: `Bearer ${idToken}` },
-        });
-        const data = (await res.json()) as { ok?: boolean; ticket?: string };
-        if (!res.ok || !data.ok || !data.ticket || cancelled) {
-          throw new Error('Could not open admin stream');
         }
+      );
 
-        es = new EventSource(`/api/support/stream/admin?ticket=${encodeURIComponent(data.ticket)}`);
+      // Silently skip when running on static/shared hosting without Express backend
+      if (!ticketRes.ok || !ticketRes.data?.ticket || cancelled) return;
 
-        es.onopen = () => {
-          if (!cancelled) setStreamConnected(true);
-        };
+      es = new EventSource(`/api/support/stream/admin?ticket=${encodeURIComponent(ticketRes.data.ticket)}`);
 
-        es.addEventListener('init', (evt) => {
-          if (cancelled) return;
-          try {
-            const payload = JSON.parse((evt as MessageEvent).data) as {
-              threads?: SupportThread[];
-              telegram?: TelegramStatusInfo;
-            };
-            if (Array.isArray(payload.threads)) {
-              setThreads(sortThreadsNewest(payload.threads));
-            }
-            if (payload.telegram) {
-              setTelegram(payload.telegram);
-            }
-            setStreamConnected(true);
-          } catch {
-            // ignore
-          }
-        });
-
-        es.addEventListener('telegram:status', (evt) => {
-          if (cancelled) return;
-          try {
-            const info = JSON.parse((evt as MessageEvent).data) as TelegramStatusInfo;
-            setTelegram(info);
-          } catch {
-            // ignore
-          }
-        });
-
-        es.addEventListener('thread:upsert', (evt) => {
-          if (cancelled) return;
-          try {
-            const { thread } = JSON.parse((evt as MessageEvent).data) as { thread?: SupportThread };
-            if (!thread) return;
-            setThreads((prev) => {
-              const filtered = prev.filter((t) => t.id !== thread.id);
-              return sortThreadsNewest([thread, ...filtered]);
-            });
-            void persistThreadSnapshot(thread);
-          } catch {
-            // ignore
-          }
-        });
-
-        es.addEventListener('message:new', (evt) => {
-          if (cancelled) return;
-          try {
-            const { thread, message } = JSON.parse((evt as MessageEvent).data) as {
-              thread?: SupportThread;
-              message?: SupportMessage;
-            };
-            if (!thread) return;
-            setThreads((prev) => {
-              const filtered = prev.filter((t) => t.id !== thread.id);
-              return sortThreadsNewest([thread, ...filtered]);
-            });
-            void persistThreadSnapshot(thread, message);
-          } catch {
-            // ignore
-          }
-        });
-
-        es.addEventListener('thread:deleted', (evt) => {
-          if (cancelled) return;
-          try {
-            const { threadId } = JSON.parse((evt as MessageEvent).data) as { threadId?: string };
-            if (!threadId) return;
-            setThreads((prev) => prev.filter((t) => t.id !== threadId));
-            if (activeThreadIdRef.current === threadId) {
-              setActiveThreadId(null);
-            }
-          } catch {
-            // ignore
-          }
-        });
-
-        es.addEventListener('visitor:alert', (evt) => {
-          if (cancelled) return;
-          try {
-            const alert = JSON.parse((evt as MessageEvent).data) as SupportVisitorAlert;
-            if (!alert?.thread) return;
-            setLatestAlert(alert);
-
-            if (soundEnabledRef.current) {
-              playSupportChime('admin');
-            }
-
-            const title =
-              alert.type === 'visitor_open'
-                ? `${alert.thread.flag} New Live Support Visitor`
-                : `${alert.thread.flag} New Message from ${alert.thread.visitorName}`;
-
-            showSupportBrowserNotification(title, alert.summary, () => {
-              openAdminSupportForThread(alert.thread.id);
-            });
-          } catch {
-            // ignore
-          }
-        });
-
-        es.onerror = () => {
-          if (cancelled) return;
-          setStreamConnected(false);
-          es?.close();
-          es = null;
-          reconnectTimer = setTimeout(() => void connect(), 3500);
-        };
-      } catch {
-        setStreamConnected(false);
-        if (!cancelled) {
-          reconnectTimer = setTimeout(() => void connect(), 5000);
+      es.addEventListener('init', (evt) => {
+        if (cancelled) return;
+        try {
+          const payload = JSON.parse((evt as MessageEvent).data) as { telegram?: TelegramStatusInfo };
+          if (payload.telegram) setTelegram(payload.telegram);
+        } catch {
+          // ignore
         }
-      }
+      });
+
+      es.addEventListener('telegram:status', (evt) => {
+        if (cancelled) return;
+        try {
+          const info = JSON.parse((evt as MessageEvent).data) as TelegramStatusInfo;
+          setTelegram(info);
+        } catch {
+          // ignore
+        }
+      });
+
+      // Mirror incoming Telegram swipe-replies directly into Firestore so visitors see them immediately!
+      es.addEventListener('telegram:reply', (evt) => {
+        if (cancelled) return;
+        try {
+          const data = JSON.parse((evt as MessageEvent).data) as {
+            message?: SupportMessage;
+            thread?: SupportThread;
+          };
+          if (!data.message || !data.thread) return;
+          const tid = data.thread.id;
+          const mid = data.message.id || generateSupportMessageId();
+          const nowIso = data.message.createdAt || new Date().toISOString();
+
+          const batch = writeBatch(db);
+          batch.set(doc(db, 'supportThreads', tid, 'messages', mid), {
+            id: mid,
+            threadId: tid,
+            sender: 'admin',
+            channel: 'telegram',
+            senderName: (data.message.senderName || 'Support Team').slice(0, 120),
+            text: data.message.text.slice(0, 2000),
+            createdAtIso: nowIso,
+            createdAt: serverTimestamp(),
+          });
+          batch.update(doc(db, 'supportThreads', tid), {
+            lastMessageAtIso: nowIso,
+            lastMessagePreview: data.message.text.slice(0, 200),
+            unreadForAdmin: 0,
+            unreadForVisitor: increment(1),
+            status: 'open',
+            updatedAtIso: nowIso,
+            updatedAt: serverTimestamp(),
+          });
+          void batch.commit().catch(() => undefined);
+        } catch {
+          // ignore
+        }
+      });
+
+      es.onerror = () => {
+        es?.close();
+        es = null;
+      };
     };
 
-    void connect();
+    void connectOptionalTelegramBridge();
 
     return () => {
       cancelled = true;
       es?.close();
-      if (reconnectTimer) clearTimeout(reconnectTimer);
     };
-  }, [isAdmin, user, hydrateFromFirestore, persistThreadSnapshot, openAdminSupportForThread]);
+  }, [isAdmin, user]);
 
   // Auto-dismiss latest floating alert after 12 seconds
   useEffect(() => {
@@ -451,54 +419,59 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const replyToThread = useCallback(
     async (threadId: string, text: string): Promise<{ ok: boolean; error?: string }> => {
-      const idToken = await getAdminIdToken();
-      if (!idToken) return { ok: false, error: 'Admin session expired.' };
+      const clean = text.trim().slice(0, 2000);
+      if (!clean) return { ok: false, error: 'Reply cannot be empty.' };
       try {
-        const res = await fetch('/api/support/admin/reply', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ threadId, text }),
+        const nowIso = new Date().toISOString();
+        const msgId = generateSupportMessageId();
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'supportThreads', threadId, 'messages', msgId), {
+          id: msgId,
+          threadId,
+          sender: 'admin',
+          channel: 'web',
+          senderName: 'Support Team',
+          text: clean,
+          createdAtIso: nowIso,
+          createdAt: serverTimestamp(),
         });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          thread?: SupportThread;
-          message?: SupportMessage;
-          error?: string;
-        };
-        if (!res.ok || !data.ok) {
-          return { ok: false, error: data.error || 'Failed to send reply.' };
-        }
-        if (data.thread) {
-          setThreads((prev) =>
-            sortThreadsNewest([data.thread!, ...prev.filter((t) => t.id !== data.thread!.id)])
-          );
-          void persistThreadSnapshot(data.thread, data.message);
+        batch.update(doc(db, 'supportThreads', threadId), {
+          lastMessageAtIso: nowIso,
+          lastMessagePreview: clean.slice(0, 200),
+          unreadForAdmin: 0,
+          unreadForVisitor: increment(1),
+          status: 'open',
+          updatedAtIso: nowIso,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+
+        // Optional silent mirror to Telegram if backend server is running
+        const idToken = await getAdminIdToken();
+        if (idToken) {
+          void safeJsonFetch('/api/support/admin/reply', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ threadId, text: clean }),
+          });
         }
         return { ok: true };
       } catch {
-        return { ok: false, error: 'Network error sending reply.' };
+        return { ok: false, error: 'Could not deliver reply. Please try again.' };
       }
     },
-    [persistThreadSnapshot]
+    []
   );
 
   const markThreadRead = useCallback(async (threadId: string) => {
-    const idToken = await getAdminIdToken();
-    if (!idToken) return;
-    setThreads((prev) =>
-      prev.map((t) => (t.id === threadId ? { ...t, unreadForAdmin: 0 } : t))
-    );
     try {
-      await fetch('/api/support/admin/read', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({ threadId }),
+      await updateDoc(doc(db, 'supportThreads', threadId), {
+        unreadForAdmin: 0,
+        updatedAtIso: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
       });
     } catch {
       // ignore
@@ -507,55 +480,28 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const setThreadStatus = useCallback(
     async (threadId: string, status: 'open' | 'resolved') => {
-      const idToken = await getAdminIdToken();
-      if (!idToken) return;
       try {
-        const res = await fetch('/api/support/admin/status', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ threadId, status }),
+        await updateDoc(doc(db, 'supportThreads', threadId), {
+          status,
+          updatedAtIso: new Date().toISOString(),
+          updatedAt: serverTimestamp(),
         });
-        const data = (await res.json()) as { ok?: boolean; thread?: SupportThread };
-        if (data.ok && data.thread) {
-          setThreads((prev) =>
-            sortThreadsNewest([data.thread!, ...prev.filter((t) => t.id !== data.thread!.id)])
-          );
-          void persistThreadSnapshot(data.thread);
-        }
       } catch {
         showToast('Update failed', 'Could not update conversation status.', 'red');
       }
     },
-    [persistThreadSnapshot, showToast]
+    [showToast]
   );
 
   const deleteThread = useCallback(
     async (threadId: string) => {
-      const idToken = await getAdminIdToken();
-      if (!idToken) return;
       try {
-        await fetch('/api/support/admin/delete', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ threadId }),
-        });
-        setThreads((prev) => prev.filter((t) => t.id !== threadId));
-        if (activeThreadIdRef.current === threadId) setActiveThreadId(null);
-
-        // Clean up Firestore archive best-effort
-        const tid = sanitizeIdForFirestore(threadId);
-        const msgSnap = await getDocs(query(collection(db, 'supportThreads', tid, 'messages'), limit(100)));
+        const msgSnap = await getDocs(query(collection(db, 'supportThreads', threadId, 'messages'), limit(150)));
         const batch = writeBatch(db);
         msgSnap.docs.forEach((d) => batch.delete(d.ref));
         await batch.commit().catch(() => undefined);
-        await deleteDoc(doc(db, 'supportThreads', tid)).catch(() => undefined);
-        persistedThreadIdsRef.current.delete(tid);
+        await deleteDoc(doc(db, 'supportThreads', threadId));
+        if (activeThreadIdRef.current === threadId) setActiveThreadId(null);
       } catch {
         showToast('Delete failed', 'Could not remove conversation.', 'red');
       }
@@ -566,25 +512,31 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const testTelegramAlert = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     const idToken = await getAdminIdToken();
     if (!idToken) return { ok: false, error: 'Admin session required.' };
-    try {
-      const res = await fetch('/api/support/admin/telegram/test', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${idToken}` },
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        telegram?: TelegramStatusInfo;
-        error?: string;
+    const res = await safeJsonFetch<{
+      ok?: boolean;
+      telegram?: TelegramStatusInfo;
+      error?: string;
+    }>('/api/support/admin/telegram/test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (res.data?.telegram) setTelegram(res.data.telegram);
+    if (!res.data) {
+      return {
+        ok: false,
+        error: 'Telegram relay is only available when running on the full-stack server URL. In-app & browser Live Support are working live right now!',
       };
-      if (data.telegram) setTelegram(data.telegram);
-      if (!res.ok || !data.ok) {
-        return { ok: false, error: data.error || 'Telegram test failed.' };
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Could not reach the server to test Telegram.' };
     }
+    if (!res.ok || !res.data.ok) {
+      return { ok: false, error: res.data.error || 'Telegram test failed.' };
+    }
+    return { ok: true };
   }, []);
+
+  const mergedThreads = useMemo(() => {
+    if (!activeThreadId) return threads;
+    return threads.map((t) => (t.id === activeThreadId ? { ...t, messages: activeMessages } : t));
+  }, [threads, activeThreadId, activeMessages]);
 
   const totalUnread = useMemo(
     () => threads.reduce((acc, t) => acc + (t.unreadForAdmin || 0), 0),
@@ -593,7 +545,7 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const value = useMemo<SupportContextValue>(
     () => ({
-      threads,
+      threads: mergedThreads,
       totalUnread,
       telegram,
       streamConnected,
@@ -615,7 +567,7 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       dismissLatestAlert: () => setLatestAlert(null),
     }),
     [
-      threads,
+      mergedThreads,
       totalUnread,
       telegram,
       streamConnected,
