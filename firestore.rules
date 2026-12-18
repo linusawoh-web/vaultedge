@@ -305,6 +305,54 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSupportThread(data) {
+      return data.keys().hasAll([
+        'id', 'shortCode', 'visitorName', 'visitorEmail', 'userId', 'isGuest',
+        'country', 'countryCode', 'city', 'flag', 'page', 'status',
+        'createdAtIso', 'updatedAtIso', 'lastMessageAtIso', 'lastMessagePreview',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'shortCode', 'visitorName', 'visitorEmail', 'userId', 'isGuest',
+        'country', 'countryCode', 'city', 'flag', 'page', 'status',
+        'createdAtIso', 'updatedAtIso', 'lastMessageAtIso', 'lastMessagePreview',
+        'createdAt', 'updatedAt'
+      ])
+        && isValidId(data.id)
+        && data.shortCode is string && data.shortCode.size() >= 2 && data.shortCode.size() <= 12
+        && data.visitorName is string && data.visitorName.size() >= 1 && data.visitorName.size() <= 120
+        && data.visitorEmail is string && data.visitorEmail.size() >= 0 && data.visitorEmail.size() <= 200
+        && data.userId is string && data.userId.size() >= 0 && data.userId.size() <= 128
+        && data.isGuest is bool
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 80
+        && data.countryCode is string && data.countryCode.size() >= 0 && data.countryCode.size() <= 8
+        && data.city is string && data.city.size() >= 0 && data.city.size() <= 80
+        && data.flag is string && data.flag.size() >= 0 && data.flag.size() <= 16
+        && data.page is string && data.page.size() >= 0 && data.page.size() <= 100
+        && data.status in ['open', 'resolved']
+        && data.createdAtIso is string && data.createdAtIso.size() >= 1 && data.createdAtIso.size() <= 48
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 1 && data.updatedAtIso.size() <= 48
+        && data.lastMessageAtIso is string && data.lastMessageAtIso.size() >= 1 && data.lastMessageAtIso.size() <= 48
+        && data.lastMessagePreview is string && data.lastMessagePreview.size() >= 0 && data.lastMessagePreview.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll([
+        'id', 'threadId', 'sender', 'channel', 'senderName', 'text', 'createdAtIso', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'id', 'threadId', 'sender', 'channel', 'senderName', 'text', 'createdAtIso', 'createdAt'
+      ])
+        && isValidId(data.id)
+        && isValidId(data.threadId)
+        && data.sender in ['visitor', 'admin', 'system']
+        && data.channel in ['web', 'telegram']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAtIso is string && data.createdAtIso.size() >= 1 && data.createdAtIso.size() <= 48
+        && data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. User Profiles (Strict PII Isolation + Admin Deletion)
@@ -644,6 +692,45 @@ service cloud.firestore {
           'name', 'priceUsd', 'networkLabel', 'logoDataUrl', 'updatedAt'
         ]);
       allow delete: if isValidId(coinId) && isAdmin();
+    }
+
+    // 10. Admin-only Persisted Archive for Live Support Threads & Messages
+    match /supportThreads/{threadId} {
+      allow get: if isValidId(threadId) && isAdmin();
+      allow list: if isAdmin() && resource.data.status in ['open', 'resolved'];
+      allow create: if isValidId(threadId)
+        && isAdmin()
+        && isValidSupportThread(incoming())
+        && incoming().id == threadId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(threadId)
+        && isAdmin()
+        && isValidSupportThread(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'visitorName', 'visitorEmail', 'userId', 'isGuest', 'country', 'countryCode',
+          'city', 'flag', 'page', 'status', 'updatedAtIso', 'lastMessageAtIso',
+          'lastMessagePreview', 'updatedAt'
+        ]);
+      allow delete: if isValidId(threadId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(threadId) && isValidId(messageId) && isAdmin();
+        allow list: if isValidId(threadId) && isAdmin() && resource.data.sender in ['visitor', 'admin', 'system'];
+        allow create: if isValidId(threadId)
+          && isValidId(messageId)
+          && isAdmin()
+          && isValidSupportMessage(incoming())
+          && incoming().id == messageId
+          && incoming().threadId == threadId
+          && incoming().createdAt == request.time
+          && (exists(/databases/$(database)/documents/supportThreads/$(threadId)) || existsAfter(/databases/$(database)/documents/supportThreads/$(threadId)));
+        allow update: if false;
+        allow delete: if isValidId(threadId) && isValidId(messageId) && isAdmin();
+      }
     }
   }
 }

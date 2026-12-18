@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { AppScreen, useVault } from '../context/VaultContext';
+import { useSupport } from '../context/SupportContext';
 import { VaultLogo } from './VaultLogo';
 
 interface AppShellProps {
@@ -26,6 +27,7 @@ export const AppShell: React.FC<AppShellProps> = ({ title, activeNav, children }
     refreshEmailVerification,
   } = useVault();
 
+  const { totalUnread: supportUnread } = useSupport();
   const shouldReduceMotion = !!useReducedMotion();
   const [protocolModalOpen, setProtocolModalOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -117,6 +119,11 @@ export const AppShell: React.FC<AppShellProps> = ({ title, activeNav, children }
               </span>
               <span className="sm:hidden">Admin</span>
               <span className="hidden sm:inline">Admin · SecOps</span>
+              {supportUnread > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber text-[#05050A] font-mono text-[10px] font-bold leading-[18px] text-center tabular-nums">
+                  {supportUnread > 9 ? '9+' : supportUnread}
+                </span>
+              )}
             </button>
           )}
 

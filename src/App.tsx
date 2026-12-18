@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { VaultProvider, useVault } from './context/VaultContext';
+import { SupportProvider } from './context/SupportContext';
 import { LandingView } from './components/LandingView';
 import { DashboardView } from './components/DashboardView';
 import { RecoveryWalkthroughView } from './components/RecoveryWalkthroughView';
@@ -20,6 +21,8 @@ import { StakeView } from './components/StakeView';
 import { QfsCardView } from './components/QfsCardView';
 import { WalletAssetsView } from './components/WalletAssetsView';
 import { FeatureModals } from './components/FeatureModals';
+import { LiveSupportWidget } from './components/LiveSupportWidget';
+import { AdminSupportAlertBanner } from './components/AdminSupportAlertBanner';
 
 const VaultRouter: React.FC = () => {
   const { screen, user, authReady } = useVault();
@@ -29,6 +32,8 @@ const VaultRouter: React.FC = () => {
       <>
         <LandingView />
         <ToastBanner />
+        <AdminSupportAlertBanner />
+        <LiveSupportWidget />
       </>
     );
   }
@@ -51,6 +56,8 @@ const VaultRouter: React.FC = () => {
       <>
         <AuthGateView />
         <ToastBanner />
+        <AdminSupportAlertBanner />
+        <LiveSupportWidget />
       </>
     );
   }
@@ -69,6 +76,8 @@ const VaultRouter: React.FC = () => {
       <WalletDrawer />
       <FeatureModals />
       <ToastBanner />
+      <AdminSupportAlertBanner />
+      <LiveSupportWidget />
     </>
   );
 };
@@ -77,7 +86,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <VaultProvider>
-        <VaultRouter />
+        <SupportProvider>
+          <VaultRouter />
+        </SupportProvider>
       </VaultProvider>
     </ErrorBoundary>
   );

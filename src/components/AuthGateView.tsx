@@ -544,7 +544,7 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
                       {authLoading
                         ? 'Encrypting & authenticating...'
                         : emailMode === 'signup'
-                          ? 'Create Quantum Account'
+                          ? 'Create Account'
                           : emailMode === 'reset'
                             ? 'Send Password Reset Link'
                             : 'Sign In to Account'}

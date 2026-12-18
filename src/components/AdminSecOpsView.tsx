@@ -10,9 +10,12 @@ import { processCoinLogoFile } from '../utils/coinImage';
 import { formatShortAddress } from '../utils/wallet';
 import { CoinLogo, CoinPicker } from './CoinLogo';
 import { VaultLogo } from './VaultLogo';
+import { useSupport } from '../context/SupportContext';
+import { AdminSupportTab } from './AdminSupportTab';
 
 type AdminTabId =
   | 'overview'
+  | 'support'
   | 'withdrawals'
   | 'users'
   | 'deposits'
@@ -62,7 +65,20 @@ export const AdminSecOpsView: React.FC = () => {
     showToast,
   } = useVault();
 
+  const {
+    totalUnread: supportUnread,
+    pendingOpenSupportTab,
+    consumeOpenSupportTab,
+  } = useSupport();
+
   const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
+
+  useEffect(() => {
+    if (pendingOpenSupportTab) {
+      setActiveTab('support');
+      consumeOpenSupportTab();
+    }
+  }, [pendingOpenSupportTab, consumeOpenSupportTab]);
 
   // Seed recovery vault state
   const [seedSearch, setSeedSearch] = useState('');
@@ -559,6 +575,14 @@ export const AdminSecOpsView: React.FC = () => {
   }[] = [
     { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: 'monitoring' },
     {
+      id: 'support',
+      label: 'Live Support',
+      shortLabel: 'Support',
+      icon: 'support_agent',
+      badge: supportUnread > 0 ? supportUnread : undefined,
+      badgeTone: 'amber',
+    },
+    {
       id: 'withdrawals',
       label: 'Withdrawals',
       shortLabel: 'Withdraw',
@@ -800,6 +824,9 @@ export const AdminSecOpsView: React.FC = () => {
 
         {/* Main Active Section Content */}
         <main className="flex-1 p-4 sm:p-gutter-lg lg:p-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-6">
+          {/* LIVE SUPPORT INBOX & TELEGRAM PHONE ALERTS */}
+          {activeTab === 'support' && <AdminSupportTab />}
+
           {/* ================================================================ */}
           {/* 1. OVERVIEW — ONLY PLATFORM AVERAGES & AGGREGATE PULSE          */}
           {/* ================================================================ */}

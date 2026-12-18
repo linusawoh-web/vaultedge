@@ -739,6 +739,53 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SupportThread": {
+      "title": "SupportThread",
+      "description": "Admin-archived live support conversation thread with visitor country metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shortCode": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "visitorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "visitorEmail": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "userId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "isGuest": { "type": "boolean" },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "countryCode": { "type": "string", "minLength": 0, "maxLength": 8 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "flag": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "page": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAtIso": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "updatedAtIso": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "lastMessageAtIso": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "lastMessagePreview": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "shortCode", "visitorName", "visitorEmail", "userId", "isGuest",
+        "country", "countryCode", "city", "flag", "page", "status",
+        "createdAtIso", "updatedAtIso", "lastMessageAtIso", "lastMessagePreview",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Single message inside an admin-archived live support thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sender": { "type": "string", "enum": ["visitor", "admin", "system"] },
+        "channel": { "type": "string", "enum": ["web", "telegram"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAtIso": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "threadId", "sender", "channel", "senderName", "text", "createdAtIso", "createdAt"]
     }
   },
   "firestore": {
@@ -789,6 +836,14 @@
     "/customCoins/{coinId}": {
       "schema": { "$ref": "#/entities/CustomCoin" },
       "description": "Admin-managed custom cryptocurrency tokens and uploaded image logos reflected across all user dashboards."
+    },
+    "/supportThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/SupportThread" },
+      "description": "Admin-only persisted archive of live support visitor threads and country metadata."
+    },
+    "/supportThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Admin-only persisted messages for live support threads."
     }
   }
 }
