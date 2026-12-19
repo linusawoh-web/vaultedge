@@ -250,6 +250,8 @@ interface TelegramStatusInfo {
   botUsername: string;
   mode: 'polling' | 'webhook' | 'disabled' | 'error';
   lastError: string;
+  ntfyConfigured: boolean;
+  ntfyLastError: string;
 }
 
 interface GeoResult {
@@ -274,6 +276,8 @@ const telegramState: TelegramStatusInfo = {
   botUsername: '',
   mode: 'disabled',
   lastError: '',
+  ntfyConfigured: false,
+  ntfyLastError: '',
 };
 
 let telegramPollingActive = false;
@@ -289,6 +293,112 @@ function getTelegramChatId(): string {
 
 function getTelegramWebhookSecret(): string {
   return (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+}
+
+function getNtfyTopic(): string {
+  const raw = (process.env.NTFY_TOPIC || '').trim();
+  // Restrict to safe topic characters so it cannot inject path segments or headers
+  return /^[A-Za-z0-9_-]{3,64}$/.test(raw) ? raw : '';
+}
+
+function getNtfyServer(): string {
+  const raw = (process.env.NTFY_SERVER || '').trim();
+  if (!raw) return 'https://ntfy.sh';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return 'https://ntfy.sh';
+    const host = parsed.hostname.toLowerCase();
+    // Block loopback, private, and link-local hosts (SSRF protection)
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '0.0.0.0' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return 'https://ntfy.sh';
+    }
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return 'https://ntfy.sh';
+  }
+}
+
+function getSafeAppClickUrl(threadId?: string): string | null {
+  const raw = (process.env.APP_URL || '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    parsed.searchParams.set('open', 'support');
+    if (threadId && /^sup-[a-f0-9]{16,40}$/.test(threadId)) {
+      parsed.searchParams.set('thread', threadId);
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+async function sendNtfyUrgentAlert(options: {
+  title: string;
+  message: string;
+  tags?: string;
+  threadId?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const topic = getNtfyTopic();
+  if (!topic) {
+    telegramState.ntfyConfigured = false;
+    return { ok: false, error: 'NTFY_TOPIC is not configured.' };
+  }
+  telegramState.ntfyConfigured = true;
+  const server = getNtfyServer();
+  const endpoint = `${server}/${encodeURIComponent(topic)}`;
+
+  // Header values must stay single-line ASCII for fetch compatibility
+  const cleanTitle = clampText(options.title, 120).replace(/[^\x20-\x7E]/g, '').trim() || 'Live Support Alert';
+  const cleanTags = clampText(options.tags || 'rotating_light,incoming_envelope', 80).replace(/[^\x20-\x7E]/g, '');
+  const headers: Record<string, string> = {
+    Title: cleanTitle,
+    Priority: 'urgent',
+    Tags: cleanTags,
+    'Content-Type': 'text/plain; charset=utf-8',
+  };
+  const clickUrl = getSafeAppClickUrl(options.threadId);
+  if (clickUrl) {
+    headers.Click = clickUrl;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers,
+      body: clampText(options.message, 1500),
+    });
+    if (!res.ok) {
+      const errMsg = `ntfy delivery failed (HTTP ${res.status})`;
+      telegramState.ntfyLastError = errMsg;
+      broadcastToAdmins('telegram:status', telegramState);
+      return { ok: false, error: errMsg };
+    }
+    telegramState.ntfyLastError = '';
+    return { ok: true };
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : 'Unable to reach ntfy server';
+    telegramState.ntfyLastError = errMsg;
+    broadcastToAdmins('telegram:status', telegramState);
+    return { ok: false, error: errMsg };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function escapeHtml(input: string): string {
@@ -637,7 +747,16 @@ async function notifyAdminOfVisitorOpen(thread: SupportThread): Promise<void> {
     `<i>Swipe-reply to this message (or type /reply ${escapeHtml(thread.shortCode)} your message) to respond directly.</i>`,
   ].join('\n');
 
-  await sendTelegramNotification(html, { threadId: thread.id });
+  const place = thread.city ? `${thread.city}, ${thread.country}` : thread.country;
+  await Promise.allSettled([
+    sendTelegramNotification(html, { threadId: thread.id }),
+    sendNtfyUrgentAlert({
+      title: `URGENT: Visitor Opened Live Support`,
+      message: `${thread.visitorName}${thread.isGuest ? ' (Guest)' : ''} from ${place} opened Live Support on ${thread.page} (#${thread.shortCode}).`,
+      tags: 'rotating_light,wave',
+      threadId: thread.id,
+    }),
+  ]);
 }
 
 async function notifyAdminOfVisitorMessage(thread: SupportThread, msg: SupportMessage): Promise<void> {
@@ -654,10 +773,19 @@ async function notifyAdminOfVisitorMessage(thread: SupportThread, msg: SupportMe
     `<i>Reply to this message to answer on the website.</i>`,
   ].join('\n');
 
-  await sendTelegramNotification(html, {
-    threadId: thread.id,
-    replyToMessageId: thread.lastTelegramMessageId,
-  });
+  const place = thread.city ? `${thread.city}, ${thread.country}` : thread.country;
+  await Promise.allSettled([
+    sendTelegramNotification(html, {
+      threadId: thread.id,
+      replyToMessageId: thread.lastTelegramMessageId,
+    }),
+    sendNtfyUrgentAlert({
+      title: `URGENT MESSAGE: ${thread.visitorName}`,
+      message: `${place} (#${thread.shortCode}): ${msg.text}`,
+      tags: 'rotating_light,incoming_envelope',
+      threadId: thread.id,
+    }),
+  ]);
 }
 
 function deliverAdminReply(thread: SupportThread, text: string, channel: 'web' | 'telegram', senderName = 'Support Team'): SupportMessage {
@@ -836,11 +964,13 @@ async function initializeTelegramBot(): Promise<void> {
   telegramState.hasBotToken = Boolean(token);
   telegramState.hasChatId = Boolean(chatId);
   telegramState.configured = Boolean(token && chatId);
+  telegramState.ntfyConfigured = Boolean(getNtfyTopic());
 
   if (!token) {
     telegramState.mode = 'disabled';
     telegramState.botUsername = '';
     telegramState.lastError = '';
+    broadcastToAdmins('telegram:status', telegramState);
     return;
   }
 
@@ -1300,6 +1430,7 @@ async function startServer() {
   app.get('/api/support/admin/threads', async (req, res) => {
     const admin = await requireAdmin(req, res);
     if (!admin) return;
+    telegramState.ntfyConfigured = Boolean(getNtfyTopic());
     res.json({
       ok: true,
       threads: getSortedAdminThreads(),
@@ -1472,6 +1603,34 @@ async function startServer() {
     res.json({ ok: true, messageId: msgId, telegram: telegramState });
   });
 
+  app.post('/api/support/admin/ntfy/test', async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    telegramState.ntfyConfigured = Boolean(getNtfyTopic());
+    if (!telegramState.ntfyConfigured) {
+      res.status(400).json({
+        ok: false,
+        error: 'Add NTFY_TOPIC in Settings → Secrets first (use a unique private topic name, 3–64 letters/numbers/-/_).',
+        telegram: telegramState,
+      });
+      return;
+    }
+    const result = await sendNtfyUrgentAlert({
+      title: 'URGENT TEST: Live Support Alarm Connected',
+      message: 'Your phone will wake up with an urgent alarm whenever a visitor opens Live Support or sends a message—even when the website is completely closed.',
+      tags: 'rotating_light,white_check_mark',
+    });
+    if (!result.ok) {
+      res.status(502).json({
+        ok: false,
+        error: result.error || 'Failed to send test ntfy alarm.',
+        telegram: telegramState,
+      });
+      return;
+    }
+    res.json({ ok: true, telegram: telegramState });
+  });
+
   // Best-effort Telegram relay for Firestore-backed Live Support threads (works across dev & shared hosting)
   app.post('/api/support/telegram/notify', async (req, res) => {
     const ipKey = `tg-relay:${extractClientIp(req)}`;
@@ -1547,7 +1706,11 @@ async function startServer() {
       void notifyAdminOfVisitorMessage(thread, msg);
     }
 
-    res.json({ ok: true, telegramConfigured: telegramState.configured });
+    res.json({
+      ok: true,
+      telegramConfigured: telegramState.configured,
+      ntfyConfigured: Boolean(getNtfyTopic()),
+    });
   });
 
   app.post('/api/support/telegram/webhook', async (req, res) => {

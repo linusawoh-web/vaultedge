@@ -6,10 +6,12 @@ import {
   ChevronLeft,
   Copy,
   Check,
+  Download,
   MessageCircle,
   Search,
   Send,
   Settings2,
+  Smartphone,
   Trash2,
   Volume2,
   VolumeX,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useSupport } from '../context/SupportContext';
 import { useVault } from '../context/VaultContext';
+import { usePWAInstall } from '../utils/usePWAInstall';
 import { formatChatClock, formatRelativeSupportTime } from '../utils/supportTypes';
 
 type ThreadFilter = 'all' | 'open' | 'unread' | 'resolved';
@@ -36,20 +39,27 @@ export const AdminSupportTab: React.FC = () => {
     silenceAlarm,
     testLoudAlarm,
     notifPermission,
+    swReady,
     enableBrowserAlerts,
+    testPhoneNotification,
     replyToThread,
     markThreadRead,
     setThreadStatus,
     deleteThread,
     testTelegramAlert,
+    testNtfyAlert,
   } = useSupport();
+
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
   const [filter, setFilter] = useState<ThreadFilter>('all');
   const [search, setSearch] = useState('');
   const [replyDraft, setReplyDraft] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
-  const [showSetup, setShowSetup] = useState(!telegram.configured);
+  const [showSetup, setShowSetup] = useState(!telegram.configured && !telegram.ntfyConfigured);
   const [testingTelegram, setTestingTelegram] = useState(false);
+  const [testingNtfy, setTestingNtfy] = useState(false);
+  const [testingPhone, setTestingPhone] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -117,6 +127,34 @@ export const AdminSupportTab: React.FC = () => {
       showToast('Telegram alert sent', 'Check your Telegram phone app for the test notification.', 'emerald');
     } else {
       showToast('Telegram not ready', res.error || 'Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID.', 'amber');
+    }
+  };
+
+  const handleTestNtfy = async () => {
+    setTestingNtfy(true);
+    const res = await testNtfyAlert();
+    setTestingNtfy(false);
+    if (res.ok) {
+      showToast('ntfy alarm sent', 'Check your phone ntfy app for the urgent alarm.', 'emerald');
+    } else {
+      showToast('ntfy not ready', res.error || 'Add NTFY_TOPIC in Settings → Secrets first.', 'amber');
+    }
+  };
+
+  const handleTestPhoneNotification = async () => {
+    setTestingPhone(true);
+    const res = await testPhoneNotification();
+    setTestingPhone(false);
+    if (res.ok) {
+      showToast(
+        'Phone notification sent',
+        res.via === 'service-worker'
+          ? 'Background Service Worker alert fired with vibration and reply buttons.'
+          : 'OS notification sent.',
+        'emerald'
+      );
+    } else {
+      showToast('Notification blocked', res.error || 'Enable notifications in your device settings.', 'amber');
     }
   };
 
@@ -212,89 +250,173 @@ export const AdminSupportTab: React.FC = () => {
             type="button"
             onClick={() => setShowSetup((prev) => !prev)}
             className={`min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
-              showSetup || !telegram.configured
+              showSetup || (!telegram.configured && !telegram.ntfyConfigured)
                 ? 'bg-emerald-container border-emerald/40 text-on-emerald-container'
                 : 'bg-operator-canvas border-operator-border text-operator-on-surface hover:border-emerald/50'
             }`}
           >
             <Settings2 className="w-4 h-4" aria-hidden="true" />
             <span>
-              Telegram {telegram.configured ? 'Connected' : 'Setup'}
+              {telegram.configured || telegram.ntfyConfigured
+                ? 'Off-Site Alerts On'
+                : 'Phone & Off-Site Alerts'}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Collapsible Telegram & Phone Setup Guide */}
+      {/* Collapsible Phone & Off-Site Alerts Panel */}
       {showSetup && (
         <div className="bg-operator-surface border border-operator-border rounded-xl p-4 sm:p-5 flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-operator-border">
-            <div>
-              <h3 className="text-sm font-semibold text-operator-on-surface">
-                Telegram Phone Notifications &amp; Two-Way Replies
-              </h3>
-              <p className="text-xs text-operator-on-surface-muted mt-1">
-                {telegram.configured ? (
-                  <>
-                    Connected {telegram.botUsername ? `to @${telegram.botUsername}` : ''} · Mode:{' '}
-                    <span className="text-emerald font-medium">
-                      {telegram.mode === 'polling'
-                        ? 'Instant Polling (active)'
-                        : telegram.mode === 'webhook'
-                          ? 'Webhook (active)'
-                          : telegram.mode}
-                    </span>
-                  </>
-                ) : (
-                  'Receive visitor alerts directly on your phone and swipe-reply from Telegram anytime.'
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleTestTelegram()}
-              disabled={testingTelegram}
-              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-emerald text-[#05050A] text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              <Send className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{testingTelegram ? 'Sending test...' : 'Send Test Telegram Alert'}</span>
-            </button>
+          <div className="flex flex-col gap-1 pb-3 border-b border-operator-border">
+            <h3 className="text-sm font-semibold text-operator-on-surface">
+              Phone &amp; Off-Site Alerts (When You Leave the Website)
+            </h3>
+            <p className="text-xs text-operator-on-surface-muted leading-relaxed">
+              Background browser notifications alert you when you switch apps or lock your screen. Because browsers stop running websites once fully closed, connect <span className="text-operator-on-surface font-medium">Telegram</span> or <span className="text-operator-on-surface font-medium">ntfy</span> below so your phone still rings urgently when the site is 100% closed.
+            </p>
           </div>
 
-          {telegram.lastError && (
+          {(telegram.lastError || telegram.ntfyLastError) && (
             <div className="rounded-lg bg-alert-red-container border border-alert-red/40 px-3.5 py-2.5 text-xs text-on-alert-red-container">
-              {telegram.lastError}
+              {telegram.lastError || telegram.ntfyLastError}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="bg-operator-canvas border border-operator-border rounded-lg p-3.5 flex flex-col gap-1.5">
-              <span className="font-semibold text-operator-on-surface">1. Create a Telegram Bot</span>
-              <p className="text-operator-on-surface-muted leading-relaxed">
-                Message <span className="text-operator-on-surface font-mono">@BotFather</span> on Telegram, send{' '}
-                <span className="font-mono text-operator-on-surface">/newbot</span>, and copy the bot token.
-              </p>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+            {/* Card 1: Background OS / Browser Alerts + Install App */}
+            <div className="bg-operator-canvas border border-operator-border rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-operator-on-surface">
+                    <Smartphone className="w-4 h-4 text-emerald" aria-hidden="true" />
+                    Background Phone Alerts
+                  </span>
+                  <span
+                    className={`font-medium ${
+                      swReady && notifPermission === 'granted' ? 'text-emerald' : 'text-amber-ink'
+                    }`}
+                  >
+                    {swReady && notifPermission === 'granted'
+                      ? 'Active'
+                      : notifPermission === 'granted'
+                        ? 'Ready'
+                        : 'Setup needed'}
+                  </span>
+                </div>
+                <p className="text-operator-on-surface-muted leading-relaxed">
+                  Keeps alerts, vibration, and Reply/Silence buttons working when you minimize the browser or switch apps.
+                </p>
+                {isInstalled ? (
+                  <p className="text-emerald font-medium">App installed on your home screen.</p>
+                ) : isIOS ? (
+                  <p className="text-operator-on-surface-muted leading-relaxed">
+                    On iPhone/iPad Safari: tap <span className="text-operator-on-surface font-medium">Share</span> → <span className="text-operator-on-surface font-medium">Add to Home Screen</span> for best alert reliability.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleTestPhoneNotification()}
+                  disabled={testingPhone}
+                  className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-operator-surface border border-operator-border text-xs font-medium text-operator-on-surface hover:border-emerald/60 transition-colors disabled:opacity-50"
+                >
+                  <Bell className="w-3.5 h-3.5 text-emerald" aria-hidden="true" />
+                  <span>{testingPhone ? 'Sending...' : 'Test Phone Notification'}</span>
+                </button>
+                {isInstallable && !isInstalled && (
+                  <button
+                    type="button"
+                    onClick={() => void install()}
+                    className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-container border border-emerald/40 text-xs font-medium text-on-emerald-container hover:opacity-90 transition-opacity"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Install App on Phone</span>
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="bg-operator-canvas border border-operator-border rounded-lg p-3.5 flex flex-col gap-1.5">
-              <span className="font-semibold text-operator-on-surface">2. Get Your Chat ID</span>
-              <p className="text-operator-on-surface-muted leading-relaxed">
-                Start a chat with your new bot, then message{' '}
-                <span className="text-operator-on-surface font-mono">@userinfobot</span> to copy your numeric Chat ID.
-              </p>
+
+            {/* Card 2: Telegram Bot (Works when site is fully closed + 2-way replies) */}
+            <div className="bg-operator-canvas border border-operator-border rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-operator-on-surface">
+                    <Send className="w-4 h-4 text-emerald" aria-hidden="true" />
+                    Telegram (Closed-Site + Reply)
+                  </span>
+                  <span className={`font-medium ${telegram.configured ? 'text-emerald' : 'text-amber-ink'}`}>
+                    {telegram.configured ? 'Connected' : 'Off'}
+                  </span>
+                </div>
+                <p className="text-operator-on-surface-muted leading-relaxed">
+                  {telegram.configured ? (
+                    <>
+                      Linked {telegram.botUsername ? `to @${telegram.botUsername}` : ''} ({telegram.mode}). Swipe-reply in Telegram anytime to answer visitors live.
+                    </>
+                  ) : (
+                    <>
+                      1. Create a bot with <span className="font-mono text-operator-on-surface">@BotFather</span>.<br />
+                      2. Get your Chat ID from <span className="font-mono text-operator-on-surface">@userinfobot</span>.<br />
+                      3. Add <span className="font-mono text-emerald">TELEGRAM_BOT_TOKEN</span> &amp; <span className="font-mono text-emerald">TELEGRAM_CHAT_ID</span> in <span className="text-operator-on-surface">Settings → Secrets</span>.
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleTestTelegram()}
+                disabled={testingTelegram}
+                className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald text-[#05050A] text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{testingTelegram ? 'Sending test...' : 'Send Test Telegram Alert'}</span>
+              </button>
             </div>
-            <div className="bg-operator-canvas border border-operator-border rounded-lg p-3.5 flex flex-col gap-1.5">
-              <span className="font-semibold text-operator-on-surface">3. Add Server Secrets</span>
-              <p className="text-operator-on-surface-muted leading-relaxed">
-                Open <span className="text-operator-on-surface">Settings → Secrets</span> and add{' '}
-                <span className="font-mono text-emerald">TELEGRAM_BOT_TOKEN</span> and{' '}
-                <span className="font-mono text-emerald">TELEGRAM_CHAT_ID</span>.
-              </p>
+
+            {/* Card 3: ntfy.sh Urgent Alarm (Optional — Loud Alarm When Site Is Closed) */}
+            <div className="bg-operator-canvas border border-operator-border rounded-xl p-4 flex flex-col justify-between gap-3">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-operator-on-surface">
+                    <Volume2 className="w-4 h-4 text-amber-ink" aria-hidden="true" />
+                    ntfy Urgent Phone Alarm
+                  </span>
+                  <span className={`font-medium ${telegram.ntfyConfigured ? 'text-emerald' : 'text-operator-on-surface-muted'}`}>
+                    {telegram.ntfyConfigured ? 'Connected' : 'Optional'}
+                  </span>
+                </div>
+                <p className="text-operator-on-surface-muted leading-relaxed">
+                  {telegram.ntfyConfigured ? (
+                    'Urgent priority push alerts are active. Your phone wakes up and rings even when the browser is fully closed.'
+                  ) : (
+                    <>
+                      1. Install the free <span className="text-operator-on-surface font-medium">ntfy</span> app (iOS / Android).<br />
+                      2. Subscribe to a secret topic name (e.g. random letters/numbers).<br />
+                      3. Add <span className="font-mono text-emerald">NTFY_TOPIC</span> in <span className="text-operator-on-surface">Settings → Secrets</span>.
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleTestNtfy()}
+                disabled={testingNtfy}
+                className="min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-amber-container border border-amber/40 text-xs font-medium text-on-amber-container hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{testingNtfy ? 'Sending alarm...' : 'Send Test ntfy Alarm'}</span>
+              </button>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-operator-border text-xs">
             <div className="min-w-0">
-              <span className="text-operator-on-surface-muted mr-2">Optional webhook endpoint:</span>
+              <span className="text-operator-on-surface-muted mr-2">Optional Telegram webhook URL:</span>
               <span className="font-mono text-operator-on-surface break-all">{webhookUrl}</span>
             </div>
             <button

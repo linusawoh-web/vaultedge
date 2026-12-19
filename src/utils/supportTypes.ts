@@ -40,6 +40,8 @@ export interface TelegramStatusInfo {
   botUsername: string;
   mode: 'polling' | 'webhook' | 'disabled' | 'error';
   lastError: string;
+  ntfyConfigured?: boolean;
+  ntfyLastError?: string;
 }
 
 export interface SupportVisitorAlert {

@@ -167,17 +167,117 @@ export async function requestBrowserNotificationPermission(): Promise<Notificati
   }
 }
 
+let cachedSwReg: ServiceWorkerRegistration | null = null;
+
+export async function registerSupportServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    cachedSwReg = reg;
+    void reg.update().catch(() => undefined);
+    return reg;
+  } catch {
+    return null;
+  }
+}
+
+export async function getSupportServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+  if (cachedSwReg) return cachedSwReg;
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+  try {
+    const existing = await navigator.serviceWorker.getRegistration('/');
+    if (existing) {
+      cachedSwReg = existing;
+      return existing;
+    }
+    return await registerSupportServiceWorker();
+  } catch {
+    return null;
+  }
+}
+
+export interface ShowNotificationOptions {
+  threadId?: string;
+  tag?: string;
+  silent?: boolean;
+}
+
 export function showSupportBrowserNotification(
   title: string,
   body: string,
-  onClick?: () => void
+  onClick?: () => void,
+  options?: ShowNotificationOptions
 ): void {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
+
+  const tag = options?.tag || (options?.threadId ? `wtlb-support-${options.threadId}` : 'webthreeledgerbackup-live-support');
+  const threadId = options?.threadId || '';
+  const url = threadId
+    ? `/?open=support&thread=${encodeURIComponent(threadId)}`
+    : '/?open=support';
+
+  // Prefer Service Worker notifications (required on mobile Chrome/Android & works in background)
+  if ('serviceWorker' in navigator) {
+    void getSupportServiceWorker()
+      .then(async (reg) => {
+        if (!reg) throw new Error('no-sw');
+        if (typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, {
+            body,
+            icon: '/icon.svg',
+            badge: '/icon.svg',
+            tag,
+            renotify: true,
+            requireInteraction: true,
+            silent: Boolean(options?.silent),
+            vibrate: [450, 120, 450, 120, 600],
+            data: { url, threadId },
+            actions: [
+              { action: 'reply', title: 'Reply Now' },
+              { action: 'silence', title: 'Silence' },
+            ],
+          } as NotificationOptions);
+          return;
+        }
+        reg.active?.postMessage({
+          type: 'SHOW_SUPPORT_NOTIFICATION',
+          payload: { title, body, tag, url, threadId },
+        });
+      })
+      .catch(() => {
+        // Fallback to classic window Notification API (desktop browsers only)
+        try {
+          const n = new Notification(title, {
+            body,
+            icon: '/icon.svg',
+            badge: '/icon.svg',
+            tag,
+            renotify: true,
+            requireInteraction: true,
+          } as NotificationOptions);
+          n.onclick = () => {
+            try {
+              window.focus();
+            } catch {
+              // ignore
+            }
+            onClick?.();
+            n.close();
+          };
+        } catch {
+          // ignore
+        }
+      });
+    return;
+  }
+
   try {
     const n = new Notification(title, {
       body,
-      tag: 'webthreeledgerbackup-live-support',
+      icon: '/icon.svg',
+      badge: '/icon.svg',
+      tag,
       renotify: true,
       requireInteraction: true,
     } as NotificationOptions);
@@ -192,5 +292,72 @@ export function showSupportBrowserNotification(
     };
   } catch {
     // Some mobile browsers require ServiceWorkerRegistration; ignore safely
+  }
+}
+
+export async function testPhoneNotification(): Promise<{
+  ok: boolean;
+  via: 'service-worker' | 'notification' | 'none';
+  error?: string;
+}> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return { ok: false, via: 'none', error: 'This browser does not support OS notifications.' };
+  }
+  let perm: NotificationPermission | 'unsupported' = Notification.permission;
+  if (perm === 'default') {
+    perm = await requestBrowserNotificationPermission();
+  }
+  if (perm !== 'granted') {
+    return {
+      ok: false,
+      via: 'none',
+      error: 'Allow notifications in your browser or phone settings first.',
+    };
+  }
+
+  unlockSupportAudio();
+  playSupportChime('admin-open');
+
+  const title = 'Live Support Background Alert Active';
+  const body = 'You will receive alerts like this when you switch apps or lock your screen.';
+  const tag = 'wtlb-support-test';
+
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await getSupportServiceWorker();
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icon.svg',
+          badge: '/icon.svg',
+          tag,
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [450, 120, 450, 120, 600],
+          data: { url: '/?open=support', threadId: '' },
+          actions: [
+            { action: 'reply', title: 'Open Inbox' },
+            { action: 'silence', title: 'Dismiss' },
+          ],
+        } as NotificationOptions);
+        return { ok: true, via: 'service-worker' };
+      }
+    } catch {
+      // fall through to classic Notification
+    }
+  }
+
+  try {
+    new Notification(title, {
+      body,
+      icon: '/icon.svg',
+      badge: '/icon.svg',
+      tag,
+      renotify: true,
+      requireInteraction: true,
+    } as NotificationOptions);
+    return { ok: true, via: 'notification' };
+  } catch {
+    return { ok: false, via: 'none', error: 'Could not display a background notification on this device.' };
   }
 }

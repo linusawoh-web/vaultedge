@@ -27,8 +27,10 @@ import {
   getBrowserNotificationPermission,
   isSupportAudioUnlocked,
   playSupportChime,
+  registerSupportServiceWorker,
   requestBrowserNotificationPermission,
   showSupportBrowserNotification,
+  testPhoneNotification as triggerPhoneNotificationTest,
   unlockSupportAudio,
 } from '../utils/supportAudio';
 import { generateSupportMessageId, safeJsonFetch } from '../utils/supportGeo';
@@ -53,12 +55,15 @@ interface SupportContextValue {
   silenceAlarm: () => void;
   testLoudAlarm: () => void;
   notifPermission: NotificationPermission | 'unsupported';
+  swReady: boolean;
   enableBrowserAlerts: () => Promise<NotificationPermission | 'unsupported'>;
+  testPhoneNotification: () => Promise<{ ok: boolean; via: 'service-worker' | 'notification' | 'none'; error?: string }>;
   replyToThread: (threadId: string, text: string) => Promise<{ ok: boolean; error?: string }>;
   markThreadRead: (threadId: string) => Promise<void>;
   setThreadStatus: (threadId: string, status: 'open' | 'resolved') => Promise<void>;
   deleteThread: (threadId: string) => Promise<void>;
   testTelegramAlert: () => Promise<{ ok: boolean; error?: string }>;
+  testNtfyAlert: () => Promise<{ ok: boolean; error?: string }>;
   pendingOpenSupportTab: boolean;
   consumeOpenSupportTab: () => void;
   openAdminSupportForThread: (threadId?: string) => void;
@@ -73,6 +78,8 @@ const DEFAULT_TELEGRAM: TelegramStatusInfo = {
   botUsername: '',
   mode: 'disabled',
   lastError: '',
+  ntfyConfigured: false,
+  ntfyLastError: '',
 };
 
 const SupportContext = createContext<SupportContextValue | null>(null);
@@ -107,6 +114,7 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     getBrowserNotificationPermission()
   );
+  const [swReady, setSwReady] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => {
     try {
       return localStorage.getItem(SOUND_PREF_KEY) !== 'off';
@@ -171,6 +179,58 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const consumeOpenSupportTab = useCallback(() => {
     setPendingOpenSupportTab(false);
   }, []);
+
+  const silenceAlarm = useCallback(() => {
+    setAlarmSilenced(true);
+    setLatestAlert(null);
+  }, []);
+
+  // Register Service Worker & wire background notification click/silence actions for Admin
+  useEffect(() => {
+    if (!isAdmin || !user) return;
+    let active = true;
+
+    void registerSupportServiceWorker().then((reg) => {
+      if (active && reg) setSwReady(true);
+    });
+
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; threadId?: string } | null;
+      if (!data?.type) return;
+      if (data.type === 'SUPPORT_OPEN_THREAD') {
+        openAdminSupportForThread(data.threadId || undefined);
+      } else if (data.type === 'SUPPORT_SILENCE_ALARM') {
+        silenceAlarm();
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+
+    // Handle cold-launch deep links from closed-app notification taps: /?open=support&thread=<id>
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('open') === 'support') {
+        const threadParam = params.get('thread') || undefined;
+        openAdminSupportForThread(threadParam);
+        params.delete('open');
+        params.delete('thread');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+
+    return () => {
+      active = false;
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
+    };
+  }, [isAdmin, user, openAdminSupportForThread, silenceAlarm]);
 
   // 1. Primary Real-Time Admin Thread Listener (Firestore — works on dev, shared & published URLs!)
   useEffect(() => {
@@ -272,9 +332,10 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
               }
 
               showSupportBrowserNotification(
-                isBrandNew ? `🚨 NEW LIVE SUPPORT VISITOR` : `🚨 NEW MESSAGE: ${t.visitorName}`,
+                isBrandNew ? `NEW LIVE SUPPORT VISITOR` : `NEW MESSAGE: ${t.visitorName}`,
                 summary,
-                () => openAdminSupportForThread(t.id)
+                () => openAdminSupportForThread(t.id),
+                { threadId: t.id }
               );
             }
             prevThreadSnapshotRef.current.set(t.id, {
@@ -441,16 +502,26 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [latestAlert]);
 
   const enableBrowserAlerts = useCallback(async () => {
+    const reg = await registerSupportServiceWorker();
+    if (reg) setSwReady(true);
     const result = await requestBrowserNotificationPermission();
     setNotifPermission(result);
     if (result === 'granted') {
       playSupportChime('admin');
-      showToast('Phone & browser alerts enabled', 'You will be alerted whenever a visitor opens Live Support.', 'emerald');
+      showToast('Phone & browser alerts enabled', 'You will be alerted when you switch apps or lock your screen.', 'emerald');
     } else if (result === 'denied') {
       showToast('Notifications blocked', 'Allow notifications in your browser settings to receive live phone alerts.', 'amber');
     }
     return result;
   }, [showToast]);
+
+  const testPhoneNotification = useCallback(async () => {
+    const reg = await registerSupportServiceWorker();
+    if (reg) setSwReady(true);
+    const result = await triggerPhoneNotificationTest();
+    setNotifPermission(getBrowserNotificationPermission());
+    return result;
+  }, []);
 
   const replyToThread = useCallback(
     async (threadId: string, text: string): Promise<{ ok: boolean; error?: string }> => {
@@ -568,6 +639,30 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { ok: true };
   }, []);
 
+  const testNtfyAlert = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const idToken = await getAdminIdToken();
+    if (!idToken) return { ok: false, error: 'Admin session required.' };
+    const res = await safeJsonFetch<{
+      ok?: boolean;
+      telegram?: TelegramStatusInfo;
+      error?: string;
+    }>('/api/support/admin/ntfy/test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (res.data?.telegram) setTelegram(res.data.telegram);
+    if (!res.data) {
+      return {
+        ok: false,
+        error: 'ntfy push relay requires the full-stack server URL. In-app & background browser alerts are still active.',
+      };
+    }
+    if (!res.ok || !res.data.ok) {
+      return { ok: false, error: res.data.error || 'ntfy test alert failed.' };
+    }
+    return { ok: true };
+  }, []);
+
   const mergedThreads = useMemo(() => {
     if (!activeThreadId) return threads;
     return threads.map((t) => (t.id === activeThreadId ? { ...t, messages: activeMessages } : t));
@@ -610,11 +705,6 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [isAdmin, totalUnread]);
 
-  const silenceAlarm = useCallback(() => {
-    setAlarmSilenced(true);
-    setLatestAlert(null);
-  }, []);
-
   const testLoudAlarm = useCallback(() => {
     const unlocked = unlockSupportAudio();
     if (unlocked) setAudioReady(true);
@@ -641,12 +731,15 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       silenceAlarm,
       testLoudAlarm,
       notifPermission,
+      swReady,
       enableBrowserAlerts,
+      testPhoneNotification,
       replyToThread,
       markThreadRead,
       setThreadStatus,
       deleteThread,
       testTelegramAlert,
+      testNtfyAlert,
       pendingOpenSupportTab,
       consumeOpenSupportTab,
       openAdminSupportForThread,
@@ -666,12 +759,15 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       silenceAlarm,
       testLoudAlarm,
       notifPermission,
+      swReady,
       enableBrowserAlerts,
+      testPhoneNotification,
       replyToThread,
       markThreadRead,
       setThreadStatus,
       deleteThread,
       testTelegramAlert,
+      testNtfyAlert,
       pendingOpenSupportTab,
       consumeOpenSupportTab,
       openAdminSupportForThread,
