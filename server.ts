@@ -1739,9 +1739,43 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(ROOT_DIR, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const DEFAULT_OG_ORIGIN = 'https://ais-pre-5m4k3yj4i3yxepapfqa6vg-301789258358.europe-west2.run.app';
+    let cachedIndexHtml: string | null = null;
+
+    const resolvePublicOrigin = (req: Request): string => {
+      const configured = (process.env.APP_URL || '').trim();
+      if (configured) {
+        try {
+          const u = new URL(configured);
+          if (u.protocol === 'https:' || u.protocol === 'http:') return u.origin;
+        } catch {
+          // fall through to request origin
+        }
+      }
+      const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+      if (/^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost)) {
+        const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim().toLowerCase();
+        const proto = rawProto === 'http' ? 'http' : 'https';
+        return `${proto}://${rawHost}`;
+      }
+      return DEFAULT_OG_ORIGIN;
+    };
+
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      try {
+        if (!cachedIndexHtml) {
+          cachedIndexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+        }
+        const origin = resolvePublicOrigin(req);
+        const html = origin !== DEFAULT_OG_ORIGIN
+          ? cachedIndexHtml.split(DEFAULT_OG_ORIGIN).join(origin)
+          : cachedIndexHtml;
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(html);
+      } catch {
+        res.sendFile(path.join(distDir, 'index.html'));
+      }
     });
   }
 
