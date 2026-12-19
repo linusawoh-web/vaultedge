@@ -76,7 +76,7 @@ export const AppShell: React.FC<AppShellProps> = ({ title, activeNav, children }
           >
             <VaultLogo dark />
             <span className="hidden md:inline font-display font-bold text-base text-white whitespace-nowrap">
-              Webthreeledgerbackup
+              Web3-Ledger
             </span>
           </button>
           <span className="hidden md:inline text-white/20" aria-hidden="true">

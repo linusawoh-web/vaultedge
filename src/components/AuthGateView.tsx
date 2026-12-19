@@ -18,7 +18,7 @@ type EmailMode = 'signup' | 'signin' | 'reset';
 type SeedMode = 'signup' | 'signin';
 
 export const AuthGateView: React.FC<AuthGateViewProps> = ({
-  targetTitle = 'Create or access your Webthreeledgerbackup account',
+  targetTitle = 'Create or access your Web3-Ledger account',
 }) => {
   const {
     signUpWithEmail,
@@ -216,7 +216,7 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
         >
           <VaultLogo dark />
           <span className="font-display font-bold text-base sm:text-lg text-white truncate">
-            Webthreeledgerbackup
+            Web3-Ledger
           </span>
         </button>
 

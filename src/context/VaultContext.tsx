@@ -1337,8 +1337,8 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const userRef = doc(db, 'users', uid);
         const userSnap = await getDoc(userRef);
         const resolvedMethod = inferAuthMethod(userSnap.exists() ? userSnap.data()?.authMethod : undefined);
-        const safeName = clampString(user.displayName || 'Webthreeledgerbackup User', BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME);
-        const safeEmail = clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL);
+        const safeName = clampString(user.displayName || 'Web3-Ledger User', BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME);
+        const safeEmail = clampString(user.email || 'user@web3-ledger.io', BLUEPRINT_BOUNDS.MAX_EMAIL);
         const safePhoto = clampString(user.photoURL || '', BLUEPRINT_BOUNDS.MAX_PHOTO_URL);
         const existingData = userSnap.exists() ? userSnap.data() : {};
         const pendingCountry = clampString(pendingSignupProfileRef.current.country || '', BLUEPRINT_BOUNDS.MAX_COUNTRY);
@@ -2433,7 +2433,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     pendingAuthMethodRef.current = 'google';
     try {
       await signInWithGoogle();
-      showToast('Signed in with Google', 'Synchronizing your Webthreeledgerbackup quantum-secured account', 'emerald');
+      showToast('Signed in with Google', 'Synchronizing your Web3-Ledger quantum-secured account', 'emerald');
     } catch (err) {
       pendingAuthMethodRef.current = null;
       const msg = mapAuthError(err);
@@ -2522,7 +2522,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         await loginWithEmailPassword(cleanedEmail, password);
         setPendingSignupEmail('');
-        showToast('Signed in', 'Unlocking your Webthreeledgerbackup quantum account', 'emerald');
+        showToast('Signed in', 'Unlocking your Web3-Ledger quantum account', 'emerald');
         return { ok: true };
       } catch (err) {
         pendingAuthMethodRef.current = null;
@@ -2680,14 +2680,14 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             await persistSeedBackup(cred.user.uid, false);
             showToast(
               `${wordCount}-word seed verified`,
-              'Unlocked your Webthreeledgerbackup quantum account',
+              'Unlocked your Web3-Ledger quantum account',
               'emerald'
             );
             return { ok: true };
           } catch (loginErr) {
             const code = (loginErr as { code?: string })?.code ?? '';
             if (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-              const msg = `No Webthreeledgerbackup account found for this ${wordCount}-word phrase. Check word order or register with your seed first.`;
+              const msg = `No Web3-Ledger account found for this ${wordCount}-word phrase. Check word order or register with your seed first.`;
               pendingAuthMethodRef.current = null;
               showToast('Seed phrase not found', msg, 'amber');
               return { ok: false, error: msg };
@@ -2810,7 +2810,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     await signOutUser();
     setScreen('landing');
-    showToast('Signed out', 'Your Webthreeledgerbackup session has been locked', 'blue');
+    showToast('Signed out', 'Your Web3-Ledger session has been locked', 'blue');
   }, [user, showToast]);
 
   const fundWallet = useCallback(
@@ -2859,7 +2859,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
         batch.set(doc(db, 'treasuryDeposits', `dep-${Date.now()}-${uid.slice(0, 6)}`), {
           ownerId: uid,
-          ownerEmail: clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
+          ownerEmail: clampString(user.email || 'user@web3-ledger.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
           channel,
           sourceAddress,
           treasuryAddress: companyTreasuryAddress,
@@ -3542,7 +3542,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
         batch.set(doc(db, 'withdrawalRequests', reqId), {
           ownerId: uid,
-          ownerEmail: clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
+          ownerEmail: clampString(user.email || 'user@web3-ledger.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
           ownerName: clampString(user.displayName || 'Account Holder', BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME),
           assetSymbol: symbol,
           coinAmount,
@@ -4353,7 +4353,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setOnboardingCompleted(true);
         setOnboardingModalOpen(false);
         showToast(
-          'Webthreeledgerbackup setup complete',
+          'Web3-Ledger setup complete',
           'Your quantum-secured account is live and ready for verified deposits',
           'emerald'
         );
@@ -4528,7 +4528,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         timestampUtc: nowUtcString(),
         event: nextPaused
           ? 'Activated Emergency Circuit Breaker — Deposits & recoveries paused'
-          : 'Resumed Webthreeledgerbackup Protocol — Normal mainnet operation restored',
+          : 'Resumed Web3-Ledger Protocol — Normal mainnet operation restored',
         signers: '4/5 Signers',
         txHash: randomTxHash(),
         status: nextPaused ? 'Paused' : 'Confirmed',
@@ -4867,7 +4867,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
         batch.set(doc(db, 'treasuryDeposits', `dep-card-${Date.now()}-${uid.slice(0, 6)}`), {
           ownerId: uid,
-          ownerEmail: clampString(user.email || 'user@webthreeledgerbackup.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
+          ownerEmail: clampString(user.email || 'user@web3-ledger.io', BLUEPRINT_BOUNDS.MAX_EMAIL),
           channel: 'generated-address',
           sourceAddress,
           treasuryAddress: companyTreasuryAddress,
@@ -5103,7 +5103,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { ok: false, error: 'Enter a valid recovery contact email or leave it blank.' };
       }
       const cleanLabel = clampString(
-        accountLabel || user.displayName || 'Webthreeledgerbackup Wallet',
+        accountLabel || user.displayName || 'Web3-Ledger Wallet',
         BLUEPRINT_BOUNDS.MAX_DISPLAY_NAME
       );
 

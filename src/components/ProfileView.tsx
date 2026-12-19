@@ -98,7 +98,7 @@ export const ProfileView: React.FC = () => {
   });
 
   const isSeedAccount = user?.email?.endsWith('@seed.webthreeledgerbackup.app');
-  const activeAccountName = user?.displayName || 'Webthreeledgerbackup User';
+  const activeAccountName = user?.displayName || 'Web3-Ledger User';
   const displayEmail = isSeedAccount
     ? authMethod === 'seed-24'
       ? '24-Word Seed Key Account'
@@ -869,7 +869,7 @@ export const ProfileView: React.FC = () => {
                         <div>
                           <h4 className="font-title text-title-md text-white">Personal Activity Ledger</h4>
                           <p className="font-body text-body-sm text-slate-400">
-                            Real-time receipt history scoped to your Webthreeledgerbackup account
+                            Real-time receipt history scoped to your Web3-Ledger account
                           </p>
                         </div>
                         <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-[#06070D] border border-white/10 rounded-full w-full sm:w-auto">
@@ -1042,7 +1042,7 @@ export const ProfileView: React.FC = () => {
                 <div className="flex flex-col min-w-0">
                   <span className="font-title text-title-md text-rose-300">Logout</span>
                   <span className="font-body text-body-sm text-slate-400">
-                    Lock your Webthreeledgerbackup session on this device
+                    Lock your Web3-Ledger session on this device
                   </span>
                 </div>
               </div>

@@ -109,7 +109,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
             className="inline-flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-xl min-h-[44px]"
           >
             <VaultLogo dark />
-            <span className="font-title text-title-md sm:text-title-lg text-white truncate">Webthreeledgerbackup</span>
+            <span className="font-title text-title-md sm:text-title-lg text-white truncate">Web3-Ledger</span>
           </button>
           <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/25 text-cyan-300 ml-2">
             <span className="font-label text-label-sm">2-of-3 Recovery Wizard</span>
@@ -307,7 +307,7 @@ export const RecoveryWalkthroughView: React.FC = () => {
                     </span>
                   </div>
                   <p className="font-body text-body-md text-slate-300">
-                    Confirm your Webthreeledgerbackup session on this replacement device to initiate a zero-knowledge recovery ceremony without exposing any seed phrase.
+                    Confirm your Web3-Ledger session on this replacement device to initiate a zero-knowledge recovery ceremony without exposing any seed phrase.
                   </p>
                   <div className="flex justify-end">
                     <button

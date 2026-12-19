@@ -130,7 +130,7 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const activeThreadIdRef = useRef(activeThreadId);
   const prevThreadSnapshotRef = useRef<Map<string, { unread: number; lastIso: string }>>(new Map());
   const initialThreadsLoadRef = useRef(true);
-  const baseTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : 'Webthreeledgerbackup');
+  const baseTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : 'Web3-Ledger');
 
   // Unlock loud Web Audio automatically on the admin's very first interaction anywhere on the page
   useEffect(() => {

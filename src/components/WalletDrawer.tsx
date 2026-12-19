@@ -55,7 +55,7 @@ export const WalletDrawer: React.FC = () => {
   const [scannerOpen, setScannerOpen] = useState<boolean>(false);
 
   const deepLinks = useMemo(() => {
-    const href = typeof window !== 'undefined' ? window.location.origin : 'https://webthreeledgerbackup.app';
+    const href = typeof window !== 'undefined' ? window.location.origin : 'https://web3-ledger.app';
     return getWalletDeepLinks(href);
   }, []);
 

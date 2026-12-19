@@ -73,7 +73,7 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 5500): Promise<unkn
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'Webthreeledgerbackup/1.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'Web3-Ledger/1.0' },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
@@ -1075,7 +1075,7 @@ async function startServer() {
   }, 60_000).unref();
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'webthreeledgerbackup-platform' });
+    res.json({ ok: true, service: 'web3-ledger-platform' });
   });
 
   app.get('/api/prices', async (_req, res) => {
@@ -1780,7 +1780,7 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`Webthreeledgerbackup server listening on http://${HOST}:${PORT}`);
+    console.log(`Web3-Ledger server listening on http://${HOST}:${PORT}`);
     void initializeTelegramBot();
   });
 }

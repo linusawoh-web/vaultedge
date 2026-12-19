@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Webthreeledgerbackup",
-  "short_name": "WTLB",
+  "name": "Web3-Ledger",
+  "short_name": "Web3-Ledger",
   "description": "Quantum-protected Web3 asset vault with real-time live support alerts.",
   "start_url": "/",
   "scope": "/",

@@ -464,7 +464,7 @@ export const DashboardView: React.FC = () => {
                         </span>
                         <div>
                           <h3 className="font-semibold text-base text-white">
-                            Webthreeledgerbackup Quantum Pass #001
+                            Web3-Ledger Quantum Pass #001
                           </h3>
                           <p className="text-xs text-zinc-400">
                             Post-quantum verified credential bound to your MPC enclave account

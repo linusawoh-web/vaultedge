@@ -273,7 +273,7 @@ export const QfsCardView: React.FC = () => {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="font-mono text-xs text-cyan-200 tracking-wider">
-                  WEBTHREELEDGERBACKUP · QFS
+                  WEB3-LEDGER · QFS
                 </span>
                 <h2 className="font-display font-bold text-xl text-white mt-0.5">
                   {qfsCardStatus === 'none' ? selectedTier : qfsCardTier} Card

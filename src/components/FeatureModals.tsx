@@ -28,7 +28,7 @@ export const FeatureModals: React.FC = () => {
   const [medbedGoal, setMedbedGoal] = useState('5000');
 
   const referralCode = (user?.uid || 'WTLB').slice(0, 8).toUpperCase();
-  const referralUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://webthreeledgerbackup.app'}/?ref=${referralCode}`;
+  const referralUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://web3-ledger.app'}/?ref=${referralCode}`;
 
   const selectedBuyAsset = cryptoCatalog.find((c) => c.symbol === buyAsset) ?? cryptoCatalog[0];
   const effectiveBuyAsset = selectedBuyAsset.symbol;
@@ -192,7 +192,7 @@ export const FeatureModals: React.FC = () => {
               <>
                 <header className="relative flex items-start justify-between gap-3 pb-4 border-b border-white/10">
                   <div>
-                    <h2 className="font-headline text-title-lg text-white">Webthreeledgerbackup Referrals</h2>
+                    <h2 className="font-headline text-title-lg text-white">Web3-Ledger Referrals</h2>
                     <p className="font-body text-body-sm text-slate-400">
                       Invite trusted contacts to create a quantum-secured account and earn priority staking fee rebates
                     </p>

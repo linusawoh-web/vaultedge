@@ -45,7 +45,7 @@ const VaultRouter: React.FC = () => {
           <span className="material-symbols-outlined text-title-lg text-vault-blue animate-spin" aria-hidden="true">
             progress_activity
           </span>
-          <span className="font-label text-label-lg text-on-surface">Verifying Webthreeledgerbackup quantum session...</span>
+          <span className="font-label text-label-lg text-on-surface">Verifying Web3-Ledger quantum session...</span>
         </div>
       </div>
     );

@@ -591,7 +591,7 @@ export const LandingView: React.FC = () => {
             onClick={() => window.scrollTo({ top: 0, behavior: shouldReduceMotion ? 'auto' : 'smooth' })}
             className="text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded"
           >
-            Webthreeledgerbackup
+            Web3-Ledger
           </button>
 
           {/* Zone 2: Clean Typographic Nav Links */}
@@ -715,7 +715,7 @@ export const LandingView: React.FC = () => {
             transition={{ duration: 0.5, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
             className="mt-6 text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed text-pretty"
           >
-            Create your <strong className="text-white font-semibold">WEBTHREELEDGERBACKUP account</strong> today and
+            Create your <strong className="text-white font-semibold">WEB3-LEDGER account</strong> today and
             experience quantum-secured storage for{' '}
             <strong className="text-white font-semibold">XRP, XLM, Bitcoin, Ethereum</strong> and 100+ digital
             assets. Your account is protected by post-quantum cryptography, ensuring your funds remain safe even
@@ -943,7 +943,7 @@ export const LandingView: React.FC = () => {
                   How Your Account Stays Quantum-Secure
                 </h3>
                 <p className="mt-4 text-sm sm:text-base text-white/85 leading-relaxed max-w-lg">
-                  Your WEBTHREELEDGERBACKUP account utilizes CRYSTALS-Kyber, the NIST-approved quantum-resistant
+                  Your WEB3-LEDGER account utilizes CRYSTALS-Kyber, the NIST-approved quantum-resistant
                   algorithm. This ensures your private keys cannot be broken by quantum computers.
                 </p>
 
@@ -975,7 +975,7 @@ export const LandingView: React.FC = () => {
                   <div className="aspect-[16/10] w-full overflow-hidden relative">
                     <img
                       src={heroVaultImg}
-                      alt="Holographic post-quantum padlock securing Webthreeledgerbackup assets"
+                      alt="Holographic post-quantum padlock securing Web3-Ledger assets"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover opacity-85"
                     />
@@ -1101,7 +1101,7 @@ export const LandingView: React.FC = () => {
           </div>
         </section>
 
-        {/* SECTION 7: Try Webthreeledgerbackup! CTA Card */}
+        {/* SECTION 7: Try Web3-Ledger! CTA Card */}
         <section className="max-w-6xl mx-auto px-4 sm:px-8 pb-20 sm:pb-24">
           <motion.div
             initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
@@ -1118,7 +1118,7 @@ export const LandingView: React.FC = () => {
               className="font-display font-bold tracking-tight text-white text-balance"
               style={{ fontSize: 'clamp(2rem, 4.5vw, 3.25rem)', lineHeight: 1.12 }}
             >
-              Try Webthreeledgerbackup!
+              Try Web3-Ledger!
             </h2>
             <p className="mt-3 text-sm sm:text-base text-white/85">
               Your Web3-Protected Asset Account.
@@ -1186,7 +1186,7 @@ export const LandingView: React.FC = () => {
       <footer className="border-t border-white/10 bg-[#05050A] pb-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-12 pb-10 grid grid-cols-1 md:grid-cols-12 gap-10">
           <div className="md:col-span-5">
-            <span className="text-base font-medium text-zinc-400">Webthreeledgerbackup</span>
+            <span className="text-base font-medium text-zinc-400">Web3-Ledger</span>
           </div>
 
           <div className="md:col-span-3 flex flex-col gap-3">
@@ -1262,7 +1262,7 @@ export const LandingView: React.FC = () => {
 
         <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 border-t border-white/[0.06]">
           <p className="text-xs text-zinc-500">
-            Copyright: © Webthreeledgerbackup. All Rights Reserved.
+            Copyright: © Web3-Ledger. All Rights Reserved.
           </p>
         </div>
       </footer>
@@ -1282,7 +1282,7 @@ export const LandingView: React.FC = () => {
             <header className="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
               <div>
                 <h3 id="whitepaper-title" className="text-lg font-semibold text-white">
-                  Webthreeledgerbackup Post-Quantum Architecture
+                  Web3-Ledger Post-Quantum Architecture
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1">
                   CRYSTALS-Kyber Post-Quantum Cryptography + Quantum Key Distribution + 2-of-3 MPC
@@ -1320,7 +1320,7 @@ export const LandingView: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setShowWhitepaper(false);
-                  showToast('Security specification downloaded', 'Webthreeledgerbackup_PQC_Architecture.pdf', 'blue');
+                  showToast('Security specification downloaded', 'Web3-Ledger_PQC_Architecture.pdf', 'blue');
                 }}
                 className="min-h-[42px] px-4 py-2 rounded-full border border-white/20 text-sm font-medium text-white hover:bg-white/10"
               >

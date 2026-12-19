@@ -313,7 +313,7 @@ export const AdminSecOpsView: React.FC = () => {
             </h1>
           </div>
           <p className="font-body text-body-sm text-on-surface-muted">
-            The Security Operations console is restricted to verified Webthreeledgerbackup multisig operators. Your personal account and public audit reports remain accessible from your dashboard.
+            The Security Operations console is restricted to verified Web3-Ledger multisig operators. Your personal account and public audit reports remain accessible from your dashboard.
           </p>
           <div className="flex items-center justify-end gap-gutter-sm pt-2">
             <button
@@ -653,7 +653,7 @@ export const AdminSecOpsView: React.FC = () => {
             <VaultLogo dark />
             <div className="flex flex-col min-w-0">
               <span className="font-title text-title-md text-operator-on-surface truncate">
-                Webthreeledgerbackup
+                Web3-Ledger
               </span>
               <span className="font-label text-label-sm text-emerald">Admin Console</span>
             </div>

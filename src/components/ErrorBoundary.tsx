@@ -49,7 +49,7 @@ export class ErrorBoundary extends React.Component<
               onClick={() => window.location.reload()}
               className="px-4 py-2 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90"
             >
-              Reload Webthreeledgerbackup
+              Reload Web3-Ledger
             </button>
           </div>
         </div>

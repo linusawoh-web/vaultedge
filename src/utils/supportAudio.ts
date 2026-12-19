@@ -211,7 +211,7 @@ export function showSupportBrowserNotification(
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
-  const tag = options?.tag || (options?.threadId ? `wtlb-support-${options.threadId}` : 'webthreeledgerbackup-live-support');
+  const tag = options?.tag || (options?.threadId ? `wtlb-support-${options.threadId}` : 'web3-ledger-live-support');
   const threadId = options?.threadId || '';
   const url = threadId
     ? `/?open=support&thread=${encodeURIComponent(threadId)}`
