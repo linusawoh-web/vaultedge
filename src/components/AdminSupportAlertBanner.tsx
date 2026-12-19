@@ -65,7 +65,7 @@ export const AdminSupportAlertBanner: React.FC = () => {
               onClick={dismissLatestAlert}
               className="px-3 py-1.5 rounded-lg text-xs text-zinc-300 hover:text-white hover:bg-white/5"
             >
-              Dismiss
+              Silence Alarm
             </button>
             <button
               type="button"

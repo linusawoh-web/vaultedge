@@ -32,6 +32,9 @@ export const AdminSupportTab: React.FC = () => {
     setActiveThreadId,
     soundEnabled,
     setSoundEnabled,
+    alarmRinging,
+    silenceAlarm,
+    testLoudAlarm,
     notifPermission,
     enableBrowserAlerts,
     replyToThread,
@@ -153,6 +156,26 @@ export const AdminSupportTab: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {alarmRinging && (
+            <button
+              type="button"
+              onClick={silenceAlarm}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-alert-red text-white text-xs font-semibold animate-pulse hover:opacity-90 transition-opacity whitespace-nowrap"
+            >
+              <VolumeX className="w-4 h-4" aria-hidden="true" />
+              <span>Silence Alarm</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={testLoudAlarm}
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-container border border-amber/40 text-xs font-medium text-on-amber-container hover:opacity-90 transition-opacity whitespace-nowrap"
+          >
+            <Bell className="w-4 h-4" aria-hidden="true" />
+            <span>Test Loud Alarm</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}

@@ -25,9 +25,11 @@ import { auth, db } from '../firebase';
 import { useVault } from './VaultContext';
 import {
   getBrowserNotificationPermission,
+  isSupportAudioUnlocked,
   playSupportChime,
   requestBrowserNotificationPermission,
   showSupportBrowserNotification,
+  unlockSupportAudio,
 } from '../utils/supportAudio';
 import { generateSupportMessageId, safeJsonFetch } from '../utils/supportGeo';
 import {
@@ -46,6 +48,10 @@ interface SupportContextValue {
   setActiveThreadId: (id: string | null) => void;
   soundEnabled: boolean;
   setSoundEnabled: (enabled: boolean) => void;
+  audioUnlocked: boolean;
+  alarmRinging: boolean;
+  silenceAlarm: () => void;
+  testLoudAlarm: () => void;
   notifPermission: NotificationPermission | 'unsupported';
   enableBrowserAlerts: () => Promise<NotificationPermission | 'unsupported'>;
   replyToThread: (threadId: string, text: string) => Promise<{ ok: boolean; error?: string }>;
@@ -108,11 +114,32 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return true;
     }
   });
+  const [audioReady, setAudioReady] = useState<boolean>(() => isSupportAudioUnlocked());
+  const [alarmSilenced, setAlarmSilenced] = useState<boolean>(false);
+  const [lastAlarmVariant, setLastAlarmVariant] = useState<'admin-open' | 'admin-message'>('admin-message');
 
   const soundEnabledRef = useRef(soundEnabled);
   const activeThreadIdRef = useRef(activeThreadId);
   const prevThreadSnapshotRef = useRef<Map<string, { unread: number; lastIso: string }>>(new Map());
   const initialThreadsLoadRef = useRef(true);
+  const baseTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : 'Webthreeledgerbackup');
+
+  // Unlock loud Web Audio automatically on the admin's very first interaction anywhere on the page
+  useEffect(() => {
+    if (!isAdmin || !user) return;
+    const handleGesture = () => {
+      const unlocked = unlockSupportAudio();
+      if (unlocked) setAudioReady(true);
+    };
+    window.addEventListener('pointerdown', handleGesture, { passive: true });
+    window.addEventListener('keydown', handleGesture, { passive: true });
+    window.addEventListener('touchstart', handleGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleGesture);
+      window.removeEventListener('keydown', handleGesture);
+      window.removeEventListener('touchstart', handleGesture);
+    };
+  }, [isAdmin, user]);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -209,12 +236,20 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const prev = prevThreadSnapshotRef.current.get(t.id);
             const isBrandNew = !prev;
             const hasNewUnread = Boolean(prev && t.unreadForAdmin > prev.unread);
-            if (isBrandNew || hasNewUnread) {
+            const hasNewIncomingMessage = Boolean(
+              prev &&
+              t.lastMessageAt !== prev.lastIso &&
+              t.unreadForAdmin > 0
+            );
+            if (isBrandNew || hasNewUnread || hasNewIncomingMessage) {
               const alertType = isBrandNew ? 'visitor_open' : 'visitor_message';
+              const variant = isBrandNew ? 'admin-open' : 'admin-message';
               const summary = isBrandNew
                 ? `${t.visitorName} from ${t.city ? `${t.city}, ` : ''}${t.country} opened Live Support on ${t.page}`
                 : `${t.visitorName} (${t.country}): ${t.lastMessagePreview}`;
 
+              setLastAlarmVariant(variant);
+              setAlarmSilenced(false);
               setLatestAlert({
                 type: alertType,
                 thread: t,
@@ -233,11 +268,11 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
               });
 
               if (soundEnabledRef.current) {
-                playSupportChime('admin');
+                playSupportChime(variant);
               }
 
               showSupportBrowserNotification(
-                isBrandNew ? `New Live Support Visitor` : `New Message from ${t.visitorName}`,
+                isBrandNew ? `🚨 NEW LIVE SUPPORT VISITOR` : `🚨 NEW MESSAGE: ${t.visitorName}`,
                 summary,
                 () => openAdminSupportForThread(t.id)
               );
@@ -543,6 +578,54 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [threads]
   );
 
+  const alarmRinging = isAdmin && soundEnabled && totalUnread > 0 && !alarmSilenced;
+
+  // Persistent loud repeating alarm every 4.5s until admin reads, replies, silences, or mutes!
+  useEffect(() => {
+    if (!alarmRinging) return;
+    const repeatTimer = setInterval(() => {
+      playSupportChime(lastAlarmVariant);
+    }, 4500);
+    return () => clearInterval(repeatTimer);
+  }, [alarmRinging, lastAlarmVariant]);
+
+  // Flash browser tab title while unread Live Support messages are waiting
+  useEffect(() => {
+    if (!isAdmin || totalUnread <= 0) {
+      if (typeof document !== 'undefined' && baseTitleRef.current) {
+        document.title = baseTitleRef.current;
+      }
+      return;
+    }
+    let flip = false;
+    const titleTimer = setInterval(() => {
+      flip = !flip;
+      document.title = flip
+        ? `(${totalUnread}) NEW SUPPORT ALERT!`
+        : baseTitleRef.current;
+    }, 1100);
+    return () => {
+      clearInterval(titleTimer);
+      document.title = baseTitleRef.current;
+    };
+  }, [isAdmin, totalUnread]);
+
+  const silenceAlarm = useCallback(() => {
+    setAlarmSilenced(true);
+    setLatestAlert(null);
+  }, []);
+
+  const testLoudAlarm = useCallback(() => {
+    const unlocked = unlockSupportAudio();
+    if (unlocked) setAudioReady(true);
+    playSupportChime('admin-open');
+    showToast(
+      'Loud alarm tested',
+      'Visitors clicking Live Support or messaging will trigger this repeating alarm.',
+      'emerald'
+    );
+  }, [showToast]);
+
   const value = useMemo<SupportContextValue>(
     () => ({
       threads: mergedThreads,
@@ -553,6 +636,10 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setActiveThreadId,
       soundEnabled,
       setSoundEnabled,
+      audioUnlocked: audioReady,
+      alarmRinging,
+      silenceAlarm,
+      testLoudAlarm,
       notifPermission,
       enableBrowserAlerts,
       replyToThread,
@@ -564,7 +651,7 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       consumeOpenSupportTab,
       openAdminSupportForThread,
       latestAlert,
-      dismissLatestAlert: () => setLatestAlert(null),
+      dismissLatestAlert: silenceAlarm,
     }),
     [
       mergedThreads,
@@ -574,6 +661,10 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
       activeThreadId,
       soundEnabled,
       setSoundEnabled,
+      audioReady,
+      alarmRinging,
+      silenceAlarm,
+      testLoudAlarm,
       notifPermission,
       enableBrowserAlerts,
       replyToThread,
